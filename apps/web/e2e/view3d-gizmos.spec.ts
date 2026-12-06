@@ -7,6 +7,7 @@ interface Wall {
   id: string;
   a: Pt;
   b: Pt;
+  thickness: number;
 }
 interface Opening {
   id: string;
@@ -194,6 +195,47 @@ async function moveWallThenOrbit(page: Page, input: Input, clear: Clear) {
   expect(await readSelection(page)).toEqual([selected(item)]);
 }
 
+/** Where `moved`'s face on `side` lies along `wall`'s left normal, from `wall`'s centre line. */
+function faceOffset(wall: Wall, moved: Wall, side: 1 | -1) {
+  const n = { x: wall.b.y - wall.a.y, y: wall.a.x - wall.b.x };
+  const k = 1 / Math.hypot(n.x, n.y);
+  const shift = ((moved.a.x - wall.a.x) * n.x + (moved.a.y - wall.a.y) * n.y) * k;
+  return shift + (side * moved.thickness) / 2;
+}
+
+/**
+ * Selects a room wall in 3D and drags its left face plate outwards: the thickness grows in the
+ * panel, the right face stays, and undo restores it in one step.
+ */
+async function thickenWall(page: Page, input: Input, clear: Clear) {
+  const { floorId, walls } = await readFloor(page);
+  const all = Object.values(walls);
+  const candidates = all
+    .filter((w) =>
+      (['a', 'b'] as const).every((e) =>
+        endsAt(all, w[e], w.id).every(({ w: o }) => length(o) > 1.5),
+      ),
+    )
+    .filter((w) => length(w) > 2)
+    .map((w) => ({ floorId, collection: 'walls' as const, id: w.id }));
+  const item = await selectWithGizmo(page, input, candidates, ['face-left', 'move-left'], clear);
+  const wall = walls[item.id]!;
+  const field = page.getByLabel('Tjocklek', { exact: true });
+  await expect(field).toHaveValue(widthText(wall.thickness));
+
+  // The plate is grabbed, not the move arrow just outside it: the wall's centre line moves by
+  // half the change only.
+  await dragHandle(page, input, 'face-left', 30);
+  const moved = (await readFloor(page)).walls[item.id]!;
+  expect(moved.thickness - wall.thickness).toBeGreaterThan(0.02);
+  expect(faceOffset(wall, moved, -1)).toBeCloseTo(-wall.thickness / 2, 6);
+  expect(faceOffset(wall, moved, 1)).toBeCloseTo(moved.thickness - wall.thickness / 2, 6);
+  await expect(field).toHaveValue(widthText(moved.thickness));
+  await input.button('Ångra');
+  expect((await readFloor(page)).walls).toEqual(walls);
+  await expect(field).toHaveValue(widthText(wall.thickness));
+}
+
 test('a window and a wall are moved and resized with gizmos in 3D with the mouse', async ({
   page,
 }) => {
@@ -220,7 +262,41 @@ test('a window and a wall are moved and resized with gizmos in 3D with the mouse
   expect((await readFloor(page)).openings[window.id]).toEqual(before);
   expect(await readSelection(page)).toEqual([selected(window)]);
 
+  await thickenWall(page, input, clear);
   await moveWallThenOrbit(page, input, clear);
+});
+
+test('"Lossa hörn" detaches a wall’s corner sphere in 3D', async ({ page }) => {
+  await page.goto('/dev/synthetic/small?view=3d');
+  await expect(view3dCanvas(page)).toBeVisible();
+  const box = (await view3dCanvas(page).boundingBox())!;
+  const clear: Clear = (p) =>
+    p.x > box.x + 20 &&
+    p.x < box.x + box.width - 360 &&
+    p.y > box.y + 70 &&
+    p.y < box.y + box.height - 20;
+  const input = mouse(page);
+  const { floorId, walls } = await readFloor(page);
+  const all = Object.values(walls);
+  const threeWay = (w: Wall) =>
+    (['a', 'b'] as const).find((e) => endsAt(all, w[e], w.id).length >= 2);
+  const candidates = all
+    .filter((w) => length(w) > 2 && threeWay(w))
+    .map((w) => ({ floorId, collection: 'walls' as const, id: w.id }));
+  const item = await selectWithGizmo(page, input, candidates, ['corner-a', 'corner-b'], clear);
+  const wall = walls[item.id]!;
+  const end = threeWay(wall)!;
+  const others = endsAt(all, wall[end], wall.id);
+
+  const toggle = page.getByLabel('Lossa hörn');
+  await toggle.check();
+  const corner = await gizmoHandleOnPage(page, end === 'a' ? 'corner-a' : 'corner-b');
+  await input.drag(corner, { x: corner.x + 50, y: corner.y + 30 });
+  const after = (await readFloor(page)).walls;
+  expect(dist(after[wall.id]![end], wall[end])).toBeGreaterThan(0.05);
+  for (const { w, end: e } of others) expect(after[w.id]![e]).toEqual(w[e]);
+  await input.button('Ångra');
+  expect((await readFloor(page)).walls).toEqual(walls);
 });
 
 test.describe('on a phone', () => {
@@ -277,6 +353,7 @@ test.describe('on a phone', () => {
       .toBeGreaterThan(5);
     await input.button('Zooma till allt');
 
+    await thickenWall(page, input, clear);
     await moveWallThenOrbit(page, input, clear);
   });
 });

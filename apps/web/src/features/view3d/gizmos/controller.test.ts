@@ -5,6 +5,7 @@ import type { PointerInput } from '@/features/floorplan/canvas/gestures';
 import { setSnapping } from '@/features/floorplan/snapping/snapping';
 import { projectWith } from '@/features/floorplan/walls/test-fixtures';
 import { editorStore } from '@/features/floorplan/editor-store';
+import { wallsStore } from '@/features/floorplan/walls/walls-store';
 import { modelStore } from '@/model/store';
 import { FloorFixture, pt } from '../geometry/test-fixtures';
 import { floorMeshes } from '../meshes/floor-meshes';
@@ -13,6 +14,7 @@ import { SceneRegistry } from '../scene-registry';
 import { GizmoController } from './controller';
 import { gizmoHandles, type GizmoTarget } from './handles';
 import { gizmoStore } from './preview-store';
+import { drawnAt } from './screen';
 
 const SIZE = { width: 800, height: 600 };
 const BASE = 3;
@@ -70,7 +72,7 @@ function setup(target: (ids: { top: string; window: string }) => GizmoTarget) {
     controller.move(view, input(screen(to)));
     return input(screen(to));
   };
-  return { controller, view, screen, data, top, window, floorId, dragTo };
+  return { controller, view, screen, data, top, window, floorId, dragTo, registry };
 }
 
 beforeEach(() => {
@@ -158,20 +160,80 @@ describe('GizmoController', () => {
     expect(data().walls[top.id]?.a.y).toBeCloseTo(3.25, 6);
   });
 
-  it('moves a wall along its normal, its neighbour following', () => {
+  it.each([
+    ['Ctrl/Cmd held at the start', true, false, false],
+    ['the "Lossa hörn" toggle on', false, true, false],
+    ['neither', false, false, true],
+  ])('detaches a corner with %s', (_label, modKey, detach, follows) => {
     const { controller, view, screen, data, top } = setup(({ top }) => ({
+      collection: 'walls',
+      id: top,
+    }));
+    wallsStore.setState({ detach });
+    const start = input(controller.handlePosition(view, 'corner-b')!, { modKey });
+    controller.press(view, start);
+    controller.start(view, start);
+    const to = input(screen({ x: 5.5, y: 4.5, z: 2.5 }), { altKey: true });
+    controller.move(view, to);
+    controller.end(view, to);
+    const side = Object.values(data().walls).find((w) => w.id !== top.id)!;
+    expect(data().walls[top.id]?.b.x).toBeCloseTo(5.5, 6);
+    expect(side.a.x).toBeCloseTo(follows ? 5.5 : 6, 6);
+    expect(modelStore.getState().past).toHaveLength(1);
+  });
+
+  it('moves a wall along its normal, its neighbour following', () => {
+    const { controller, view, screen, data, top, registry } = setup(({ top }) => ({
       collection: 'walls',
       id: top,
     }));
     const start = input(controller.handlePosition(view, 'move-right')!);
     controller.press(view, start);
     controller.start(view, start);
-    // The right face is at y = 4.1; drag it to 4.6.
-    const to = input(screen({ x: 3, y: 4.6, z: 1.25 }), { altKey: true });
+    // The arrow is drawn outside the right face (y = 4.1); drag it 0.5 m further.
+    const gizmo = registry.gizmo!;
+    const handle = gizmo.handles.find((h) => h.name === 'move-right')!;
+    const { centre } = drawnAt(
+      view.camera,
+      SIZE,
+      registry.floors.get(gizmo.floorId)!.group,
+      handle,
+    );
+    expect(centre.z).toBeGreaterThan(4.1);
+    const to = input(screen({ x: centre.x, y: centre.z + 0.5, z: 1.25 }), { altKey: true });
     controller.end(view, to);
     const walls = Object.values(data().walls);
     expect(data().walls[top.id]?.a.y).toBeCloseTo(4.5, 6);
     expect(walls.find((w) => w.id !== top.id)?.a.y).toBeCloseTo(4.5, 6);
+  });
+
+  it.each([
+    ['one face', false, false],
+    ['Shift held at the start', true, false],
+    ['the "Symmetrisk tjocklek" toggle on', false, true],
+  ])('drags the right face plate outwards with %s', (label, shiftKey, symmetric) => {
+    const { controller, view, screen, data, top, registry } = setup(({ top }) => ({
+      collection: 'walls',
+      id: top,
+    }));
+    wallsStore.setState({ symmetric });
+    const start = input(controller.handlePosition(view, 'face-right')!, { shiftKey });
+    controller.press(view, start);
+    controller.start(view, start);
+    expect(gizmoStore.getState().active).toBe('face-right');
+    const gizmo = registry.gizmo!;
+    const handle = gizmo.handles.find((h) => h.name === 'face-right')!;
+    const group = registry.floors.get(gizmo.floorId)!.group;
+    const { centre } = drawnAt(view.camera, SIZE, group, handle);
+    const to = input(screen({ x: centre.x, y: centre.z + 0.2, z: 1.25 }), { altKey: true });
+    controller.end(view, to);
+    const after = data().walls[top.id]!;
+    const both = label !== 'one face';
+    expect(after.thickness).toBeCloseTo(both ? 0.6 : 0.4, 6);
+    // The left face stays at y = 3.9 unless both faces move.
+    expect(after.a.y - after.thickness / 2).toBeCloseTo(both ? 3.7 : 3.9, 6);
+    expect(modelStore.getState().past).toHaveLength(1);
+    wallsStore.setState({ symmetric: false });
   });
 
   it('keeps a removed item removed when the drag ends', () => {

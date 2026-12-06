@@ -5,9 +5,10 @@ import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { editorStore, useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
+import { CheckboxField } from '../fields/checkbox-field';
 import { DecimalField } from '../fields/decimal-field';
 import { formatDecimal, positive, sharedValue } from '../fields/numbers';
-import { MIN_WALL_LENGTH, putWalls, setLength } from './corner';
+import { hasJoinedEnd, MIN_WALL_LENGTH, putWalls, setLength } from './corner';
 import { IssueList } from '../validation/issue-list';
 import { summarizeIssues } from '../validation/issue-summary';
 import { wallIssues } from './wall-issues';
@@ -56,6 +57,41 @@ export function WallToolPanel() {
       <p className="hidden text-xs text-muted-foreground md:block">{t('walls.hint')}</p>
       <p className="text-xs text-muted-foreground md:hidden">{t('walls.touchHint')}</p>
     </section>
+  );
+}
+
+/** A walls-session switch kept in `wallsStore`, such as "Lossa hörn". */
+function WallToggle({
+  label,
+  hint,
+  value,
+}: {
+  label: string;
+  hint: string;
+  value: 'detach' | 'symmetric';
+}) {
+  const checked = useWallsStore((s) => s[value]);
+  return (
+    <CheckboxField
+      label={label}
+      hint={hint}
+      checked={checked}
+      onChange={(on) => {
+        wallsStore.setState({ [value]: on });
+      }}
+    />
+  );
+}
+
+function DetachToggle() {
+  const { t } = useTranslation();
+  return <WallToggle label={t('walls.detach')} hint={t('walls.detachHint')} value="detach" />;
+}
+
+function SymmetricToggle() {
+  const { t } = useTranslation();
+  return (
+    <WallToggle label={t('walls.symmetric')} hint={t('walls.symmetricHint')} value="symmetric" />
   );
 }
 
@@ -113,6 +149,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
           update((w) => ({ ...w, thickness: value }));
         }}
       />
+      {single && <SymmetricToggle />}
       <DecimalField
         label={t('walls.height')}
         unit={t('fields.metres')}
@@ -131,6 +168,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
           });
         }}
       />
+      {single && hasJoinedEnd(floor.data.walls, single) && <DetachToggle />}
       <IssueList issues={issues} />
       <Button
         variant="destructive"

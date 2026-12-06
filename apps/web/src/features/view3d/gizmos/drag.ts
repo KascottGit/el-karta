@@ -21,8 +21,15 @@ import {
   slideOpeningTo,
   toCentimetres,
 } from '@/features/floorplan/openings/resize';
-import { cornerAt, fixedEnds, moveEnds, putWalls } from '@/features/floorplan/walls/corner';
+import {
+  cornerAt,
+  detachedEnds,
+  fixedEnds,
+  moveEnds,
+  putWalls,
+} from '@/features/floorplan/walls/corner';
 import { applyWallMove, planWallMove } from '@/features/floorplan/walls/move-wall';
+import { dragWallFace, faceSign } from '@/features/floorplan/walls/thickness';
 import type { GizmoTarget, HandleName } from './handles';
 
 /** The lowest a wall can be made with its height handle. */
@@ -61,7 +68,22 @@ const walls = (items: Wall[] | null): GizmoChange | null => items && { collectio
 const opening = (item: Opening | null): GizmoChange | null =>
   item && { collection: 'openings', items: [item] };
 
-function wallDrag(data: FloorData, wallId: Id, handle: HandleName): GizmoDrag['change'] | null {
+/** How a drag was started: settings that hold for the whole drag. */
+export interface StartOptions {
+  /** A corner moves only this wall's end, leaving the rest of the corner joined (M9c decision 3). */
+  detach: boolean;
+  /** A face plate changes the thickness on both sides, keeping the centre line (M9c decision 4). */
+  symmetric: boolean;
+}
+
+const NO_OPTIONS: StartOptions = { detach: false, symmetric: false };
+
+function wallDrag(
+  data: FloorData,
+  wallId: Id,
+  handle: HandleName,
+  { detach, symmetric }: StartOptions,
+): GizmoDrag['change'] | null {
   const wall = data.walls[wallId];
   if (!wall) return null;
   switch (handle) {
@@ -81,10 +103,25 @@ function wallDrag(data: FloorData, wallId: Id, handle: HandleName): GizmoDrag['c
         return walls(applyWallMove(now.walls, plan, dot(sub(snapped, wall.a), plan.normal)));
       };
     }
+    case 'face-left':
+    case 'face-right': {
+      const plan = planWallMove(data.walls, wallId);
+      if (!plan) return null;
+      const face = handle === 'face-left' ? 'left' : 'right';
+      const mode = symmetric ? 'symmetric' : 'face';
+      // Both plates are dragged along the left normal, like the move arrows.
+      const start = (faceSign(face) * plan.wall.thickness) / 2;
+      return (now, amount, { snap }) =>
+        walls(
+          dragWallFace(now.walls, plan, start + alongOf(amount), { face, mode, reach: snap }).walls,
+        );
+    }
     case 'corner-a':
     case 'corner-b': {
       const origin = handle === 'corner-a' ? wall.a : wall.b;
-      const ends = cornerAt(data.walls, origin);
+      const ends = detach
+        ? detachedEnds(data.walls, origin, new Set([wallId]))
+        : cornerAt(data.walls, origin);
       const moving = new Set(ends.map((e) => e.wallId));
       const from = fixedEnds(data.walls, ends);
       return (now, amount, { snap }) => {
@@ -150,10 +187,11 @@ export function startGizmoDrag(
   data: FloorData,
   target: GizmoTarget,
   handle: HandleName,
+  options: StartOptions = NO_OPTIONS,
 ): GizmoDrag | null {
   const change =
     target.collection === 'walls'
-      ? wallDrag(data, target.id, handle)
+      ? wallDrag(data, target.id, handle, options)
       : openingDrag(data, target.id, handle);
   return change && { target, handle, change };
 }

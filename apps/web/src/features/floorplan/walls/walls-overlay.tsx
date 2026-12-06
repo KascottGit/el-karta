@@ -1,13 +1,5 @@
-import {
-  add,
-  distance,
-  leftNormal,
-  scale as scaled,
-  sub,
-  type Pt,
-  type Wall,
-} from '@el-karta/core';
-import { useMemo } from 'react';
+import { add, distance, scale as scaled, type Pt, type Wall } from '@el-karta/core';
+import { Fragment, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Arrow, Circle, Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
@@ -22,6 +14,8 @@ import { formatDecimal } from '../fields/numbers';
 import { cornerHandle } from './corner-handle';
 import { wallMoveHandle } from './move-wall-handle';
 import { wallsMovable } from './move-wall-tool';
+import { faceHandles } from './face-handles';
+import { thicknessHandle } from './thickness-handle';
 import { endKey, jointEnds, wallOutline } from './wall-outline';
 import { WALL_TOOL } from './wall-tool';
 import { WallShape } from './walls-layer';
@@ -29,12 +23,12 @@ import { useWallsStore } from './walls-store';
 import { SnapMarker } from '../snapping/snap-marker';
 
 const HANDLE_PX = 6;
-/** Half the length of the double arrow across a selected wall's middle. */
-const ARROW_PX = 18;
+/** The grip's hit stroke: it is grabbed up to 9 px from its middle, the arrow from 9 px out. */
+const GRIP_HIT_PX = 12;
 
 /**
  * Everything the walls feature draws above the model: the polyline being drawn, a dragged corner
- * or wall, the snap marker, corner handles and move arrows.
+ * or wall, the snap marker, corner handles and the handle stacks on the faces.
  */
 export function WallsOverlay({ ctx }: { ctx: CanvasContext }) {
   return (
@@ -43,7 +37,8 @@ export function WallsOverlay({ ctx }: { ctx: CanvasContext }) {
       <DragPreview ctx={ctx} />
       <WallSnapMarker />
       <CornerHandles ctx={ctx} />
-      <MoveArrows ctx={ctx} />
+      <FaceStacks ctx={ctx} />
+      <ThicknessFeedback ctx={ctx} />
     </>
   );
 }
@@ -176,32 +171,39 @@ function CornerHandles({ ctx }: { ctx: CanvasContext }) {
   ));
 }
 
-/** A double arrow across the middle of each selected wall, dragged to move the wall along its normal. */
-function MoveArrows({ ctx }: { ctx: CanvasContext }) {
+const gripStyle = {
+  closed: true,
+  fill: wallColors.handle,
+  stroke: canvasColors.selected,
+  strokeWidth: 2,
+  strokeScaleEnabled: false,
+} as const;
+
+/**
+ * The stack outside each face of the selected wall (`faceHandles`): the thickness grip on the face
+ * and the double arrow that moves the wall along its normal.
+ */
+function FaceStacks({ ctx }: { ctx: CanvasContext }) {
   const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
   const selection = useEditorStore((s) => s.selection);
   const scale = useEditorStore((s) => s.viewport.scale);
   const movable = useEditorStore(wallsMovable);
   const dragging = useWallsStore((s) => s.drag !== null);
-  const selected = useMemo(
+  const stacks = useMemo(
     () =>
       walls && movable && !dragging
         ? [...selectedIds(selection, 'walls')].flatMap((id) => {
             const wall = walls[id];
-            return wall && distance(wall.a, wall.b) > 0 ? [wall] : [];
+            const faces = wall && faceHandles(wall, (px) => px / scale);
+            return faces ? faces.map((f) => ({ wallId: id, ...f })) : [];
           })
         : [],
-    [walls, selection, movable, dragging],
+    [walls, selection, movable, dragging, scale],
   );
-  return selected.map((wall) => {
-    const mid = scaled(add(wall.a, wall.b), 0.5);
-    const n = scaled(leftNormal(sub(wall.b, wall.a)), ARROW_PX / scale);
-    const from = sub(mid, n);
-    const to = add(mid, n);
-    return (
+  return stacks.map(({ wallId, face, grip, arrow: [from, to] }) => (
+    <Fragment key={`${wallId}:${face}`}>
       <Arrow
-        key={wall.id}
-        {...handle(wallMoveHandle, { wallId: wall.id })}
+        {...handle(wallMoveHandle, { wallId })}
         points={[from.x, from.y, to.x, to.y]}
         pointerAtBeginning
         pointerLength={7 / scale}
@@ -212,6 +214,56 @@ function MoveArrows({ ctx }: { ctx: CanvasContext }) {
         strokeScaleEnabled={false}
         hitStrokeWidth={HANDLE_PX * 2}
       />
-    );
-  });
+      {/* Over the arrow, whose wide hit stroke reaches past its tip onto the grip; the grip's own
+          wide hit stroke gives a fingertip a few pixels either side of its 6 px. */}
+      <Line
+        {...handle(thicknessHandle, { wallId, face })}
+        points={flat(grip)}
+        {...gripStyle}
+        hitStrokeWidth={GRIP_HIT_PX}
+      />
+    </Fragment>
+  ));
+}
+
+/**
+ * While a face is dragged: its grip where the face now is, the thickness in centimetres at the outer
+ * end of the hidden move arrow, clear of the grip, and the face or wall end it snapped to.
+ */
+function ThicknessFeedback({ ctx }: { ctx: CanvasContext }) {
+  const { t } = useTranslation();
+  const drag = useWallsStore((s) =>
+    s.drag?.kind === 'thickness' && s.drag.floorId === ctx.floorId ? s.drag : null,
+  );
+  const scale = useEditorStore((s) => s.viewport.scale);
+  if (!drag) return null;
+  const wall = drag.preview.find((w) => w.id === drag.plan.wall.id);
+  const stack = wall && faceHandles(wall, (px) => px / scale)?.find((f) => f.face === drag.face);
+  if (!stack) return null;
+  const target = drag.snap?.target;
+  const marker = {
+    stroke: canvasColors.snap,
+    strokeWidth: 2,
+    strokeScaleEnabled: false,
+    listening: false,
+  } as const;
+  return (
+    <>
+      {target?.kind === 'face' && <Line points={flat([target.from, target.to])} {...marker} />}
+      {target?.kind === 'end' && (
+        <SnapMarker
+          snap={{ point: target.at, kind: 'endpoint', targets: [{ kind: 'endpoint' }] }}
+          scale={scale}
+        />
+      )}
+      <Line points={flat(stack.grip)} {...gripStyle} listening={false} />
+      <ScreenLabel
+        text={t('walls.thicknessLabel', { cm: formatDecimal(drag.thickness * 100, 1) })}
+        at={stack.arrow[1]}
+        maxWidth={0}
+        minWidthPx={80}
+        fill={canvasColors.selected}
+      />
+    </>
+  );
 }

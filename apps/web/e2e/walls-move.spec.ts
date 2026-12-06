@@ -2,11 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { readEditor, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
 import { openSynthetic } from './editor';
 import { finger, mouse, type Input } from './input';
+import { faceStacks, stackFacing, zoomTo } from './walls-view';
 
 interface Wall {
   id: string;
   a: Pt;
   b: Pt;
+  thickness: number;
 }
 interface FloorSnapshot {
   walls: Record<string, Wall>;
@@ -154,6 +156,49 @@ interface Area {
   y1: number;
 }
 
+/** Zoom where a 30 cm wall is 150 px thick: the old centre-line arrow was hidden inside it. */
+const CLOSE = 500;
+
+/**
+ * Zoomed in on a room wall, drags the move arrow outside each face 50 px outwards: the wall moves
+ * that way and the move is undone in one step.
+ */
+async function moveByFaceArrows(page: Page, input: Input, fy: number) {
+  const { walls } = await readFloor(page);
+  const box = (await page.getByTestId('floor-editor-canvas').boundingBox())!;
+  const { wall, at } = await findWall(page, {
+    x0: box.x,
+    x1: box.x + box.width,
+    y0: box.y,
+    y1: box.y + box.height,
+  });
+  await input.tap((await worldToPage(page))(at));
+  expect(await readSelection(page)).toEqual([{ collection: 'walls', id: wall.id }]);
+  // The arrows are at the wall's midpoint.
+  const mid = along(wall, 0.5);
+  await zoomTo(page, mid, CLOSE, 0.5, fy);
+  const toPage = await worldToPage(page);
+  const n = normalOf(wall);
+  for (const side of [1, -1]) {
+    const out = { x: n.x * side, y: n.y * side };
+    const arrow = stackFacing(await faceStacks(page, wall.id), out).arrow;
+    // Outside the wall, not hidden on its centre line.
+    expect(offsetOf(wall, arrow) * side).toBeGreaterThan(wall.thickness / 2);
+    const from = toPage(arrow);
+    await input.drag(from, { x: from.x + out.x * 50, y: from.y + out.y * 50 });
+    const moved = (await readFloor(page)).walls[wall.id]!;
+    expect(offsetOf(wall, moved.a) * side).toBeGreaterThan(0.07);
+    expect(offsetOf(wall, moved.a) * side).toBeLessThan(0.13);
+    await input.button('Ångra');
+    expect((await readFloor(page)).walls).toEqual(walls);
+  }
+}
+
+test('the move arrows sit outside both faces when zoomed in', async ({ page }) => {
+  await openSynthetic(page, 'small');
+  await moveByFaceArrows(page, mouse(page), 0.5);
+});
+
 test('moving a selected wall with the mouse keeps its neighbours joined', async ({ page }) => {
   await openSynthetic(page, 'small');
   // Clear of the toolbar on the left and the side panel at the top right.
@@ -177,5 +222,10 @@ test.describe('on a phone', () => {
       y0: b.y + 60,
       y1: b.y + b.height * 0.45,
     }));
+  });
+
+  test('the move arrows outside both faces work with a finger when zoomed in', async ({ page }) => {
+    await openSynthetic(page, 'small');
+    await moveByFaceArrows(page, await finger(page), 0.25);
   });
 });

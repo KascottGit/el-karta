@@ -1,6 +1,13 @@
 import type { Opening } from '@el-karta/core';
-import { DoubleSide, MeshBasicMaterial, MeshLambertMaterial, type Material } from 'three';
+import {
+  DoubleSide,
+  LineBasicMaterial,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  type Material,
+} from 'three';
 import { canvasColors } from '@/features/floorplan/canvas/theme';
+import { wallColors } from '@/features/floorplan/walls/colors';
 
 const colors = {
   wall: '#f8fafc',
@@ -24,6 +31,8 @@ let shared:
       highlight: MeshBasicMaterial;
       gizmo: MeshBasicMaterial;
       gizmoActive: MeshBasicMaterial;
+      gizmoPlate: MeshBasicMaterial;
+      gizmoOutline: LineBasicMaterial;
     }
   | undefined;
 
@@ -65,6 +74,14 @@ export function materials() {
     // Drawn over everything, so a handle inside a wall or behind another can still be grabbed.
     gizmo: gizmoMaterial(canvasColors.selected),
     gizmoActive: gizmoMaterial(canvasColors.snap),
+    // A face plate is white with the selection outline, like the 2D thickness grip.
+    gizmoPlate: gizmoMaterial(wallColors.handle),
+    gizmoOutline: new LineBasicMaterial({
+      color: canvasColors.selected,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
   };
   return shared;
 }
