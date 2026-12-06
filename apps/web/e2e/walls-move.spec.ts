@@ -1,14 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
-import {
-  EDITOR_STORE,
-  readEditor,
-  readOpenFloor,
-  readSelection,
-  worldToPage,
-  type Pt,
-} from './app-modules';
+import { readEditor, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
 import { openSynthetic } from './editor';
 import { finger, mouse, type Input } from './input';
+import { zoomTo } from './walls-view';
 
 interface Wall {
   id: string;
@@ -166,23 +160,6 @@ interface Area {
 const CLOSE = 500;
 /** From a face to the middle of its move arrow: grip 6 px, gap 4 px, half the 36 px arrow. */
 const ARROW_MIDDLE_PX = 6 + 4 + 18;
-
-/** Centres the view on `at` at `scale` px/m, putting it at `(fx, fy)` of the canvas. */
-async function zoomTo(page: Page, at: Pt, scale: number, fx: number, fy: number) {
-  const box = (await page.getByTestId('floor-editor-canvas').boundingBox())!;
-  await page.evaluate(
-    async ([url, viewport]) => {
-      const { editorStore } = (await import(/* @vite-ignore */ url)) as {
-        editorStore: { getState(): { setViewport(v: typeof viewport): void } };
-      };
-      editorStore.getState().setViewport(viewport);
-    },
-    [
-      EDITOR_STORE,
-      { x: box.width * fx - at.x * scale, y: box.height * fy - at.y * scale, scale },
-    ] as const,
-  );
-}
 
 /**
  * Zoomed in on a room wall, drags the move arrow outside each face 50 px outwards: the wall moves

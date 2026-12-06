@@ -5,6 +5,7 @@ import type { PointerInput } from '@/features/floorplan/canvas/gestures';
 import { setSnapping } from '@/features/floorplan/snapping/snapping';
 import { projectWith } from '@/features/floorplan/walls/test-fixtures';
 import { editorStore } from '@/features/floorplan/editor-store';
+import { wallsStore } from '@/features/floorplan/walls/walls-store';
 import { modelStore } from '@/model/store';
 import { FloorFixture, pt } from '../geometry/test-fixtures';
 import { floorMeshes } from '../meshes/floor-meshes';
@@ -157,6 +158,28 @@ describe('GizmoController', () => {
     controller.end(view, to);
     expect(data().walls[top.id]?.a.x).toBeCloseTo(0.5, 6);
     expect(data().walls[top.id]?.a.y).toBeCloseTo(3.25, 6);
+  });
+
+  it.each([
+    ['Ctrl/Cmd held at the start', true, false, false],
+    ['the "Lossa hörn" toggle on', false, true, false],
+    ['neither', false, false, true],
+  ])('detaches a corner with %s', (_label, modKey, detach, follows) => {
+    const { controller, view, screen, data, top } = setup(({ top }) => ({
+      collection: 'walls',
+      id: top,
+    }));
+    wallsStore.setState({ detach });
+    const start = input(controller.handlePosition(view, 'corner-b')!, { modKey });
+    controller.press(view, start);
+    controller.start(view, start);
+    const to = input(screen({ x: 5.5, y: 4.5, z: 2.5 }), { altKey: true });
+    controller.move(view, to);
+    controller.end(view, to);
+    const side = Object.values(data().walls).find((w) => w.id !== top.id)!;
+    expect(data().walls[top.id]?.b.x).toBeCloseTo(5.5, 6);
+    expect(side.a.x).toBeCloseTo(follows ? 5.5 : 6, 6);
+    expect(modelStore.getState().past).toHaveLength(1);
   });
 
   it('moves a wall along its normal, its neighbour following', () => {

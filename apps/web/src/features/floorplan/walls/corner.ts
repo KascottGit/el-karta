@@ -11,7 +11,7 @@ import {
   type Pt,
   type Wall,
 } from '@el-karta/core';
-import { JOINT_TOLERANCE, type WallEnd } from './wall-outline';
+import { endKey, JOINT_TOLERANCE, jointEnds, type WallEnd } from './wall-outline';
 
 /** Below this a wall counts as zero length; validation flags such walls, so edits never make one. */
 export const MIN_WALL_LENGTH = 0.01;
@@ -33,6 +33,22 @@ export function cornerAt(walls: Readonly<Record<Id, Wall>>, at: Pt): EndRef[] {
   }
   return ends;
 }
+
+/**
+ * The ends at `at` that a detached corner drag moves: only those of `selected` walls, so they come
+ * free while the rest of the corner stays joined (M9c decision 3).
+ */
+export const detachedEnds = (
+  walls: Readonly<Record<Id, Wall>>,
+  at: Pt,
+  selected: ReadonlySet<Id>,
+): EndRef[] => cornerAt(walls, at).filter((e) => selected.has(e.wallId));
+
+/** Whether another wall's end meets either end of `wall`. */
+export const hasJoinedEnd = (walls: Readonly<Record<Id, Wall>>, wall: Wall): boolean => {
+  const joined = jointEnds(walls);
+  return joined.has(endKey(wall.id, 'a')) || joined.has(endKey(wall.id, 'b'));
+};
 
 /** The ends that stay put when `ends` move: the far end of each moving wall. */
 export const fixedEnds = (walls: Readonly<Record<Id, Wall>>, ends: readonly EndRef[]): Pt[] =>

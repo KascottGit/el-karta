@@ -4,6 +4,7 @@ import { cornerHandle } from './corner-handle';
 import { pointer, projectWith, pt, testCtx, wall } from './test-fixtures';
 import { wallsStore } from './walls-store';
 import { setSnapping } from '../snapping/snapping';
+import { editorStore } from '../editor-store';
 
 const top = wall(pt(0, 0), pt(4, 0), 0.2, 'top');
 const side = wall(pt(4, 0), pt(4, 3), 0.2, 'side');
@@ -24,7 +25,7 @@ beforeEach(() => {
   const project = projectWith([top, side, other]);
   floorId = project.floorId;
   modelStore.getState().load(project.model, { discardUnsaved: true });
-  wallsStore.setState({ drag: null, snap: null });
+  wallsStore.setState({ drag: null, snap: null, detach: false });
   setSnapping(true);
 });
 
@@ -65,6 +66,75 @@ describe('corner handle', () => {
 
   it('ignores a drop that would leave a wall without length', () => {
     drag([pt(0.004, 0.003)]);
+    expect(modelStore.getState().past).toHaveLength(0);
+  });
+});
+
+describe('detached corner handle', () => {
+  // A three-wall corner at (4, 0): top, side and east meet there.
+  const east = wall(pt(4, 0), pt(8, 0), 0.2, 'east');
+
+  beforeEach(() => {
+    const project = projectWith([top, side, east, other]);
+    floorId = project.floorId;
+    modelStore.getState().load(project.model, { discardUnsaved: true });
+    editorStore.getState().openFloor(floorId, [{ collection: 'walls', id: 'side' }]);
+  });
+
+  function detachDrag(to: { x: number; y: number }, modKey = false) {
+    const ctx = testCtx(floorId);
+    const payload = { wallId: 'side', end: 'a' as const };
+    const start = pointer(pt(4, 0), { modKey });
+    cornerHandle.onDragStart!(payload, start, pointer(pt(4, 0)), ctx);
+    cornerHandle.onDrag(payload, pointer(to), ctx);
+    cornerHandle.onDragEnd!(payload, pointer(to), ctx);
+  }
+
+  it('with the toggle on, frees the selected wall while the other two stay joined, undone in one step', () => {
+    wallsStore.setState({ detach: true });
+    detachDrag(pt(5, 1));
+    expect(wallsNow()['side']?.a).toEqual(pt(5, 1));
+    expect(wallsNow()['top']?.b).toEqual(pt(4, 0));
+    expect(wallsNow()['east']?.a).toEqual(pt(4, 0));
+    expect(modelStore.getState().past).toHaveLength(1);
+    modelStore.getState().undo();
+    expect(wallsNow()['side']).toEqual(side);
+  });
+
+  it('detaches with Ctrl/Cmd held at the start', () => {
+    detachDrag(pt(5, 1), true);
+    expect(wallsNow()['side']?.a).toEqual(pt(5, 1));
+    expect(wallsNow()['top']?.b).toEqual(pt(4, 0));
+  });
+
+  it('moves the whole corner without the toggle or the modifier', () => {
+    detachDrag(pt(5, 1));
+    expect(wallsNow()['top']?.b).toEqual(pt(5, 1));
+    expect(wallsNow()['east']?.a).toEqual(pt(5, 1));
+  });
+
+  it("frees both selected walls' ends", () => {
+    editorStore.getState().select([
+      { collection: 'walls', id: 'side' },
+      { collection: 'walls', id: 'east' },
+    ]);
+    detachDrag(pt(5, 1), true);
+    expect(wallsNow()['side']?.a).toEqual(pt(5, 1));
+    expect(wallsNow()['east']?.a).toEqual(pt(5, 1));
+    expect(wallsNow()['top']?.b).toEqual(pt(4, 0));
+  });
+
+  it('snaps back onto the corner it left, which re-joins it', () => {
+    wallsStore.setState({ detach: true });
+    detachDrag(pt(5, 1));
+    detachDrag(pt(4.06, 0.05));
+    expect(wallsNow()['side']?.a).toEqual(pt(4, 0));
+  });
+
+  it('refuses a drop that would make the wall too short', () => {
+    wallsStore.setState({ detach: true });
+    detachDrag(pt(4.004, 2.997));
+    expect(wallsNow()['side']).toEqual(side);
     expect(modelStore.getState().past).toHaveLength(0);
   });
 });
