@@ -232,7 +232,10 @@
     "delete": "Ta bort väggen",
     "deleteMany": "Ta bort {{count}} väggar",
     "detach": "Lossa hörn",
-    "detachHint": "Dra en ände för att lossa den från hörnet. På dator går det också att hålla Ctrl eller Cmd när du börjar dra."
+    "detachHint": "Dra en ände för att lossa den från hörnet. På dator går det också att hålla Ctrl eller Cmd när du börjar dra.",
+    "symmetric": "Symmetrisk tjocklek",
+    "symmetricHint": "Dra i ett grepp på väggens sida för att ändra tjockleken lika mycket åt båda håll. På dator går det också att hålla Skift när du börjar dra.",
+    "thicknessLabel": "{{cm}} cm"
   },
   "openings": {
     "kinds": {
