@@ -77,6 +77,7 @@ describe('wall gizmo', () => {
     f.wall(pt(4, 0), pt(8, 0));
     const drag = startGizmoDrag(f.data, { collection: 'walls', id: side.id }, 'corner-a', {
       detach: true,
+      symmetric: false,
     })!;
     const moved = walls(drag.change(f.data, shift(0.5, 1), free));
     expect(Object.keys(moved)).toEqual([side.id]);
@@ -106,6 +107,51 @@ describe('wall gizmo', () => {
     });
     expect(walls(drag.change(f.data, along(0.3333), free))[top.id]?.height).toBeCloseTo(2.8333);
     expect(walls(drag.change(f.data, along(-5), free))[top.id]?.height).toBe(MIN_WALL_HEIGHT);
+  });
+
+  // `top` is 20 cm thick; its left face is at y = -0.1 (left of +x is -y), its right face at 0.1.
+  // Both plates are dragged along the left normal (0, -1).
+  const faceY = (w: Wall | undefined, side: 1 | -1) => (w ? w.a.y - (side * w.thickness) / 2 : NaN);
+
+  it('drags one face with its plate, keeping the other face; the joined wall follows', () => {
+    const { f, top, side } = lShape();
+    const left = walls(wallDrag(f.data, top, 'face-left').change(f.data, along(0.1), free));
+    expect(left[top.id]?.thickness).toBeCloseTo(0.3);
+    expect(faceY(left[top.id], 1)).toBeCloseTo(-0.2);
+    expect(faceY(left[top.id], -1)).toBeCloseTo(0.1);
+    expect(left[side.id]?.a.y).toBeCloseTo(-0.05);
+
+    // The right plate dragged outwards is a drag against the left normal.
+    const right = walls(wallDrag(f.data, top, 'face-right').change(f.data, along(-0.1), free));
+    expect(right[top.id]?.thickness).toBeCloseTo(0.3);
+    expect(faceY(right[top.id], 1)).toBeCloseTo(-0.1);
+    expect(faceY(right[top.id], -1)).toBeCloseTo(0.2);
+  });
+
+  it('with the symmetric option, changes both faces and keeps the centre line', () => {
+    const { f, top, side } = lShape();
+    const drag = startGizmoDrag(f.data, { collection: 'walls', id: top.id }, 'face-right', {
+      detach: false,
+      symmetric: true,
+    })!;
+    const moved = walls(drag.change(f.data, along(-0.1), free));
+    expect(moved[top.id]).toMatchObject({ a: pt(0, 0), b: pt(4, 0) });
+    expect(moved[top.id]?.thickness).toBeCloseTo(0.4);
+    expect(moved[side.id] ?? f.data.walls[side.id]).toMatchObject({ a: pt(4, 0) });
+  });
+
+  it('snaps the dragged face to a parallel wall’s face within reach, else rounds to centimetres', () => {
+    const { f, top } = lShape();
+    // Its right face at y = -0.4.
+    f.wall(pt(1, -0.5), pt(3, -0.5));
+    const drag = wallDrag(f.data, top, 'face-left');
+    const snapped = walls(drag.change(f.data, along(0.27), { snap: 0.05, round: true }));
+    expect(snapped[top.id]?.thickness).toBeCloseTo(0.5);
+    expect(faceY(snapped[top.id], 1)).toBeCloseTo(-0.4);
+    expect(walls(drag.change(f.data, along(0.27), free))[top.id]?.thickness).toBeCloseTo(0.47);
+    expect(
+      walls(drag.change(f.data, along(0.1234), { snap: 0.01, round: true }))[top.id]?.thickness,
+    ).toBe(0.32);
   });
 
   it('has no opening handles', () => {

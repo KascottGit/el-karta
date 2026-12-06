@@ -40,6 +40,22 @@ describe('drawnAt and screenHandles', () => {
     expect(on!.from.x - SIZE.width / 2).toBeCloseTo(10, 0);
   });
 
+  it('span a face plate’s width along its face for picking', () => {
+    const { group, camera } = view(3);
+    // Its normal along the view, so the face it lies on faces the camera.
+    const plate: GizmoHandle = {
+      name: 'face-left',
+      at: { x: 0, y: 0, z: 1 },
+      constraint: { kind: 'axis', dir: { x: 0, y: -1, z: 0 } },
+      shape: 'plate',
+    };
+    const [on] = screenHandles(camera, SIZE, group, [plate]);
+    expect(on!.shape).toBe('plate');
+    expect(Math.abs(on!.to.x - on!.from.x)).toBeCloseTo(20, 0);
+    expect(on!.to.y - on!.from.y).toBeCloseTo(0, 6);
+    expect((on!.from.x + on!.to.x) / 2).toBeCloseTo(on!.at.x, 6);
+  });
+
   it('leave a handle without an outset at its point', () => {
     const { group, camera } = view(3);
     const plain: GizmoHandle = { ...arrow };

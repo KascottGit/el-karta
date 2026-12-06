@@ -32,7 +32,8 @@ export interface GizmoTarget {
  */
 export type Constraint = { kind: 'axis'; dir: Vec3 } | { kind: 'level' };
 
-export type HandleShape = 'arrow' | 'sphere' | 'cube';
+/** `plate`: a thickness grip lying on a wall face, as deep as the 2D grip (`GRIP_PX`). */
+export type HandleShape = 'arrow' | 'sphere' | 'cube' | 'plate';
 
 export interface GizmoHandle {
   name: HandleName;
@@ -48,8 +49,19 @@ export interface GizmoHandle {
   outset?: { dir: Vec3; px: number };
 }
 
-/** Each shape's size on screen in CSS pixels, whatever the distance: an arrow's length, else its width. */
-export const HANDLE_PX: Readonly<Record<HandleShape, number>> = { arrow: 44, sphere: 16, cube: 14 };
+/**
+ * Each shape's size on screen in CSS pixels, whatever the distance: an arrow's length, a plate's
+ * width along the face and up it, else its width.
+ */
+export const HANDLE_PX: Readonly<Record<HandleShape, number>> = {
+  arrow: 44,
+  sphere: 16,
+  cube: 14,
+  plate: GRIP_PX.length,
+};
+
+/** A plate's width along the face it lies on, for a plate constrained to the face's normal. */
+export const plateSpan = (normal: Vec3): Vec3 => ({ x: -normal.y, y: normal.x, z: 0 });
 
 /** How far from a handle a press still grabs it, in CSS pixels; a fingertip covers more than a cursor. */
 export const GRAB_PX: Readonly<Record<PointerKind, number>> = { mouse: 10, pen: 12, touch: 24 };
@@ -74,21 +86,41 @@ function wallHandles(data: FloorData, id: Id): GizmoHandle[] {
   const normal = leftNormal(dir);
   const mid = scale(add(wall.a, wall.b), 0.5);
   const across: Constraint = { kind: 'axis', dir: flat(normal, 0) };
+  const left = flat(add(mid, scale(normal, wall.thickness / 2)), height / 2);
+  const right = flat(sub(mid, scale(normal, wall.thickness / 2)), height / 2);
+  const outLeft = flat(normal, 0);
+  const outRight = flat(sub({ x: 0, y: 0 }, normal), 0);
+  // Arrows are listed before plates, so an arrow wins a tie at its inner tip.
   const arrowOutset = GRIP_PX.depth + GAP_PX + HANDLE_PX.arrow / 2;
+  const plateOutset = GRIP_PX.depth / 2;
   return [
     {
       name: 'move-left',
-      at: flat(add(mid, scale(normal, wall.thickness / 2)), height / 2),
+      at: left,
       constraint: across,
       shape: 'arrow',
-      outset: { dir: flat(normal, 0), px: arrowOutset },
+      outset: { dir: outLeft, px: arrowOutset },
     },
     {
       name: 'move-right',
-      at: flat(sub(mid, scale(normal, wall.thickness / 2)), height / 2),
+      at: right,
       constraint: across,
       shape: 'arrow',
-      outset: { dir: flat(sub({ x: 0, y: 0 }, normal), 0), px: arrowOutset },
+      outset: { dir: outRight, px: arrowOutset },
+    },
+    {
+      name: 'face-left',
+      at: left,
+      constraint: across,
+      shape: 'plate',
+      outset: { dir: outLeft, px: plateOutset },
+    },
+    {
+      name: 'face-right',
+      at: right,
+      constraint: across,
+      shape: 'plate',
+      outset: { dir: outRight, px: plateOutset },
     },
     { name: 'corner-a', at: flat(wall.a, height), constraint: { kind: 'level' }, shape: 'sphere' },
     { name: 'corner-b', at: flat(wall.b, height), constraint: { kind: 'level' }, shape: 'sphere' },
@@ -131,10 +163,11 @@ export const gizmoHandles = (data: FloorData, target: GizmoTarget): GizmoHandle[
 
 /**
  * A handle as drawn on screen, in CSS pixels: its centre, and the segment a press near grabs it,
- * an arrow's shaft or else just the centre.
+ * an arrow's shaft, a plate's width along its face, or else just the centre.
  */
 export interface ScreenHandle {
   name: HandleName;
+  shape: HandleShape;
   at: Pt;
   from: Pt;
   to: Pt;
@@ -143,7 +176,8 @@ export interface ScreenHandle {
 /**
  * The handle nearest `p` on screen within `reach` pixels of its shape, or null. An arrow counts as
  * half a cube farther away than it is: an opening's edge handles sit on its slide arrow's shaft
- * when the opening is narrow on screen, and a press on an edge handle must not grab the arrow.
+ * when the opening is narrow on screen, and a wall's face plate sits just inside its move arrow's
+ * tip, and a press on either must not grab the arrow.
  */
 export function handleNear(
   handles: readonly ScreenHandle[],
@@ -154,8 +188,7 @@ export function handleNear(
   let bestScore = Infinity;
   for (const h of handles) {
     const d = distanceToSegment(p, h.from, h.to);
-    const point = h.from.x === h.to.x && h.from.y === h.to.y;
-    const score = point ? d : d + HANDLE_PX.cube / 2;
+    const score = h.shape === 'arrow' ? d + HANDLE_PX.cube / 2 : d;
     if (d <= reach && score < bestScore) {
       best = h.name;
       bestScore = score;

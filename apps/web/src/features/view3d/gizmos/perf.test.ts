@@ -33,7 +33,8 @@ function perMove(floor: FloorRecord, target: GizmoTarget, drag: GizmoDrag) {
 
 describe('gizmo preview performance', () => {
   // Measured alone at about 7 ms for a wall move and 7 ms for an opening's top on the busiest floor
-  // (110 walls, 811 devices); in the parallel full suite about 16 and 13 ms.
+  // (110 walls, 811 devices); in the parallel full suite about 16 and 13 ms. A face drag (M9c)
+  // measured 5 ms alone, against 4 ms for a wall move in the same run.
   it('rebuilds the dragged floor of the large synthetic project within a frame per move', () => {
     const floor = busiest();
     floorMeshes(floor);
@@ -46,10 +47,16 @@ describe('gizmo preview performance', () => {
       wallTarget,
       startGizmoDrag(floor.data, wallTarget, 'move-left')!,
     );
+    const thickness = perMove(
+      floor,
+      wallTarget,
+      startGizmoDrag(floor.data, wallTarget, 'face-left')!,
+    );
     const opening = Object.values(floor.data.openings)[0]!;
     const openingTarget = { collection: 'openings', id: opening.id } as const;
     const resize = perMove(floor, openingTarget, startGizmoDrag(floor.data, openingTarget, 'top')!);
     expect(moveWall).toBeLessThan(FRAME_MS * slack);
     expect(resize).toBeLessThan(FRAME_MS * slack);
+    expect(thickness).toBeLessThan(FRAME_MS * slack);
   });
 });

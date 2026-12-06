@@ -5,6 +5,7 @@ import {
   BoxGeometry,
   ConeGeometry,
   CylinderGeometry,
+  EdgesGeometry,
   Matrix4,
   Quaternion,
   SphereGeometry,
@@ -17,36 +18,61 @@ import { useEditorStore } from '@/features/floorplan/editor-store';
 import { materials } from '../materials';
 import { toThree } from '../meshes/merged';
 import type { SceneRegistry } from '../scene-registry';
-import { gizmoHandles, gizmoTarget, HANDLE_PX, type GizmoHandle } from './handles';
+import { GRIP_PX } from '@/features/floorplan/walls/face-handles';
+import { gizmoHandles, gizmoTarget, HANDLE_PX, plateSpan, type GizmoHandle } from './handles';
 import { useGizmoStore } from './preview-store';
 import { drawnAt } from './screen';
 
 const NO_SELECTION: readonly SelectionItem[] = [];
 
-/** Unit-sized parts, scaled per frame to their size in pixels; an arrow points along +y. */
+/**
+ * Unit-sized parts, scaled per frame to their size in pixels; an arrow points along +y, a plate is
+ * `GRIP_PX.depth` deep along +y and spans x and z.
+ */
 let parts:
-  | { shaft: BufferGeometry; head: BufferGeometry; sphere: BufferGeometry; cube: BufferGeometry }
+  | {
+      shaft: BufferGeometry;
+      head: BufferGeometry;
+      sphere: BufferGeometry;
+      cube: BufferGeometry;
+      plate: BufferGeometry;
+      plateEdges: BufferGeometry;
+    }
   | undefined;
-const geometries = () =>
-  (parts ??= {
+function geometries() {
+  if (parts) return parts;
+  const plate = new BoxGeometry(1, GRIP_PX.depth / GRIP_PX.length, 1);
+  parts = {
     shaft: new CylinderGeometry(0.05, 0.05, 0.6, 12),
     head: new ConeGeometry(0.16, 0.2, 16),
     sphere: new SphereGeometry(0.5, 16, 12),
     cube: new BoxGeometry(1, 1, 1),
-  });
+    plate,
+    plateEdges: new EdgesGeometry(plate),
+  };
+  return parts;
+}
 
 const Y = new Vector3(0, 1, 0);
-const turnTo = (dir: Vec3) =>
-  new Quaternion().setFromUnitVectors(Y, new Vector3(...toThree(dir)).normalize());
+const three = (v: Vec3) => new Vector3(...toThree(v)).normalize();
+const turnTo = (dir: Vec3) => new Quaternion().setFromUnitVectors(Y, three(dir));
+/** +y to the face normal and +x along the face, so the plate stands upright on the face. */
+function plateTurn(normal: Vec3) {
+  const x = three(plateSpan(normal));
+  const y = three(normal);
+  return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, x.clone().cross(y)));
+}
+
+function handleTurn({ constraint, shape }: GizmoHandle) {
+  if (constraint.kind !== 'axis') return new Quaternion();
+  return shape === 'plate' ? plateTurn(constraint.dir) : turnTo(constraint.dir);
+}
 
 function HandleMesh({ handle, active }: { handle: GizmoHandle; active: boolean }) {
   const g = geometries();
-  const { gizmo, gizmoActive } = materials();
-  const material = active ? gizmoActive : gizmo;
-  const quaternion = useMemo(
-    () => (handle.constraint.kind === 'axis' ? turnTo(handle.constraint.dir) : new Quaternion()),
-    [handle.constraint],
-  );
+  const { gizmo, gizmoActive, gizmoPlate, gizmoOutline } = materials();
+  const material = active ? gizmoActive : handle.shape === 'plate' ? gizmoPlate : gizmo;
+  const quaternion = useMemo(() => handleTurn(handle), [handle]);
   // Shared geometry and materials; R3F would otherwise dispose them when a handle unmounts.
   const part = (geometry: BufferGeometry, y = 0, flip = false) => (
     <mesh
@@ -65,6 +91,16 @@ function HandleMesh({ handle, active }: { handle: GizmoHandle; active: boolean }
           {part(g.shaft)}
           {part(g.head, 0.4)}
           {part(g.head, -0.4, true)}
+        </>
+      ) : handle.shape === 'plate' ? (
+        <>
+          {part(g.plate)}
+          <lineSegments
+            geometry={g.plateEdges}
+            material={gizmoOutline}
+            renderOrder={3}
+            dispose={null}
+          />
         </>
       ) : (
         part(handle.shape === 'sphere' ? g.sphere : g.cube)

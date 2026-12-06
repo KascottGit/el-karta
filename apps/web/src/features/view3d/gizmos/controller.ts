@@ -176,6 +176,7 @@ export class GizmoController {
     if (!handle || !gizmo || !data || !floor) return false;
     const session = startGizmoDrag(data, gizmo.target, handle.name, {
       detach: start.modKey || wallsStore.getState().detach,
+      symmetric: start.shiftKey || wallsStore.getState().symmetric,
     });
     if (!session) return false;
     const ray = pointerRay(view.camera, view.size, start.x, start.y, floor.base);

@@ -29,6 +29,7 @@ import {
   putWalls,
 } from '@/features/floorplan/walls/corner';
 import { applyWallMove, planWallMove } from '@/features/floorplan/walls/move-wall';
+import { dragWallFace, faceSign } from '@/features/floorplan/walls/thickness';
 import type { GizmoTarget, HandleName } from './handles';
 
 /** The lowest a wall can be made with its height handle. */
@@ -71,13 +72,17 @@ const opening = (item: Opening | null): GizmoChange | null =>
 export interface StartOptions {
   /** A corner moves only this wall's end, leaving the rest of the corner joined (M9c decision 3). */
   detach: boolean;
+  /** A face plate changes the thickness on both sides, keeping the centre line (M9c decision 4). */
+  symmetric: boolean;
 }
+
+const NO_OPTIONS: StartOptions = { detach: false, symmetric: false };
 
 function wallDrag(
   data: FloorData,
   wallId: Id,
   handle: HandleName,
-  { detach }: StartOptions,
+  { detach, symmetric }: StartOptions,
 ): GizmoDrag['change'] | null {
   const wall = data.walls[wallId];
   if (!wall) return null;
@@ -97,6 +102,19 @@ function wallDrag(
             : snapPoint(now, line, { tolerance: snap, ignore: plan.moving }).point;
         return walls(applyWallMove(now.walls, plan, dot(sub(snapped, wall.a), plan.normal)));
       };
+    }
+    case 'face-left':
+    case 'face-right': {
+      const plan = planWallMove(data.walls, wallId);
+      if (!plan) return null;
+      const face = handle === 'face-left' ? 'left' : 'right';
+      const mode = symmetric ? 'symmetric' : 'face';
+      // Both plates are dragged along the left normal, like the move arrows.
+      const start = (faceSign(face) * plan.wall.thickness) / 2;
+      return (now, amount, { snap }) =>
+        walls(
+          dragWallFace(now.walls, plan, start + alongOf(amount), { face, mode, reach: snap }).walls,
+        );
     }
     case 'corner-a':
     case 'corner-b': {
@@ -169,7 +187,7 @@ export function startGizmoDrag(
   data: FloorData,
   target: GizmoTarget,
   handle: HandleName,
-  options: StartOptions = { detach: false },
+  options: StartOptions = NO_OPTIONS,
 ): GizmoDrag | null {
   const change =
     target.collection === 'walls'
