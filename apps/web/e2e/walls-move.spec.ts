@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readEditor, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
 import { openSynthetic } from './editor';
 import { finger, mouse, type Input } from './input';
-import { zoomTo } from './walls-view';
+import { faceStacks, stackFacing, zoomTo } from './walls-view';
 
 interface Wall {
   id: string;
@@ -158,8 +158,6 @@ interface Area {
 
 /** Zoom where a 30 cm wall is 150 px thick: the old centre-line arrow was hidden inside it. */
 const CLOSE = 500;
-/** From a face to the middle of its move arrow: grip 6 px, gap 4 px, half the 36 px arrow. */
-const ARROW_MIDDLE_PX = 6 + 4 + 18;
 
 /**
  * Zoomed in on a room wall, drags the move arrow outside each face 50 px outwards: the wall moves
@@ -183,8 +181,10 @@ async function moveByFaceArrows(page: Page, input: Input, fy: number) {
   const n = normalOf(wall);
   for (const side of [1, -1]) {
     const out = { x: n.x * side, y: n.y * side };
-    const reach = wall.thickness / 2 + ARROW_MIDDLE_PX / CLOSE;
-    const from = toPage({ x: mid.x + out.x * reach, y: mid.y + out.y * reach });
+    const arrow = stackFacing(await faceStacks(page, wall.id), out).arrow;
+    // Outside the wall, not hidden on its centre line.
+    expect(offsetOf(wall, arrow) * side).toBeGreaterThan(wall.thickness / 2);
+    const from = toPage(arrow);
     await input.drag(from, { x: from.x + out.x * 50, y: from.y + out.y * 50 });
     const moved = (await readFloor(page)).walls[wall.id]!;
     expect(offsetOf(wall, moved.a) * side).toBeGreaterThan(0.07);

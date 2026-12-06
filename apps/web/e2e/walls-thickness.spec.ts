@@ -9,7 +9,7 @@ import {
 } from './app-modules';
 import { openSynthetic } from './editor';
 import { finger, mouse, type Input } from './input';
-import { zoomTo } from './walls-view';
+import { faceStacks, stackFacing, zoomTo } from './walls-view';
 
 interface Wall {
   id: string;
@@ -22,8 +22,6 @@ interface Wall {
 const WALLS = '/src/features/floorplan/walls/corner.ts';
 /** Pixels per metre: a 30 cm wall is 90 px thick. */
 const CLOSE = 300;
-/** From the face to the middle of the thickness grip. */
-const GRIP_MIDDLE_PX = 3;
 /** The face of the added wall, this far outside the dragged face; not a whole centimetre. */
 const GAP = 0.255;
 
@@ -115,7 +113,7 @@ async function thicknessFromFace(
   await addLineOutside(page, wall, mid, out, along);
   const before = await readWalls(page);
   const toPage = await worldToPage(page);
-  const grip = toPage(at(mid, out, wall.thickness / 2 + GRIP_MIDDLE_PX / CLOSE));
+  const grip = toPage(stackFacing(await faceStacks(page, wall.id), out).grip);
   // A few pixels past the target face: the snap pulls it back.
   const onto = at(grip, out, GAP * CLOSE + 4);
 

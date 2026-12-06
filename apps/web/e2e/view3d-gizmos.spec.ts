@@ -302,47 +302,6 @@ test('"Lossa hörn" detaches a wall’s corner sphere in 3D', async ({ page }) =
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  /** Where `moved`'s face on `side` lies along `wall`'s left normal, from `wall`'s centre line. */
-  function faceOffset(wall: Wall, moved: Wall, side: 1 | -1) {
-    const n = { x: wall.b.y - wall.a.y, y: wall.a.x - wall.b.x };
-    const k = 1 / Math.hypot(n.x, n.y);
-    const shift = ((moved.a.x - wall.a.x) * n.x + (moved.a.y - wall.a.y) * n.y) * k;
-    return shift + (side * moved.thickness) / 2;
-  }
-
-  /**
-   * Selects a room wall in 3D and drags its left face plate outwards: the thickness grows in the
-   * panel, the right face stays, and undo restores it in one step.
-   */
-  async function thickenWall(page: Page, input: Input, clear: Clear) {
-    const { floorId, walls } = await readFloor(page);
-    const all = Object.values(walls);
-    const candidates = all
-      .filter((w) =>
-        (['a', 'b'] as const).every((e) =>
-          endsAt(all, w[e], w.id).every(({ w: o }) => length(o) > 1.5),
-        ),
-      )
-      .filter((w) => length(w) > 2)
-      .map((w) => ({ floorId, collection: 'walls' as const, id: w.id }));
-    const item = await selectWithGizmo(page, input, candidates, ['face-left', 'move-left'], clear);
-    const wall = walls[item.id]!;
-    const field = page.getByLabel('Tjocklek', { exact: true });
-    await expect(field).toHaveValue(widthText(wall.thickness));
-
-    // The plate is grabbed, not the move arrow just outside it: the wall's centre line moves by
-    // half the change only.
-    await dragHandle(page, input, 'face-left', 30);
-    const moved = (await readFloor(page)).walls[item.id]!;
-    expect(moved.thickness - wall.thickness).toBeGreaterThan(0.02);
-    expect(faceOffset(wall, moved, -1)).toBeCloseTo(-wall.thickness / 2, 6);
-    expect(faceOffset(wall, moved, 1)).toBeCloseTo(moved.thickness - wall.thickness / 2, 6);
-    await expect(field).toHaveValue(widthText(moved.thickness));
-    await input.button('Ångra');
-    expect((await readFloor(page)).walls).toEqual(walls);
-    await expect(field).toHaveValue(widthText(wall.thickness));
-  }
-
   test('a window and a wall are moved and resized with gizmos in 3D with a finger', async ({
     page,
   }) => {
