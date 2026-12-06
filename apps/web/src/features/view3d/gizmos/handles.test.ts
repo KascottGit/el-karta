@@ -37,6 +37,9 @@ describe('gizmoHandles', () => {
     expect(h['move-left']?.at).toEqual({ x: 2, y: -0.1, z: 1.5 });
     expect(h['move-right']?.at).toEqual({ x: 2, y: 0.1, z: 1.5 });
     expect(h['move-left']?.constraint).toEqual({ kind: 'axis', dir: { x: 0, y: -1, z: 0 } });
+    // Pushed out of the wall past the face's thickness grip (M9c decision 2).
+    expect(h['move-left']?.outset).toEqual({ dir: { x: 0, y: -1, z: 0 }, px: 32 });
+    expect(h['move-right']?.outset).toEqual({ dir: { x: 0, y: 1, z: 0 }, px: 32 });
     expect(h['corner-a']).toMatchObject({
       at: { x: 0, y: 0, z: 3 },
       constraint: { kind: 'level' },

@@ -13,6 +13,7 @@ import {
 } from '@el-karta/core';
 import type { PointerKind } from '@/features/floorplan/canvas/gestures';
 import type { SelectionItem } from '@/features/floorplan/canvas/selection';
+import { GAP_PX, GRIP_PX } from '@/features/floorplan/walls/face-handles';
 import { openingHole } from '../geometry/wall-frame';
 import type { HandleName } from './handle-names';
 import { distanceToSegment } from './ray';
@@ -39,6 +40,12 @@ export interface GizmoHandle {
   at: Vec3;
   constraint: Constraint;
   shape: HandleShape;
+  /**
+   * Drawn this many screen pixels from `at` along `dir` (a unit vector in plan coordinates along
+   * an axis constraint), recomputed per frame like the size, so it stays outside a wall at any
+   * distance (M9c decision 2). Picking uses the drawn position.
+   */
+  outset?: { dir: Vec3; px: number };
 }
 
 /** Each shape's size on screen in CSS pixels, whatever the distance: an arrow's length, else its width. */
@@ -67,18 +74,21 @@ function wallHandles(data: FloorData, id: Id): GizmoHandle[] {
   const normal = leftNormal(dir);
   const mid = scale(add(wall.a, wall.b), 0.5);
   const across: Constraint = { kind: 'axis', dir: flat(normal, 0) };
+  const arrowOutset = GRIP_PX.depth + GAP_PX + HANDLE_PX.arrow / 2;
   return [
     {
       name: 'move-left',
       at: flat(add(mid, scale(normal, wall.thickness / 2)), height / 2),
       constraint: across,
       shape: 'arrow',
+      outset: { dir: flat(normal, 0), px: arrowOutset },
     },
     {
       name: 'move-right',
       at: flat(sub(mid, scale(normal, wall.thickness / 2)), height / 2),
       constraint: across,
       shape: 'arrow',
+      outset: { dir: flat(sub({ x: 0, y: 0 }, normal), 0), px: arrowOutset },
     },
     { name: 'corner-a', at: flat(wall.a, height), constraint: { kind: 'level' }, shape: 'sphere' },
     { name: 'corner-b', at: flat(wall.b, height), constraint: { kind: 'level' }, shape: 'sphere' },

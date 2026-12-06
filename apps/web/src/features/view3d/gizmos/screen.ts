@@ -28,6 +28,20 @@ export function toScreen(camera: Camera, size: Size, world: Vector3): Pt | null 
   return { x: ((ndc.x + 1) / 2) * size.width, y: ((1 - ndc.y) / 2) * size.height };
 }
 
+/**
+ * Where a handle is drawn in world coordinates, and the metres per pixel it is sized by: its point,
+ * moved out by its `outset` in pixels at that point.
+ */
+export function drawnAt(camera: Camera, size: Size, group: Object3D, h: GizmoHandle) {
+  const centre = worldOf(group, h.at);
+  const metres = pixelSize(camera, size, centre);
+  if (h.outset) {
+    const dir = new Vector3(...toThree(h.outset.dir)).transformDirection(group.matrixWorld);
+    centre.addScaledVector(dir, h.outset.px * metres);
+  }
+  return { centre, metres };
+}
+
 /** The handles as drawn on screen; an arrow as its shaft, anything else as its centre. */
 export function screenHandles(
   camera: Camera,
@@ -38,12 +52,10 @@ export function screenHandles(
   camera.updateMatrixWorld();
   group.updateWorldMatrix(true, false);
   return handles.flatMap((h) => {
-    const centre = worldOf(group, h.at);
+    const { centre, metres } = drawnAt(camera, size, group, h);
     const half =
       h.shape === 'arrow' && h.constraint.kind === 'axis'
-        ? new Vector3(...toThree(h.constraint.dir)).multiplyScalar(
-            (HANDLE_PX.arrow / 2) * pixelSize(camera, size, centre),
-          )
+        ? new Vector3(...toThree(h.constraint.dir)).multiplyScalar((HANDLE_PX.arrow / 2) * metres)
         : new Vector3();
     const at = toScreen(camera, size, centre);
     const from = toScreen(camera, size, centre.clone().sub(half));

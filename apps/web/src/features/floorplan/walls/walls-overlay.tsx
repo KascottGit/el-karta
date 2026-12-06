@@ -1,12 +1,4 @@
-import {
-  add,
-  distance,
-  leftNormal,
-  scale as scaled,
-  sub,
-  type Pt,
-  type Wall,
-} from '@el-karta/core';
+import { add, distance, scale as scaled, type Pt, type Wall } from '@el-karta/core';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Arrow, Circle, Line } from 'react-konva';
@@ -22,6 +14,7 @@ import { formatDecimal } from '../fields/numbers';
 import { cornerHandle } from './corner-handle';
 import { wallMoveHandle } from './move-wall-handle';
 import { wallsMovable } from './move-wall-tool';
+import { faceHandles } from './face-handles';
 import { endKey, jointEnds, wallOutline } from './wall-outline';
 import { WALL_TOOL } from './wall-tool';
 import { WallShape } from './walls-layer';
@@ -29,8 +22,6 @@ import { useWallsStore } from './walls-store';
 import { SnapMarker } from '../snapping/snap-marker';
 
 const HANDLE_PX = 6;
-/** Half the length of the double arrow across a selected wall's middle. */
-const ARROW_PX = 18;
 
 /**
  * Everything the walls feature draws above the model: the polyline being drawn, a dragged corner
@@ -176,42 +167,40 @@ function CornerHandles({ ctx }: { ctx: CanvasContext }) {
   ));
 }
 
-/** A double arrow across the middle of each selected wall, dragged to move the wall along its normal. */
+/**
+ * A double arrow outside each face of each selected wall (`faceHandles`), dragged to move the wall
+ * along its normal.
+ */
 function MoveArrows({ ctx }: { ctx: CanvasContext }) {
   const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
   const selection = useEditorStore((s) => s.selection);
   const scale = useEditorStore((s) => s.viewport.scale);
   const movable = useEditorStore(wallsMovable);
   const dragging = useWallsStore((s) => s.drag !== null);
-  const selected = useMemo(
+  const stacks = useMemo(
     () =>
       walls && movable && !dragging
         ? [...selectedIds(selection, 'walls')].flatMap((id) => {
             const wall = walls[id];
-            return wall && distance(wall.a, wall.b) > 0 ? [wall] : [];
+            const faces = wall && faceHandles(wall, (px) => px / scale);
+            return faces ? faces.map((f) => ({ wallId: id, ...f })) : [];
           })
         : [],
-    [walls, selection, movable, dragging],
+    [walls, selection, movable, dragging, scale],
   );
-  return selected.map((wall) => {
-    const mid = scaled(add(wall.a, wall.b), 0.5);
-    const n = scaled(leftNormal(sub(wall.b, wall.a)), ARROW_PX / scale);
-    const from = sub(mid, n);
-    const to = add(mid, n);
-    return (
-      <Arrow
-        key={wall.id}
-        {...handle(wallMoveHandle, { wallId: wall.id })}
-        points={[from.x, from.y, to.x, to.y]}
-        pointerAtBeginning
-        pointerLength={7 / scale}
-        pointerWidth={9 / scale}
-        fill={canvasColors.selected}
-        stroke={canvasColors.selected}
-        strokeWidth={2.5}
-        strokeScaleEnabled={false}
-        hitStrokeWidth={HANDLE_PX * 2}
-      />
-    );
-  });
+  return stacks.map(({ wallId, face, arrow: [from, to] }) => (
+    <Arrow
+      key={`${wallId}:${face}`}
+      {...handle(wallMoveHandle, { wallId })}
+      points={[from.x, from.y, to.x, to.y]}
+      pointerAtBeginning
+      pointerLength={7 / scale}
+      pointerWidth={9 / scale}
+      fill={canvasColors.selected}
+      stroke={canvasColors.selected}
+      strokeWidth={2.5}
+      strokeScaleEnabled={false}
+      hitStrokeWidth={HANDLE_PX * 2}
+    />
+  ));
 }

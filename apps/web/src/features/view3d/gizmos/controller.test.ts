@@ -13,6 +13,7 @@ import { SceneRegistry } from '../scene-registry';
 import { GizmoController } from './controller';
 import { gizmoHandles, type GizmoTarget } from './handles';
 import { gizmoStore } from './preview-store';
+import { drawnAt } from './screen';
 
 const SIZE = { width: 800, height: 600 };
 const BASE = 3;
@@ -70,7 +71,7 @@ function setup(target: (ids: { top: string; window: string }) => GizmoTarget) {
     controller.move(view, input(screen(to)));
     return input(screen(to));
   };
-  return { controller, view, screen, data, top, window, floorId, dragTo };
+  return { controller, view, screen, data, top, window, floorId, dragTo, registry };
 }
 
 beforeEach(() => {
@@ -159,15 +160,24 @@ describe('GizmoController', () => {
   });
 
   it('moves a wall along its normal, its neighbour following', () => {
-    const { controller, view, screen, data, top } = setup(({ top }) => ({
+    const { controller, view, screen, data, top, registry } = setup(({ top }) => ({
       collection: 'walls',
       id: top,
     }));
     const start = input(controller.handlePosition(view, 'move-right')!);
     controller.press(view, start);
     controller.start(view, start);
-    // The right face is at y = 4.1; drag it to 4.6.
-    const to = input(screen({ x: 3, y: 4.6, z: 1.25 }), { altKey: true });
+    // The arrow is drawn outside the right face (y = 4.1); drag it 0.5 m further.
+    const gizmo = registry.gizmo!;
+    const handle = gizmo.handles.find((h) => h.name === 'move-right')!;
+    const { centre } = drawnAt(
+      view.camera,
+      SIZE,
+      registry.floors.get(gizmo.floorId)!.group,
+      handle,
+    );
+    expect(centre.z).toBeGreaterThan(4.1);
+    const to = input(screen({ x: centre.x, y: centre.z + 0.5, z: 1.25 }), { altKey: true });
     controller.end(view, to);
     const walls = Object.values(data().walls);
     expect(data().walls[top.id]?.a.y).toBeCloseTo(4.5, 6);

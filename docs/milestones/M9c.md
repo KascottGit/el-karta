@@ -1,6 +1,6 @@
 # M9c – Wall editing fixes: face handles, detaching ends, thickness gizmo
 
-Status: **draft, awaiting approval**. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9c/t<k>-<slug>` merge into it).
+Status: **approved**, in progress. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9c/t<k>-<slug>` merge into it).
 
 From PLAN.md: three changes to wall editing, in 2D and 3D, all built on the M9b handle and gizmo code (no second copy of drag, snapping or preview logic):
 
@@ -83,6 +83,10 @@ Common acceptance for every task:
 ### T4 – End-to-end and results (orchestrator)
 
 - Full suite including e2e; screenshots of the handle stack in 2D (laptop and phone, zoomed in) and of the 3D gizmo; results and follow-ups in this file; open the PR.
+
+## Progress
+
+- **T0 done.** `faceHandles` and the 2D arrows outside each face; 3D `outset` (`drawnAt` in `gizmos/screen.ts` places and picks), move arrows pushed out 32 px; `wallsStore.detach` (reset on selection or floor change; Escape with a selection clears it, which resets it) and `wallsStore.symmetric`. e2e: the 2D face arrows at 500 px/m with mouse and finger. The 3D close-zoom check is a unit test (`screen.test.ts`: drawn and picked 32 px out at 0.3, 3 and 30 m) instead of an e2e, since e2e can't place the 3D camera. e2e here runs on a scratch config without Supabase (Docker images can't be pulled in this environment), so only the `dev/synthetic` specs run.
 
 ## Order and parallelism
 

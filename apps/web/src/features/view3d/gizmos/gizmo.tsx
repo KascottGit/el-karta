@@ -5,6 +5,7 @@ import {
   BoxGeometry,
   ConeGeometry,
   CylinderGeometry,
+  Matrix4,
   Quaternion,
   SphereGeometry,
   Vector3,
@@ -18,7 +19,7 @@ import { toThree } from '../meshes/merged';
 import type { SceneRegistry } from '../scene-registry';
 import { gizmoHandles, gizmoTarget, HANDLE_PX, type GizmoHandle } from './handles';
 import { useGizmoStore } from './preview-store';
-import { pixelSize } from './screen';
+import { drawnAt } from './screen';
 
 const NO_SELECTION: readonly SelectionItem[] = [];
 
@@ -58,11 +59,7 @@ function HandleMesh({ handle, active }: { handle: GizmoHandle; active: boolean }
     />
   );
   return (
-    <group
-      position={toThree(handle.at)}
-      quaternion={quaternion}
-      userData={{ px: HANDLE_PX[handle.shape] }}
-    >
+    <group position={toThree(handle.at)} quaternion={quaternion} userData={{ handle }}>
       {handle.shape === 'arrow' ? (
         <>
           {part(g.shaft)}
@@ -107,13 +104,18 @@ export const Gizmo = memo(function Gizmo({
     };
   }, [registry, floorId, target, handles, invalidate]);
 
-  const world = useMemo(() => new Vector3(), []);
+  const local = useMemo(() => new Matrix4(), []);
   useFrame(({ camera, size }) => {
+    const floor = group.current?.parent;
+    if (!floor) return;
+    floor.updateWorldMatrix(true, false);
+    local.copy(floor.matrixWorld).invert();
     for (const child of group.current?.children ?? []) {
-      const px: unknown = child.userData['px'];
-      if (typeof px !== 'number') continue;
-      child.getWorldPosition(world);
-      child.scale.setScalar(px * pixelSize(camera, size, world));
+      const handle = child.userData['handle'] as GizmoHandle | undefined;
+      if (!handle) continue;
+      const { centre, metres } = drawnAt(camera, size, floor, handle);
+      child.position.copy(centre.applyMatrix4(local));
+      child.scale.setScalar(HANDLE_PX[handle.shape] * metres);
     }
   });
 

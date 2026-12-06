@@ -1,6 +1,7 @@
 import type { Id, Pt, Snap, Wall } from '@el-karta/core';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
+import { editorStore } from '../editor-store';
 import type { EndRef } from './corner';
 import type { WallMovePlan } from './move-wall';
 
@@ -42,6 +43,14 @@ export interface WallsState {
   drawingFloorId: Id | null;
   snap: Snap | null;
   drag: WallDrag | null;
+  /**
+   * "Lossa hörn": corner drags move only the selected walls' ends (M9c decision 3). Switched off
+   * whenever the selection or the floor changes, so it never applies to a wall it was not turned
+   * on for.
+   */
+  detach: boolean;
+  /** "Symmetrisk tjocklek": a face grip changes the thickness on both sides. Kept for the session. */
+  symmetric: boolean;
 }
 
 export const wallsStore = createStore<WallsState>()(() => ({
@@ -49,7 +58,17 @@ export const wallsStore = createStore<WallsState>()(() => ({
   drawingFloorId: null,
   snap: null,
   drag: null,
+  detach: false,
+  symmetric: false,
 }));
+
+editorStore.subscribe((now, before) => {
+  if (
+    wallsStore.getState().detach &&
+    (now.selection !== before.selection || now.floorId !== before.floorId)
+  )
+    wallsStore.setState({ detach: false });
+});
 
 export const useWallsStore = <T>(selector: (state: WallsState) => T): T =>
   useStore(wallsStore, selector);
