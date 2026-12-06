@@ -88,6 +88,13 @@ function DetachToggle() {
   return <WallToggle label={t('walls.detach')} hint={t('walls.detachHint')} value="detach" />;
 }
 
+function SymmetricToggle() {
+  const { t } = useTranslation();
+  return (
+    <WallToggle label={t('walls.symmetric')} hint={t('walls.symmetricHint')} value="symmetric" />
+  );
+}
+
 /** Length, thickness, height, validation issues and delete for the selected walls. */
 export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
@@ -142,6 +149,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
           update((w) => ({ ...w, thickness: value }));
         }}
       />
+      {single && <SymmetricToggle />}
       <DecimalField
         label={t('walls.height')}
         unit={t('fields.metres')}

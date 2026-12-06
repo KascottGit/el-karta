@@ -3,7 +3,10 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { editorStore } from '../editor-store';
 import type { EndRef } from './corner';
+import type { Face } from './face-handles';
+import type { FaceSnap } from './face-snap';
 import type { WallMovePlan } from './move-wall';
+import type { ThicknessMode } from './thickness';
 
 export const WALL_THICKNESS = { interior: 0.12, exterior: 0.3 } as const;
 
@@ -31,7 +34,21 @@ export interface WallMoveDrag extends DragBase {
   grab: number;
 }
 
-export type WallDrag = CornerDrag | WallMoveDrag;
+/** A wall face being dragged to change the thickness (M9c decision 4). */
+export interface ThicknessDrag extends DragBase {
+  kind: 'thickness';
+  plan: WallMovePlan;
+  face: Face;
+  /** Read once when the drag starts: Shift or the "Symmetrisk tjocklek" toggle. */
+  mode: ThicknessMode;
+  /** How far along the wall's left normal from the dragged face it was grabbed, in metres. */
+  grab: number;
+  /** The previewed thickness, shown while dragging. */
+  thickness: number;
+  snap: FaceSnap | null;
+}
+
+export type WallDrag = CornerDrag | WallMoveDrag | ThicknessDrag;
 
 /**
  * UI state of the walls feature, never saved or undone: settings for new walls (kept for the
