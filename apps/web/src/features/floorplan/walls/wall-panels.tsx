@@ -1,10 +1,11 @@
 import { combine, removeSpaceItem, wallLength, type Wall } from '@el-karta/core';
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { editorStore, useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
+import { CheckboxField } from '../fields/checkbox-field';
 import { DecimalField } from '../fields/decimal-field';
 import { formatDecimal, positive, sharedValue } from '../fields/numbers';
 import { hasJoinedEnd, MIN_WALL_LENGTH, putWalls, setLength } from './corner';
@@ -70,23 +71,15 @@ function WallToggle({
   value: 'detach' | 'symmetric';
 }) {
   const checked = useWallsStore((s) => s[value]);
-  const id = useId();
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="flex items-center gap-2 text-sm">
-        <input
-          id={id}
-          type="checkbox"
-          className="size-4"
-          checked={checked}
-          onChange={(e) => {
-            wallsStore.setState({ [value]: e.target.checked });
-          }}
-        />
-        {label}
-      </label>
-      <p className="text-xs text-muted-foreground">{hint}</p>
-    </div>
+    <CheckboxField
+      label={label}
+      hint={hint}
+      checked={checked}
+      onChange={(on) => {
+        wallsStore.setState({ [value]: on });
+      }}
+    />
   );
 }
 

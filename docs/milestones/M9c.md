@@ -86,6 +86,7 @@ Common acceptance for every task:
 
 ## Progress
 
+- **T1 done** (reviewed, approved; review minors fixed by the orchestrator: one shared `fields/checkbox-field.tsx` for the snapping and wall switches, README rows for detaching).
 - **T0 done.** `faceHandles` and the 2D arrows outside each face; 3D `outset` (`drawnAt` in `gizmos/screen.ts` places and picks), move arrows pushed out 32 px; `wallsStore.detach` (reset on selection or floor change; Escape with a selection clears it, which resets it) and `wallsStore.symmetric`. e2e: the 2D face arrows at 500 px/m with mouse and finger. The 3D close-zoom check is a unit test (`screen.test.ts`: drawn and picked 32 px out at 0.3, 3 and 30 m) instead of an e2e, since e2e can't place the 3D camera. e2e here runs on a scratch config without Supabase (Docker images can't be pulled in this environment), so only the `dev/synthetic` specs run.
 
 ## Order and parallelism

@@ -109,7 +109,7 @@ A drag that starts on a handle goes to that handle, whichever tool is active. It
 
 A `Panel` shows in the side panel while `visible(editor, model)` holds. The side panel always lies over the canvas: a bottom sheet on phones and a floating card at the top right from `md` up, so the canvas and the 3D view never resize when a panel opens. Keep other controls over the canvas away from the top right. An `Action` is a one-shot toolbar button with `run(ctx)` and an optional `enabled(editor, model)`. Both edit the model with `apply(edit)` like everything else.
 
-Fields that edit the model use `fields/`:
+Fields that edit the model use `fields/`; `CheckboxField` is the one checkbox for session switches (snapping, "Lossa hörn"):
 
 - `DecimalField` covers numbers. It takes a decimal comma and has options for a `unit`, an `optional` empty value and a `mixed` placeholder.
 - `CommitInput` covers other text.
@@ -118,19 +118,20 @@ Both commit once, on Enter or blur, and only when the text changed.
 
 ## Input
 
-| Input                                                            | Effect                                                                         |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Mouse wheel on Windows and Linux (notches)                       | Zoom at the pointer                                                            |
-| Trackpad pinch, Ctrl/Cmd + wheel                                 | Zoom at the pointer                                                            |
-| Trackpad two-finger scroll, mouse wheel on macOS, Shift + wheel  | Pan                                                                            |
-| Middle-button drag, Space + drag, a drag no handle or tool takes | Pan                                                                            |
-| Two fingers                                                      | Pinch-zoom and pan                                                             |
-| Escape                                                           | Cancel a drag, else see Tools above                                            |
-| Delete, Backspace                                                | Delete the selection                                                           |
-| Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z, Ctrl + Y                     | Undo, redo                                                                     |
-| Drag on the selected wall, or a double arrow outside either face | Move the wall along its normal; joined walls follow (`walls/move-wall.ts`)     |
-| Drag an edge bar of the only selected door, window or passage    | Change its width from that side; the other edge stays (`openings/resize.ts`)   |
-| Single key                                                       | The tool or action with that `shortcut` (V select, F zoom to fit, O move wall) |
+| Input                                                            | Effect                                                                                                     |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Mouse wheel on Windows and Linux (notches)                       | Zoom at the pointer                                                                                        |
+| Trackpad pinch, Ctrl/Cmd + wheel                                 | Zoom at the pointer                                                                                        |
+| Trackpad two-finger scroll, mouse wheel on macOS, Shift + wheel  | Pan                                                                                                        |
+| Middle-button drag, Space + drag, a drag no handle or tool takes | Pan                                                                                                        |
+| Two fingers                                                      | Pinch-zoom and pan                                                                                         |
+| Escape                                                           | Cancel a drag, else see Tools above                                                                        |
+| Delete, Backspace                                                | Delete the selection                                                                                       |
+| Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z, Ctrl + Y                     | Undo, redo                                                                                                 |
+| Drag on the selected wall, or a double arrow outside either face | Move the wall along its normal; joined walls follow (`walls/move-wall.ts`)                                 |
+| Ctrl/Cmd + drag a wall end, or with "Lossa hörn" on              | Move only the selected walls' ends; the rest of the corner stays joined (`walls/corner.ts` `detachedEnds`) |
+| Drag an edge bar of the only selected door, window or passage    | Change its width from that side; the other edge stays (`openings/resize.ts`)                               |
+| Single key                                                       | The tool or action with that `shortcut` (V select, F zoom to fit, O move wall)                             |
 
 Browsers do not say whether a wheel event comes from a mouse or a trackpad, so the wheel rows follow a fixed rule (`canvas/wheel.ts`):
 
