@@ -72,6 +72,20 @@ describe('wall gizmo', () => {
     expect(moved[top.id]?.a).toEqual(pt(0, 0));
   });
 
+  it('detached, drags only this wall’s end; snapping back re-joins the corner', () => {
+    const { f, side } = lShape();
+    f.wall(pt(4, 0), pt(8, 0));
+    const drag = startGizmoDrag(f.data, { collection: 'walls', id: side.id }, 'corner-a', {
+      detach: true,
+    })!;
+    const moved = walls(drag.change(f.data, shift(0.5, 1), free));
+    expect(Object.keys(moved)).toEqual([side.id]);
+    expect(moved[side.id]?.a).toEqual(pt(4.5, 1));
+    // Within reach of the corner it left: top's and east's ends are still there to snap to.
+    const back = walls(drag.change(f.data, shift(0.05, 0.04), { snap: 0.1, round: true }));
+    expect(back[side.id]?.a).toEqual(pt(4, 0));
+  });
+
   it('snaps a dragged corner like 2D, to points and angles from the fixed ends', () => {
     const { f, top } = lShape();
     f.wall(pt(6, 6), pt(8, 6));

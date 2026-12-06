@@ -1,5 +1,5 @@
 import { combine, removeSpaceItem, wallLength, type Wall } from '@el-karta/core';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
@@ -7,7 +7,7 @@ import { editorStore, useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { DecimalField } from '../fields/decimal-field';
 import { formatDecimal, positive, sharedValue } from '../fields/numbers';
-import { MIN_WALL_LENGTH, putWalls, setLength } from './corner';
+import { hasJoinedEnd, MIN_WALL_LENGTH, putWalls, setLength } from './corner';
 import { IssueList } from '../validation/issue-list';
 import { summarizeIssues } from '../validation/issue-summary';
 import { wallIssues } from './wall-issues';
@@ -57,6 +57,42 @@ export function WallToolPanel() {
       <p className="text-xs text-muted-foreground md:hidden">{t('walls.touchHint')}</p>
     </section>
   );
+}
+
+/** A walls-session switch kept in `wallsStore`, such as "Lossa hörn". */
+function WallToggle({
+  label,
+  hint,
+  value,
+}: {
+  label: string;
+  hint: string;
+  value: 'detach' | 'symmetric';
+}) {
+  const checked = useWallsStore((s) => s[value]);
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1">
+      <label htmlFor={id} className="flex items-center gap-2 text-sm">
+        <input
+          id={id}
+          type="checkbox"
+          className="size-4"
+          checked={checked}
+          onChange={(e) => {
+            wallsStore.setState({ [value]: e.target.checked });
+          }}
+        />
+        {label}
+      </label>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
+function DetachToggle() {
+  const { t } = useTranslation();
+  return <WallToggle label={t('walls.detach')} hint={t('walls.detachHint')} value="detach" />;
 }
 
 /** Length, thickness, height, validation issues and delete for the selected walls. */
@@ -131,6 +167,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
           });
         }}
       />
+      {single && hasJoinedEnd(floor.data.walls, single) && <DetachToggle />}
       <IssueList issues={issues} />
       <Button
         variant="destructive"

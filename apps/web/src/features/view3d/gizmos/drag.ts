@@ -21,7 +21,13 @@ import {
   slideOpeningTo,
   toCentimetres,
 } from '@/features/floorplan/openings/resize';
-import { cornerAt, fixedEnds, moveEnds, putWalls } from '@/features/floorplan/walls/corner';
+import {
+  cornerAt,
+  detachedEnds,
+  fixedEnds,
+  moveEnds,
+  putWalls,
+} from '@/features/floorplan/walls/corner';
 import { applyWallMove, planWallMove } from '@/features/floorplan/walls/move-wall';
 import type { GizmoTarget, HandleName } from './handles';
 
@@ -61,7 +67,18 @@ const walls = (items: Wall[] | null): GizmoChange | null => items && { collectio
 const opening = (item: Opening | null): GizmoChange | null =>
   item && { collection: 'openings', items: [item] };
 
-function wallDrag(data: FloorData, wallId: Id, handle: HandleName): GizmoDrag['change'] | null {
+/** How a drag was started: settings that hold for the whole drag. */
+export interface StartOptions {
+  /** A corner moves only this wall's end, leaving the rest of the corner joined (M9c decision 3). */
+  detach: boolean;
+}
+
+function wallDrag(
+  data: FloorData,
+  wallId: Id,
+  handle: HandleName,
+  { detach }: StartOptions,
+): GizmoDrag['change'] | null {
   const wall = data.walls[wallId];
   if (!wall) return null;
   switch (handle) {
@@ -84,7 +101,9 @@ function wallDrag(data: FloorData, wallId: Id, handle: HandleName): GizmoDrag['c
     case 'corner-a':
     case 'corner-b': {
       const origin = handle === 'corner-a' ? wall.a : wall.b;
-      const ends = cornerAt(data.walls, origin);
+      const ends = detach
+        ? detachedEnds(data.walls, origin, new Set([wallId]))
+        : cornerAt(data.walls, origin);
       const moving = new Set(ends.map((e) => e.wallId));
       const from = fixedEnds(data.walls, ends);
       return (now, amount, { snap }) => {
@@ -150,10 +169,11 @@ export function startGizmoDrag(
   data: FloorData,
   target: GizmoTarget,
   handle: HandleName,
+  options: StartOptions = { detach: false },
 ): GizmoDrag | null {
   const change =
     target.collection === 'walls'
-      ? wallDrag(data, target.id, handle)
+      ? wallDrag(data, target.id, handle, options)
       : openingDrag(data, target.id, handle);
   return change && { target, handle, change };
 }

@@ -1,7 +1,9 @@
 import { distance, EPSILON, type Id } from '@el-karta/core';
 import { modelStore } from '@/model/store';
 import type { CanvasContext, CanvasPointer, Handle } from '../canvas/extension';
-import { cornerAt, fixedEnds, moveEnds, putWalls } from './corner';
+import { selectedIds } from '../canvas/selection';
+import { editorStore } from '../editor-store';
+import { cornerAt, detachedEnds, fixedEnds, moveEnds, putWalls } from './corner';
 import { snapPointer } from '../snapping/snapping';
 import type { WallEnd } from './wall-outline';
 import { wallsStore } from './walls-store';
@@ -23,15 +25,20 @@ function stop() {
 
 /**
  * A wall end. Dragging it moves every wall end at that corner and commits the move as one
- * undoable edit. A drop that would leave a wall without length is ignored.
+ * undoable edit. Detached (Ctrl/Cmd at the start, or the "Lossa hörn" toggle) it moves only the
+ * selected walls' ends there. A drop that would leave a wall without length is ignored.
  */
 export const cornerHandle: Handle<{ wallId: Id; end: WallEnd }> = {
   name: 'wall-corner',
-  onDragStart: ({ wallId, end }, _start, _p, ctx) => {
+  onDragStart: ({ wallId, end }, start, _p, ctx) => {
     const walls = wallsOf(ctx.floorId);
     const origin = walls?.[wallId]?.[end];
     if (!walls || !origin) return;
-    const ends = cornerAt(walls, origin);
+    const selected = new Set([...selectedIds(editorStore.getState().selection, 'walls'), wallId]);
+    const ends =
+      start.modKey || wallsStore.getState().detach
+        ? detachedEnds(walls, origin, selected)
+        : cornerAt(walls, origin);
     wallsStore.setState({
       drag: {
         kind: 'corner',

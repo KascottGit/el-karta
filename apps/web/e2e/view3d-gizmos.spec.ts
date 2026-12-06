@@ -223,6 +223,39 @@ test('a window and a wall are moved and resized with gizmos in 3D with the mouse
   await moveWallThenOrbit(page, input, clear);
 });
 
+test('"Lossa hörn" detaches a wall’s corner sphere in 3D', async ({ page }) => {
+  await page.goto('/dev/synthetic/small?view=3d');
+  await expect(view3dCanvas(page)).toBeVisible();
+  const box = (await view3dCanvas(page).boundingBox())!;
+  const clear: Clear = (p) =>
+    p.x > box.x + 20 &&
+    p.x < box.x + box.width - 360 &&
+    p.y > box.y + 70 &&
+    p.y < box.y + box.height - 20;
+  const input = mouse(page);
+  const { floorId, walls } = await readFloor(page);
+  const all = Object.values(walls);
+  const threeWay = (w: Wall) =>
+    (['a', 'b'] as const).find((e) => endsAt(all, w[e], w.id).length >= 2);
+  const candidates = all
+    .filter((w) => length(w) > 2 && threeWay(w))
+    .map((w) => ({ floorId, collection: 'walls' as const, id: w.id }));
+  const item = await selectWithGizmo(page, input, candidates, ['corner-a', 'corner-b'], clear);
+  const wall = walls[item.id]!;
+  const end = threeWay(wall)!;
+  const others = endsAt(all, wall[end], wall.id);
+
+  const toggle = page.getByLabel('Lossa hörn');
+  await toggle.check();
+  const corner = await gizmoHandleOnPage(page, end === 'a' ? 'corner-a' : 'corner-b');
+  await input.drag(corner, { x: corner.x + 50, y: corner.y + 30 });
+  const after = (await readFloor(page)).walls;
+  expect(dist(after[wall.id]![end], wall[end])).toBeGreaterThan(0.05);
+  for (const { w, end: e } of others) expect(after[w.id]![e]).toEqual(w[e]);
+  await input.button('Ångra');
+  expect((await readFloor(page)).walls).toEqual(walls);
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 

@@ -230,7 +230,9 @@
     "height": "Höjd",
     "heightDefault": "Våningens höjd",
     "delete": "Ta bort väggen",
-    "deleteMany": "Ta bort {{count}} väggar"
+    "deleteMany": "Ta bort {{count}} väggar",
+    "detach": "Lossa hörn",
+    "detachHint": "Dra en ände för att lossa den från hörnet. På dator går det också att hålla Ctrl eller Cmd när du börjar dra."
   },
   "openings": {
     "kinds": {
