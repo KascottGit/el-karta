@@ -74,9 +74,16 @@ export function dragWallFace(
   offset: number,
   { face, mode, reach }: FaceDragOptions,
 ): FaceDragResult {
-  const snap = reach === null ? null : snapFace(walls, plan.wall, offset, reach, plan.moving);
-  const at = faceSign(face) * (snap?.offset ?? offset);
-  const raw = mode === 'face' ? at + plan.wall.thickness / 2 : 2 * at;
+  // Joined walls stay put in symmetric mode, so their faces and ends are targets then.
+  const ignore = mode === 'face' ? plan.moving : new Set([plan.wall.id]);
+  const thicknessAt = (o: number) => {
+    const at = faceSign(face) * o;
+    return mode === 'face' ? at + plan.wall.thickness / 2 : 2 * at;
+  };
+  const found = reach === null ? null : snapFace(walls, plan.wall, offset, reach, ignore);
+  // A target the face can't reach without going below the minimum is no target.
+  const snap = found && thicknessAt(found.offset) >= MIN_WALL_THICKNESS ? found : null;
+  const raw = thicknessAt(snap?.offset ?? offset);
   const rounded = reach !== null && !snap ? Math.round(raw * 100) / 100 : raw;
   const thickness = Math.max(rounded, MIN_WALL_THICKNESS);
   return { thickness, snap, walls: applyWallFace(walls, plan, face, thickness, mode) };

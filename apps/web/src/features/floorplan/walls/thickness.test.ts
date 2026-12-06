@@ -100,6 +100,30 @@ describe('dragWallFace', () => {
     expect(faceY(byId(result.walls)['top'], 'left')).toBeCloseTo(-0.1, 9);
   });
 
+  it('drops a target the face could only reach below the minimum thickness', () => {
+    // Its lower face at y = -0.25, past the top wall's left face at -0.1.
+    const above = wall(pt(1, -0.3), pt(3, -0.3), 0.1, 'above');
+    const both = record(top, above);
+    const result = dragWallFace(both, planWallMove(both, 'top')!, 0.25, { ...face, reach: 0.05 });
+    expect(result.snap).toBeNull();
+    expect(result.thickness).toBe(MIN_WALL_THICKNESS);
+  });
+
+  it('snaps to joined walls in symmetric mode only, since they stay put then', () => {
+    // A T onto the top wall's middle; its far end at y = 1 lies along the top wall.
+    const stem = wall(pt(2, 0), pt(2, 1), 0.1, 'stem');
+    const both = record(top, stem);
+    const tPlan = planWallMove(both, 'top')!;
+    const symmetric = dragWallFace(both, tPlan, -0.98, {
+      face: 'right',
+      mode: 'symmetric',
+      reach: 0.05,
+    });
+    expect(symmetric.snap?.target).toMatchObject({ kind: 'end' });
+    expect(symmetric.thickness).toBeCloseTo(2, 9);
+    expect(dragWallFace(both, tPlan, -0.98, { ...face, reach: 0.05 }).snap).toBeNull();
+  });
+
   it('doubles the change in symmetric mode', () => {
     const result = dragWallFace(walls, plan, -0.2, {
       face: 'right',
