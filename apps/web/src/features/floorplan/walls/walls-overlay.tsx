@@ -23,6 +23,8 @@ import { useWallsStore } from './walls-store';
 import { SnapMarker } from '../snapping/snap-marker';
 
 const HANDLE_PX = 6;
+/** The grip's hit stroke: it is grabbed up to 9 px from its middle, the arrow from 9 px out. */
+const GRIP_HIT_PX = 12;
 
 /**
  * Everything the walls feature draws above the model: the polyline being drawn, a dragged corner
@@ -212,8 +214,14 @@ function FaceStacks({ ctx }: { ctx: CanvasContext }) {
         strokeScaleEnabled={false}
         hitStrokeWidth={HANDLE_PX * 2}
       />
-      {/* Over the arrow, whose wide hit stroke reaches past its tip onto the grip. */}
-      <Line {...handle(thicknessHandle, { wallId, face })} points={flat(grip)} {...gripStyle} />
+      {/* Over the arrow, whose wide hit stroke reaches past its tip onto the grip; the grip's own
+          wide hit stroke gives a fingertip a few pixels either side of its 6 px. */}
+      <Line
+        {...handle(thicknessHandle, { wallId, face })}
+        points={flat(grip)}
+        {...gripStyle}
+        hitStrokeWidth={GRIP_HIT_PX}
+      />
     </Fragment>
   ));
 }

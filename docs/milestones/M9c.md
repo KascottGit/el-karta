@@ -1,6 +1,6 @@
 # M9c – Wall editing fixes: face handles, detaching ends, thickness gizmo
 
-Status: **approved**, in progress. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9c/t<k>-<slug>` merge into it).
+Status: **implemented**; results below. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9c/t<k>-<slug>` merge into it).
 
 From PLAN.md: three changes to wall editing, in 2D and 3D, all built on the M9b handle and gizmo code (no second copy of drag, snapping or preview logic):
 
@@ -86,6 +86,8 @@ Common acceptance for every task:
 
 ## Progress
 
+- **T4 done** (below).
+- **T3 done** (reviewed, approved; the orchestrator removed a duplicated e2e helper).
 - **T2 done** (reviewed, approved; orchestrator fixed: a snap target below the minimum thickness is dropped, and symmetric drags snap to joined walls. Left for T4: e2e reads grip positions through `faceHandles`; check grip reach on a phone by hand).
 - **T1 done** (reviewed, approved; review minors fixed by the orchestrator: one shared `fields/checkbox-field.tsx` for the snapping and wall switches, README rows for detaching).
 - **T0 done.** `faceHandles` and the 2D arrows outside each face; 3D `outset` (`drawnAt` in `gizmos/screen.ts` places and picks), move arrows pushed out 32 px; `wallsStore.detach` (reset on selection or floor change; Escape with a selection clears it, which resets it) and `wallsStore.symmetric`. e2e: the 2D face arrows at 500 px/m with mouse and finger. The 3D close-zoom check is a unit test (`screen.test.ts`: drawn and picked 32 px out at 0.3, 3 and 30 m) instead of an e2e, since e2e can't place the 3D camera. e2e here runs on a scratch config without Supabase (Docker images can't be pulled in this environment), so only the `dev/synthetic` specs run.
@@ -103,3 +105,18 @@ One agent at a time (ADR 0005).
 | 4    | T4 (orchestrator) |
 
 Each task: implementer → reviewer → fixes if needed → orchestrator merges into the milestone branch and runs the suites.
+
+## Results (T4)
+
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` (1129 tests) and `pnpm build` pass. No schema, database, repository or auth change, so the Supabase suites were not needed; the local stack could not run in this environment anyway (its Docker images can't be pulled), so the e2e specs that sign in (`ai-import`, `background`, `facit-export`, `photos`, `projects`, `tracing`) were not run. All 49 tests in the other 17 specs (`dev/synthetic`) pass on a scratch config without Supabase; CI runs the full suite.
+- Preview per pointer move on the busiest floor of the large synthetic project (`PERF_BUDGET=1`): 3D face-plate drag about 5 ms, wall move 4 ms, opening top 4 ms (budget 16 ms). `dragWallFace` alone about 0.3–0.4 ms.
+- Grip reach on a phone, checked by hand with touch drags at 300 px/m: with only its 6 px shape a finger grabbed the grip within ±3 px of its middle, and 6 px out it took the move arrow. The grip now has a 12 px hit stroke: it is grabbed from 9 px inside to 8 px outside its middle, and the arrow from 10 px out. The phone e2e presses 7 px out.
+- e2e specs now read handle positions from the app's own `faceHandles` (`e2e/walls-view.ts` `faceStacks`) instead of copying its pixel sizes, and assert the arrows lie outside the wall.
+- Decisions taken during the tasks: a detached drag in 2D frees the selected walls plus the dragged handle's wall; modifiers (Ctrl/Cmd, Shift) are read once at the press; a snapped face beats centimetre rounding; a snap target that would need less than the minimum thickness is dropped; symmetric drags snap to joined walls (they stay put); the face offset passed to `dragWallFace` is the signed distance along the left normal from the original centre line; in 3D both plates use the left normal as their axis and arrows win a tie with plates at the arrow's tip; the 2D grip is drawn over its arrow; the cm label sits beyond the hidden arrow; "Symmetrisk tjocklek" shows whenever one wall is selected, "Lossa hörn" when it has a joined end. One shared `CheckboxField` now serves the snapping and wall switches.
+
+## Follow-ups (known, not in this milestone)
+
+- In 3D the face plates are hard to see when the wall is small on screen or seen from above (they stand on the face, so from above they are edge-on). A plate that turns towards the camera, or a larger one on touch, would help.
+- The phone test in `view3d-gizmos.spec.ts` fails about one run in five with "No item with its gizmo in view", already before M9c (the first tap seems to come before the 3D view has settled).
+- Rooms still don't follow when a wall moves or changes thickness (M9b follow-up).
+- A freed wall end dropped on the middle of another wall snaps there but forms no T beyond the coincident point.

@@ -98,13 +98,15 @@ const faceAt = (wall: Wall, moved: Wall, out: Pt, side: 1 | -1) =>
 /**
  * Zoomed in on a 30 cm wall with a thin wall drawn just outside it, drags the face grip onto that
  * wall's face: the thickness snaps to it, the panel shows it, the opposite face stays and undo
- * restores it in one step. Then drags the grip with `symmetric` on: both faces move.
+ * restores it in one step. Then drags the grip with `symmetric` on: both faces move. The press
+ * lands `offPx` pixels outside the grip's middle, as a fingertip does.
  */
 async function thicknessFromFace(
   page: Page,
   input: Input,
   fy: number,
   symmetric: (go: () => Promise<void>) => Promise<void>,
+  offPx = 0,
 ) {
   const { wall, mid, out, along } = await findWall(page);
   await zoomTo(page, mid, CLOSE, 0.5, fy);
@@ -113,7 +115,7 @@ async function thicknessFromFace(
   await addLineOutside(page, wall, mid, out, along);
   const before = await readWalls(page);
   const toPage = await worldToPage(page);
-  const grip = toPage(stackFacing(await faceStacks(page, wall.id), out).grip);
+  const grip = at(toPage(stackFacing(await faceStacks(page, wall.id), out).grip), out, offPx);
   // A few pixels past the target face: the snap pulls it back.
   const onto = at(grip, out, GAP * CLOSE + 4);
 
@@ -156,10 +158,17 @@ test.describe('on a phone', () => {
     await openSynthetic(page, 'small');
     const toggle = page.getByLabel('Symmetrisk tjocklek');
     // Above the bottom sheet that opens for the selected wall.
-    await thicknessFromFace(page, await finger(page), 0.2, async (go) => {
-      await toggle.tap();
-      await expect(toggle).toBeChecked();
-      await go();
-    });
+    // 7 px out from the grip's middle, still short of the move arrow.
+    await thicknessFromFace(
+      page,
+      await finger(page),
+      0.2,
+      async (go) => {
+        await toggle.tap();
+        await expect(toggle).toBeChecked();
+        await go();
+      },
+      7,
+    );
   });
 });
