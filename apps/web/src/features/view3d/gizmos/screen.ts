@@ -2,7 +2,7 @@ import type { Pt, Vec3 } from '@el-karta/core';
 import { Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import { CAMERA_FOV } from '../camera';
 import { toThree } from '../meshes/merged';
-import { HANDLE_PX, type GizmoHandle, type ScreenHandle } from './handles';
+import { HANDLE_PX, plateSpan, type GizmoHandle, type ScreenHandle } from './handles';
 import { metresPerPixel, planRay, type Ray } from './ray';
 
 export interface Size {
@@ -42,7 +42,14 @@ export function drawnAt(camera: Camera, size: Size, group: Object3D, h: GizmoHan
   return { centre, metres };
 }
 
-/** The handles as drawn on screen; an arrow as its shaft, anything else as its centre. */
+/** Half a handle's grab segment in plan coordinates, in pixels: an arrow's shaft, a plate's width. */
+function halfSpan(h: GizmoHandle): Vec3 | null {
+  if (h.constraint.kind !== 'axis') return null;
+  if (h.shape === 'arrow') return h.constraint.dir;
+  return h.shape === 'plate' ? plateSpan(h.constraint.dir) : null;
+}
+
+/** The handles as drawn on screen; an arrow as its shaft, a plate as its width, else its centre. */
 export function screenHandles(
   camera: Camera,
   size: Size,
@@ -53,14 +60,14 @@ export function screenHandles(
   group.updateWorldMatrix(true, false);
   return handles.flatMap((h) => {
     const { centre, metres } = drawnAt(camera, size, group, h);
-    const half =
-      h.shape === 'arrow' && h.constraint.kind === 'axis'
-        ? new Vector3(...toThree(h.constraint.dir)).multiplyScalar((HANDLE_PX.arrow / 2) * metres)
-        : new Vector3();
+    const span = halfSpan(h);
+    const half = span
+      ? new Vector3(...toThree(span)).multiplyScalar((HANDLE_PX[h.shape] / 2) * metres)
+      : new Vector3();
     const at = toScreen(camera, size, centre);
     const from = toScreen(camera, size, centre.clone().sub(half));
     const to = toScreen(camera, size, centre.clone().add(half));
-    return at && from && to ? [{ name: h.name, at, from, to }] : [];
+    return at && from && to ? [{ name: h.name, shape: h.shape, at, from, to }] : [];
   });
 }
 

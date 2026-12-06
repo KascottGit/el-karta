@@ -207,6 +207,35 @@ describe('GizmoController', () => {
     expect(walls.find((w) => w.id !== top.id)?.a.y).toBeCloseTo(4.5, 6);
   });
 
+  it.each([
+    ['one face', false, false],
+    ['Shift held at the start', true, false],
+    ['the "Symmetrisk tjocklek" toggle on', false, true],
+  ])('drags the right face plate outwards with %s', (label, shiftKey, symmetric) => {
+    const { controller, view, screen, data, top, registry } = setup(({ top }) => ({
+      collection: 'walls',
+      id: top,
+    }));
+    wallsStore.setState({ symmetric });
+    const start = input(controller.handlePosition(view, 'face-right')!, { shiftKey });
+    controller.press(view, start);
+    controller.start(view, start);
+    expect(gizmoStore.getState().active).toBe('face-right');
+    const gizmo = registry.gizmo!;
+    const handle = gizmo.handles.find((h) => h.name === 'face-right')!;
+    const group = registry.floors.get(gizmo.floorId)!.group;
+    const { centre } = drawnAt(view.camera, SIZE, group, handle);
+    const to = input(screen({ x: centre.x, y: centre.z + 0.2, z: 1.25 }), { altKey: true });
+    controller.end(view, to);
+    const after = data().walls[top.id]!;
+    const both = label !== 'one face';
+    expect(after.thickness).toBeCloseTo(both ? 0.6 : 0.4, 6);
+    // The left face stays at y = 3.9 unless both faces move.
+    expect(after.a.y - after.thickness / 2).toBeCloseTo(both ? 3.7 : 3.9, 6);
+    expect(modelStore.getState().past).toHaveLength(1);
+    wallsStore.setState({ symmetric: false });
+  });
+
   it('keeps a removed item removed when the drag ends', () => {
     const { controller, view, data, window, floorId, dragTo } = setup(({ window }) => ({
       collection: 'openings',
