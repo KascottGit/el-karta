@@ -20,6 +20,7 @@ import {
   HANDLE_GLYPH,
   HANDLE_LOOK,
   type HandleAction,
+  WALL_HANDLE_MODES,
   type WallHandleMode,
 } from '@/ui/theme/handles';
 import { openingHole } from '../geometry/wall-frame';
@@ -93,7 +94,8 @@ export interface WallGizmoOptions {
   detach: boolean;
 }
 
-const ALL_WALL_HANDLES: WallGizmoOptions = { mode: 'move', detach: false };
+/** Without options a wall's gizmo lists every mode's handles (`gizmoHandles`), corners joined. */
+const DEFAULT_GIZMO_OPTIONS: WallGizmoOptions = { mode: 'move', detach: false };
 
 const UP: Vec3 = { x: 0, y: 0, z: 1 };
 const DOWN: Vec3 = { x: 0, y: 0, z: -1 };
@@ -269,12 +271,10 @@ export const gizmoHandles = (
   target.collection === 'walls'
     ? wall
       ? wallHandles(data, target.id, wall)
-      : WALL_HANDLE_MODES_ALL.flatMap((mode) =>
-          wallHandles(data, target.id, { ...ALL_WALL_HANDLES, mode }),
+      : WALL_HANDLE_MODES.flatMap((mode) =>
+          wallHandles(data, target.id, { ...DEFAULT_GIZMO_OPTIONS, mode }),
         )
     : openingHandles(data, target.id);
-
-const WALL_HANDLE_MODES_ALL = Object.keys(WALL_MODE_HANDLES) as WallHandleMode[];
 
 /**
  * A handle as drawn on screen, in CSS pixels: its glyph's centre, and the capsule a press grabs

@@ -22,8 +22,54 @@ function target(p: CanvasPointer, ctx: CanvasContext) {
   return { walls, drag, snap, moved: moveEnds(walls, drag.ends, snap.point) };
 }
 
-function stop() {
-  wallsStore.setState({ drag: null, snap: null });
+/**
+ * Starts dragging a wall end: every end at that corner, or only the selected walls' ends there
+ * when detached (Ctrl/Cmd at the start, or "Lossa hörn").
+ */
+export function startCornerDrag(
+  wallId: Id,
+  end: WallEnd,
+  start: CanvasPointer,
+  ctx: CanvasContext,
+) {
+  const walls = wallsOf(ctx.floorId);
+  const origin = walls?.[wallId]?.[end];
+  if (!walls || !origin) return;
+  const selected = new Set([...selectedIds(editorStore.getState().selection, 'walls'), wallId]);
+  const ends =
+    start.modKey || wallsStore.getState().detach
+      ? detachedEnds(walls, origin, selected)
+      : cornerAt(walls, origin);
+  wallsStore.setState({
+    drag: {
+      kind: 'corner',
+      floorId: ctx.floorId,
+      origin,
+      grab: sub(start.world, origin),
+      ends,
+      moving: new Set(ends.map((e) => e.wallId)),
+      preview: ends.flatMap((e) => walls[e.wallId] ?? []),
+    },
+  });
+}
+
+export function dragCorner(p: CanvasPointer, ctx: CanvasContext) {
+  const t = target(p, ctx);
+  if (!t) return;
+  wallsStore.setState({ snap: t.snap, drag: t.moved ? { ...t.drag, preview: t.moved } : t.drag });
+}
+
+export function cancelCornerDrag() {
+  if (wallsStore.getState().drag?.kind === 'corner')
+    wallsStore.setState({ drag: null, snap: null });
+}
+
+/** Commits the move as one undoable edit. A drop that would leave a wall without length is ignored. */
+export function endCornerDrag(p: CanvasPointer, ctx: CanvasContext) {
+  const t = target(p, ctx);
+  cancelCornerDrag();
+  if (t?.moved && distance(t.snap.point, t.drag.origin) > EPSILON)
+    modelStore.getState().apply(putWalls(ctx.floorId, t.moved));
 }
 
 /**
@@ -34,39 +80,13 @@ function stop() {
 export const cornerHandle: Handle<{ wallId: Id; end: WallEnd }> = {
   name: 'wall-corner',
   onDragStart: ({ wallId, end }, start, _p, ctx) => {
-    const walls = wallsOf(ctx.floorId);
-    const origin = walls?.[wallId]?.[end];
-    if (!walls || !origin) return;
-    const selected = new Set([...selectedIds(editorStore.getState().selection, 'walls'), wallId]);
-    const ends =
-      start.modKey || wallsStore.getState().detach
-        ? detachedEnds(walls, origin, selected)
-        : cornerAt(walls, origin);
-    wallsStore.setState({
-      drag: {
-        kind: 'corner',
-        floorId: ctx.floorId,
-        origin,
-        grab: sub(start.world, origin),
-        ends,
-        moving: new Set(ends.map((e) => e.wallId)),
-        preview: ends.flatMap((e) => walls[e.wallId] ?? []),
-      },
-    });
+    startCornerDrag(wallId, end, start, ctx);
   },
   onDrag: (_payload, p, ctx) => {
-    const t = target(p, ctx);
-    if (!t) return;
-    wallsStore.setState({
-      snap: t.snap,
-      drag: t.moved ? { ...t.drag, preview: t.moved } : t.drag,
-    });
+    dragCorner(p, ctx);
   },
   onDragEnd: (_payload, p, ctx) => {
-    const t = target(p, ctx);
-    stop();
-    if (t?.moved && distance(t.snap.point, t.drag.origin) > EPSILON)
-      modelStore.getState().apply(putWalls(ctx.floorId, t.moved));
+    endCornerDrag(p, ctx);
   },
-  onDragCancel: stop,
+  onDragCancel: cancelCornerDrag,
 };

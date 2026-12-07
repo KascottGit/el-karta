@@ -2,13 +2,19 @@ import { distance, dot, sub } from '@el-karta/core';
 import { describe, expect, it } from 'vitest';
 import { HANDLE_GLYPH, WALL_HANDLE_MODES } from '@/ui/theme/handles';
 import { touchGap } from '../canvas/handle-layout';
-import { cornerSpots, FACE_GAP_PX, faceHandles, wallHandles } from './face-handles';
+import { DEFAULT_SCALE } from '../canvas/viewport';
+import {
+  cornerSpots,
+  END_GRAB_PX,
+  endNear,
+  FACE_GAP_PX,
+  faceHandles,
+  wallHandles,
+} from './face-handles';
 import { pt, wall } from './test-fixtures';
 
 // A 30 cm wall along +x; its left face is at y = -0.15 (y down).
 const w = wall(pt(0, 0), pt(4, 0), 0.3);
-/** The editor's zoom before anything is fitted, in pixels per metre. */
-const DEFAULT_ZOOM = 40;
 
 describe('faceHandles', () => {
   it.each([1, 50, 500, 5000])('keeps both stacks outside the wall at %d px/m', (pxPerM) => {
@@ -42,7 +48,7 @@ describe('faceHandles', () => {
 });
 
 describe('wallHandles', () => {
-  const toWorld = (px: number) => px / DEFAULT_ZOOM;
+  const toWorld = (px: number) => px / DEFAULT_SCALE;
 
   it('shows one set at a time: move arrows, thickness bars or corner dots', () => {
     const kinds = (mode: (typeof WALL_HANDLE_MODES)[number], detach = false) =>
@@ -88,7 +94,7 @@ describe('wallHandles', () => {
     for (const mode of WALL_HANDLE_MODES)
       for (const detach of [false, true]) {
         const [first, second] = wallHandles(short, mode, toWorld, detach);
-        expect(touchGap(first!.spot, second!.spot, DEFAULT_ZOOM)).toBeGreaterThan(0);
+        expect(touchGap(first!.spot, second!.spot, DEFAULT_SCALE)).toBeGreaterThan(0);
       }
   });
 
@@ -98,5 +104,23 @@ describe('wallHandles', () => {
     expect(a!.spot.at.x).toBeLessThan(0);
     expect(a!.spot.at.x + b!.spot.at.x).toBeCloseTo(1);
     expect(a!.spot.at.y).toBe(0);
+  });
+});
+
+describe('endNear', () => {
+  const toWorld = (px: number) => px / 100;
+  const reach = END_GRAB_PX / 100;
+
+  it('finds an end within the corner dot’s drawn size, and nothing farther along the wall', () => {
+    expect(endNear(w, pt(reach - 0.001, 0), toWorld)).toBe('a');
+    expect(endNear(w, pt(4, reach - 0.001), toWorld)).toBe('b');
+    expect(endNear(w, pt(reach + 0.001, 0), toWorld)).toBeNull();
+    expect(endNear(w, pt(2, 0), toWorld)).toBeNull();
+  });
+
+  it('takes the nearer end of a wall shorter than both reaches', () => {
+    const tiny = wall(pt(0, 0), pt(reach, 0), 0.1);
+    expect(endNear(tiny, pt(reach * 0.4, 0), toWorld)).toBe('a');
+    expect(endNear(tiny, pt(reach * 0.6, 0), toWorld)).toBe('b');
   });
 });

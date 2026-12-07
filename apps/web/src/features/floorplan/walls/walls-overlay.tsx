@@ -2,6 +2,7 @@ import {
   add,
   distance,
   dot,
+  normalize,
   scale as scaled,
   sub,
   wallLength,
@@ -11,23 +12,24 @@ import {
   type Wall,
 } from '@el-karta/core';
 import type { TFunction } from 'i18next';
-import { useMemo } from 'react';
+import type Konva from 'konva';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Line } from 'react-konva';
+import { Line, Shape } from 'react-konva';
 import { useModelStore } from '@/model/store';
 import { HANDLE_GLYPH, type WallHandleMode } from '@/ui/theme/handles';
-import { useCanvasColors } from '@/ui/theme/tokens';
+import { HIT_FILL, useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
 import { ScreenLabel } from '../canvas/screen-label';
-import { selectedIds } from '../canvas/selection';
+import { selectedIds, type SelectionItem } from '../canvas/selection';
 import { wallColors } from './colors';
 import { formatDecimal } from '../fields/numbers';
 import { cornerHandle } from './corner-handle';
 import { wallMoveHandle } from './move-wall-handle';
 import { wallsMovable } from './move-wall-tool';
-import { faceHandles, wallHandles, type Face, type WallHandle } from './face-handles';
+import { END_GRAB_PX, faceHandles, wallHandles, type Face, type WallHandle } from './face-handles';
 import { faceSnapLabel } from './face-snap';
 import type { HandleSpot, HandleState } from '../canvas/handle-layout';
 import { HandleGlyph, HandleLabel } from '../canvas/handle-shapes';
@@ -37,7 +39,7 @@ import { thicknessHandle } from './thickness-handle';
 import { endKey, jointEnds, wallOutline } from './wall-outline';
 import { WALL_TOOL } from './wall-tool';
 import { WallShape } from './walls-layer';
-import { useWallsStore, type WallDrag, type WallMoveDrag } from './walls-store';
+import { useWallsStore, type CornerDrag, type WallDrag, type WallMoveDrag } from './walls-store';
 import { SnapMarker } from '../snapping/snap-marker';
 
 /**
@@ -185,12 +187,15 @@ function WallHandles({ ctx }: { ctx: CanvasContext }) {
         ids.flatMap((id) => now(id) ?? []),
         drag,
       ),
-      label: null,
+      label: drag?.kind === 'corner' ? cornerLabel(drag, ids) : null,
     };
   }, [walls, hidden, scale, selection, drag, movable, mode, detach]);
   const label = drawn.label && labelText(t, drawn.label, drag, snap);
+  const grabbed =
+    movable && !drag && mode !== 'corners' && !hidden ? singleWall(walls, selection) : null;
   return (
     <>
+      {grabbed && <EndGrabs wall={grabbed} scale={scale} />}
       {drawn.handles.map(({ key, spot, hit, state }) => (
         <HandleGlyph key={key} spot={spot} colors={c} state={state} hit={hit} />
       ))}
@@ -205,6 +210,41 @@ function WallHandles({ ctx }: { ctx: CanvasContext }) {
       )}
     </>
   );
+}
+
+function singleWall(
+  walls: Readonly<Record<Id, Wall>> | undefined,
+  selection: readonly SelectionItem[],
+) {
+  const ids = [...selectedIds(selection, 'walls')];
+  return ids.length === 1 ? (walls?.[ids[0]!] ?? null) : null;
+}
+
+/**
+ * Invisible press areas on the ends of a single selected wall whose mode shows no corner dots, on
+ * top of the walls joined there, so a mouse or Ctrl/Cmd press on an end reaches `wallPressAction`.
+ */
+function EndGrabs({ wall, scale }: { wall: Wall; scale: number }) {
+  const hitFunc = useCallback(
+    (context: Konva.Context, shape: Konva.Shape) => {
+      context.beginPath();
+      context.arc(0, 0, END_GRAB_PX / scale, 0, Math.PI * 2);
+      context.closePath();
+      context.fillShape(shape);
+    },
+    [scale],
+  );
+  return (['a', 'b'] as const).map((end) => (
+    <Shape
+      key={end}
+      {...handle(wallMoveHandle, { wallId: wall.id })}
+      x={wall[end].x}
+      y={wall[end].y}
+      hitFunc={hitFunc}
+      fill={HIT_FILL}
+      perfectDrawEnabled={false}
+    />
+  ));
 }
 
 /** Where the measurement of a wall drag goes, and what it measures. */
@@ -222,6 +262,13 @@ function modeHandles(
   toWorld: (px: number) => number,
 ): { handles: Drawn[]; label: WallLabel | null } {
   const dragging = drag?.moving.has(wall.id) ?? false;
+  // A modifier or a press near an end can start a drag the mode does not show (decision 11).
+  const shown: WallHandleMode =
+    dragging && drag?.kind === 'corner'
+      ? 'corners'
+      : dragging && drag?.kind === 'thickness'
+        ? 'thickness'
+        : mode;
   const pressed = (h: WallHandle) =>
     drag?.kind === 'thickness'
       ? h.kind === 'thickness' && h.face === drag.face
@@ -230,14 +277,14 @@ function modeHandles(
         : drag?.kind === 'corner' &&
           h.kind === 'corner' &&
           drag.ends.some((e) => e.wallId === wall.id && e.end === h.end);
-  const handles = wallHandles(wall, mode, toWorld, detach).map((h): Drawn => {
+  const handles = wallHandles(wall, shown, toWorld, detach).map((h): Drawn => {
     const key = h.kind === 'corner' ? `corner:${h.end}` : `${h.kind}:${h.face}`;
     const hit = dragging
       ? undefined
       : h.kind === 'corner'
         ? handle(cornerHandle, { wallId: wall.id, end: h.end })
         : h.kind === 'move'
-          ? handle(wallMoveHandle, { wallId: wall.id })
+          ? handle(wallMoveHandle, { wallId: wall.id, face: h.face })
           : handle(thicknessHandle, { wallId: wall.id, face: h.face });
     return { key, spot: h.spot, ...(hit && { hit }), state: stateOf(dragging, pressed(h)) };
   });
@@ -251,10 +298,23 @@ function modeHandles(
   const stack = faceHandles(wall, toWorld)?.find((f) => f.face === face);
   if (!stack) return { handles, label: null };
   const at =
-    drag.kind === 'thickness' && mode === 'thickness'
+    drag.kind === 'thickness'
       ? add(stack.bar, scaled(stack.out, toWorld(HANDLE_GLYPH.bar.width / 2)))
       : stack.arrow[1];
   return { handles, label: { at, dir: stack.out, wall } };
+}
+
+/**
+ * Beside the dragged corner, the length of a selected wall that ends there (else of any wall that
+ * does), pointing away from that wall.
+ */
+function cornerLabel(drag: CornerDrag, selected: readonly Id[]): WallLabel | null {
+  const ref = drag.ends.find((e) => selected.includes(e.wallId)) ?? drag.ends[0];
+  const wall = ref && drag.preview.find((w) => w.id === ref.wallId);
+  if (!ref || !wall) return null;
+  const at = wall[ref.end];
+  const away = normalize(sub(at, ref.end === 'a' ? wall.b : wall.a));
+  return { at, dir: away.x === 0 && away.y === 0 ? { x: 1, y: 0 } : away, wall };
 }
 
 /** A dot on each end of several selected walls, once per corner. */

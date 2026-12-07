@@ -99,14 +99,16 @@ const faceAt = (wall: Wall, moved: Wall, out: Pt, side: 1 | -1) =>
  * Zoomed in on a 30 cm wall with a thin wall drawn just outside it, in Tjocklek mode, drags the
  * thickness bar on a face onto that
  * wall's face: the thickness snaps to it, the panel shows it, the opposite face stays and undo
- * restores it in one step; the measurement and the snap show beside the bar while it is held. Then drags the bar with `symmetric` on: both faces move. The press
- * lands `offPx` pixels outside the bar's middle, as a fingertip does.
+ * restores it in one step; the measurement and the snap show beside the bar while it is held. Then,
+ * in `symmetricMode`, drags the bar (Tjocklek) or the move arrow (Flytta) with `symmetric` on: both
+ * faces move. The press lands `offPx` pixels outside the handle's middle, as a fingertip does.
  */
 async function thicknessFromFace(
   page: Page,
   input: Input,
   fy: number,
   symmetric: (go: () => Promise<void>) => Promise<void>,
+  symmetricMode: 'thickness' | 'move',
   offPx = 0,
 ) {
   const { wall, mid, out, along } = await findWall(page);
@@ -135,7 +137,10 @@ async function thicknessFromFace(
   expect(await readWalls(page)).toEqual(before);
   await expect(page.getByLabel('Tjocklek', { exact: true })).toHaveValue('0,3');
 
-  await symmetric(() => input.drag(bar, at(bar, out, 0.1 * CLOSE)));
+  if (symmetricMode === 'move') await setWallHandleMode(page, 'move');
+  const stack = stackFacing(await faceStacks(page, wall.id), out);
+  const grip = at(toPage(symmetricMode === 'move' ? stack.arrow : stack.bar), out, offPx);
+  await symmetric(() => input.drag(grip, at(grip, out, 0.1 * CLOSE)));
   const both = (await readWalls(page))[wall.id]!;
   expect(both.thickness).toBeCloseTo(0.5, 6);
   expect(dist(both.a, wall.a)).toBeLessThan(1e-9);
@@ -144,15 +149,21 @@ async function thicknessFromFace(
   expect(await readWalls(page)).toEqual(before);
 }
 
-test('dragging a thickness bar matches a wall’s thickness to a line; Shift moves both faces', async ({
+test('dragging a thickness bar matches a wall’s thickness to a line; Shift on a move arrow moves both faces', async ({
   page,
 }) => {
   await openSynthetic(page, 'small');
-  await thicknessFromFace(page, mouse(page), 0.5, async (go) => {
-    await page.keyboard.down('Shift');
-    await go();
-    await page.keyboard.up('Shift');
-  });
+  await thicknessFromFace(
+    page,
+    mouse(page),
+    0.5,
+    async (go) => {
+      await page.keyboard.down('Shift');
+      await go();
+      await page.keyboard.up('Shift');
+    },
+    'move',
+  );
 });
 
 test.describe('on a phone', () => {
@@ -174,6 +185,7 @@ test.describe('on a phone', () => {
         await expect(toggle).toBeChecked();
         await go();
       },
+      'thickness',
       7,
     );
   });

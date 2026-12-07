@@ -262,7 +262,6 @@
     "detachKeys": "På dator: håll Ctrl eller Cmd när du börjar dra.",
     "symmetric": "Symmetrisk tjocklek",
     "symmetricKeys": "På dator: håll Skift när du börjar dra.",
-    "thicknessLabel": "{{cm}} cm",
     "handleMode": {
       "label": "Handtag",
       "move": "Flytta",

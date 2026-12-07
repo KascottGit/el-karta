@@ -66,6 +66,53 @@ export const faceStacks = (page: Page, wallId: string) =>
     [FACE_HANDLES, MODEL_STORE, EDITOR_STORE, wallId] as const,
   ) as Promise<FaceStackAt[]>;
 
+const OPENING_HANDLES = '/src/features/floorplan/openings/opening-handle.ts';
+
+/** Where the app draws an opening's handles now, in plan metres, by part (`openingHandles`). */
+export const openingHandleSpots = (page: Page, openingId: string) =>
+  page.evaluate(
+    async ([handlesUrl, modelUrl, editorUrl, id]) => {
+      type P = { x: number; y: number };
+      const { openingHandles } = (await import(/* @vite-ignore */ handlesUrl)) as {
+        openingHandles: (
+          wall: unknown,
+          opening: unknown,
+          pxToWorld: (px: number) => number,
+        ) => { part: string; spot: { at: P } }[];
+      };
+      const { modelStore } = (await import(/* @vite-ignore */ modelUrl)) as {
+        modelStore: {
+          getState(): {
+            model: {
+              floors: Record<
+                string,
+                {
+                  data: {
+                    walls: Record<string, unknown>;
+                    openings: Record<string, { wallId: string }>;
+                  };
+                }
+              >;
+            };
+          };
+        };
+      };
+      const { editorStore } = (await import(/* @vite-ignore */ editorUrl)) as {
+        editorStore: { getState(): { floorId: string; viewport: { scale: number } } };
+      };
+      const { floorId, viewport } = editorStore.getState();
+      const data = modelStore.getState().model.floors[floorId]!.data;
+      const opening = data.openings[id]!;
+      const handles = openingHandles(
+        data.walls[opening.wallId],
+        opening,
+        (px) => px / viewport.scale,
+      );
+      return Object.fromEntries(handles.map((h) => [h.part, h.spot.at]));
+    },
+    [OPENING_HANDLES, MODEL_STORE, EDITOR_STORE, openingId] as const,
+  ) as Promise<Record<'slide' | 'start' | 'end', Pt>>;
+
 /** The stack on the face pointing along `out`. */
 export const stackFacing = (stacks: readonly FaceStackAt[], out: Pt) =>
   stacks.find((s) => s.out.x * out.x + s.out.y * out.y > 0.5)!;

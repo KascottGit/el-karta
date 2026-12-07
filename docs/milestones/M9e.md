@@ -129,9 +129,13 @@ Done (review fixes included): one `AppMenu` (`app/app-menu.tsx`) in the editor a
 - **Goal:** project list as cards with kind and a clear "Nytt projekt"; project page with floors as a list grouped by building, primary "Öppna" action; empty states; sign-in page in the same style; app header with the same menu as the editor.
 - **Acceptance:** e2e on 390×844: create a project, add a floor, open it, in ≤ 5 taps; both themes.
 
-### T5 – Gizmos and handles
+### T5 – Gizmos and handles — done
 
 Gizmo review with the person (2026-12-07): decisions 10 and 11 approved as written (single move arrows per face, shapes and colours per action, halo, 44 px hit areas, pressed/fade states, live measurement in 2D and 3D, snap label, wall modes Flytta / Tjocklek / Hörn).
+
+Deviations from decisions 10–11: no floating mode chip over the canvas (there is no extension point for HTML over the 2D canvas); the mode switch is icon-only in the sheet's header row on phones and labelled below the header on desktop; the 3D height tab belongs to Flytta; 3D handles of a small or far item are spread apart in screen pixels (`GizmoHandle.spread`), like the 2D layout.
+
+Done (review fixes included): one look per handle action (`ui/theme/handles.ts`) drawn by `HandleGlyph` in 2D and `handle-meshes.ts` in 3D, with halo, constant screen size, 44 px touch areas pushed apart by the layout functions (`touchGap`; a 1 m wall at default zoom in every mode, and area midpoints shown only where they clear the corner dots), pressed/faded states, and the measurement plus snap label beside a dragged handle in 2D (`HandleLabel`, any dragged wall end included) and 3D (drei `Html`); wall handle modes in `wallsStore.mode`, with desktop modifiers in every mode (a mouse press or Ctrl/Cmd near a wall end drags it, Shift on a move arrow changes the thickness symmetrically; `wallPressAction`). Drag maths, snapping and previews unchanged. Not done: Ctrl/Cmd and Shift on 3D move arrows still follow the 3D mode (the 3D gizmo has no body press).
 
 - **Depends on:** T2, T3 (and the review with you)
 - **Touches:** `ui/theme/handles.ts`, `features/floorplan/walls/{face-handles,walls-overlay,corner-handle,wall-panels}.ts(x)`, `features/floorplan/openings/openings-overlay.tsx`, `features/floorplan/areas/area-overlays.tsx`, `features/devices/device-move-handles.tsx`, `features/floorplan/canvas/screen-label.tsx`, `features/view3d/gizmos/**`, `features/floorplan/walls/walls-store.ts` (mode), tests, `apps/web/e2e/{walls*,view3d-gizmos,openings}.spec.ts`, READMEs

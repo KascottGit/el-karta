@@ -8,7 +8,7 @@ import {
   type Pt,
   type Wall,
 } from '@el-karta/core';
-import { HANDLE_GLYPH, type WallHandleMode } from '@/ui/theme/handles';
+import { HANDLE_GLYPH, HANDLE_SIZE, type WallHandleMode } from '@/ui/theme/handles';
 import { touchReach, type HandleSpot } from '../canvas/handle-layout';
 import type { WallEnd } from './wall-outline';
 
@@ -79,6 +79,20 @@ export function cornerSpots(
     { end: 'a', at: sub(mid, scale(along, half)) },
     { end: 'b', at: add(mid, scale(along, half)) },
   ];
+}
+
+/**
+ * How near a wall end, in screen pixels, a press on the wall's body takes that end instead of
+ * moving the wall: as far as a corner dot is drawn, halo included.
+ */
+export const END_GRAB_PX = HANDLE_GLYPH.dot.length / 2 + HANDLE_SIZE.halo;
+
+/** The end of `wall` within `END_GRAB_PX` of `p`, the nearer one if both are, or null. */
+export function endNear(wall: Wall, p: Pt, pxToWorld: (px: number) => number): WallEnd | null {
+  const da = distance(p, wall.a);
+  const db = distance(p, wall.b);
+  const end = da <= db ? 'a' : 'b';
+  return Math.min(da, db) <= pxToWorld(END_GRAB_PX) ? end : null;
 }
 
 /** A handle of a single selected wall: what it drags and how it is drawn. */

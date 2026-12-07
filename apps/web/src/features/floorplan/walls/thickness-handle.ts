@@ -29,51 +29,65 @@ function target(p: CanvasPointer, ctx: CanvasContext) {
   return { drag, preview, ...result };
 }
 
-function stop() {
+/**
+ * Starts dragging a wall face: that face only, or both faces when Shift is held at the start or
+ * "Symmetrisk tjocklek" is on.
+ */
+export function startFaceDrag(wallId: Id, face: Face, start: CanvasPointer, ctx: CanvasContext) {
+  const walls = wallsOf(ctx.floorId);
+  const plan = walls && planWallMove(walls, wallId);
+  if (!walls || !plan) return;
+  const at = (faceSign(face) * plan.wall.thickness) / 2;
+  wallsStore.setState({
+    snap: null,
+    drag: {
+      kind: 'thickness',
+      floorId: ctx.floorId,
+      plan,
+      face,
+      mode: start.shiftKey || wallsStore.getState().symmetric ? 'symmetric' : 'face',
+      grab: dot(sub(start.world, plan.wall.a), plan.normal) - at,
+      thickness: plan.wall.thickness,
+      snap: null,
+      moving: plan.moving,
+      preview: [...plan.moving].flatMap((id) => walls[id] ?? []),
+    },
+  });
+}
+
+export function dragFace(p: CanvasPointer, ctx: CanvasContext) {
+  const t = target(p, ctx);
+  if (!t) return;
+  wallsStore.setState({
+    drag: t.walls
+      ? { ...t.drag, preview: t.preview, thickness: t.thickness, snap: t.snap }
+      : { ...t.drag, snap: null },
+  });
+}
+
+export function cancelFaceDrag() {
   if (wallsStore.getState().drag?.kind === 'thickness') wallsStore.setState({ drag: null });
 }
 
-/**
- * The grip on a selected wall's face. Dragging it moves that face only (the opposite face stays),
- * or both faces when Shift is held at the start or "Symmetrisk tjocklek" is on; one undoable edit.
- */
+/** Commits the new thickness as one undoable edit. */
+export function endFaceDrag(p: CanvasPointer, ctx: CanvasContext) {
+  const t = target(p, ctx);
+  cancelFaceDrag();
+  if (t?.walls && Math.abs(t.thickness - t.drag.plan.wall.thickness) > EPSILON)
+    modelStore.getState().apply(putWalls(ctx.floorId, t.walls));
+}
+
+/** The bar on a selected wall's face (`startFaceDrag`). */
 export const thicknessHandle: Handle<{ wallId: Id; face: Face }> = {
   name: 'wall-thickness',
   onDragStart: ({ wallId, face }, start, _p, ctx) => {
-    const walls = wallsOf(ctx.floorId);
-    const plan = walls && planWallMove(walls, wallId);
-    if (!walls || !plan) return;
-    const at = (faceSign(face) * plan.wall.thickness) / 2;
-    wallsStore.setState({
-      snap: null,
-      drag: {
-        kind: 'thickness',
-        floorId: ctx.floorId,
-        plan,
-        face,
-        mode: start.shiftKey || wallsStore.getState().symmetric ? 'symmetric' : 'face',
-        grab: dot(sub(start.world, plan.wall.a), plan.normal) - at,
-        thickness: plan.wall.thickness,
-        snap: null,
-        moving: plan.moving,
-        preview: [...plan.moving].flatMap((id) => walls[id] ?? []),
-      },
-    });
+    startFaceDrag(wallId, face, start, ctx);
   },
   onDrag: (_payload, p, ctx) => {
-    const t = target(p, ctx);
-    if (!t) return;
-    wallsStore.setState({
-      drag: t.walls
-        ? { ...t.drag, preview: t.preview, thickness: t.thickness, snap: t.snap }
-        : { ...t.drag, snap: null },
-    });
+    dragFace(p, ctx);
   },
   onDragEnd: (_payload, p, ctx) => {
-    const t = target(p, ctx);
-    stop();
-    if (t?.walls && Math.abs(t.thickness - t.drag.plan.wall.thickness) > EPSILON)
-      modelStore.getState().apply(putWalls(ctx.floorId, t.walls));
+    endFaceDrag(p, ctx);
   },
-  onDragCancel: stop,
+  onDragCancel: cancelFaceDrag,
 };

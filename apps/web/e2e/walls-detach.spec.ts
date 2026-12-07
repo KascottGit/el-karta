@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
 import { openSynthetic } from './editor';
 import { finger, mouse, type Input } from './input';
-import { setWallHandleMode, zoomTo } from './walls-view';
+import { setWallHandleMode, zoomTo, type WallHandleMode } from './walls-view';
 
 interface Wall {
   id: string;
@@ -86,13 +86,14 @@ async function detachEnd(
   area: Area,
   centre: { fx: number; fy: number },
   detached: (go: () => Promise<void>) => Promise<void>,
+  mode?: WallHandleMode,
 ) {
   const { wall, end, at, tap, to, others } = await findCorner(page, area, centre.fx, centre.fy);
   const before = (await readFloor(page)).walls;
   const toPage = await worldToPage(page);
   await input.tap(toPage(tap));
   expect(await readSelection(page)).toEqual([{ collection: 'walls', id: wall.id }]);
-  await setWallHandleMode(page, 'corners');
+  if (mode) await setWallHandleMode(page, mode);
 
   await detached(() => input.drag(toPage(at), toPage(to)));
   const after = (await readFloor(page)).walls;
@@ -103,7 +104,9 @@ async function detachEnd(
   return toPage(tap);
 }
 
-test('Ctrl held while dragging a corner detaches the selected wall’s end', async ({ page }) => {
+test('Ctrl held while dragging a wall end detaches it, in the default Flytta mode', async ({
+  page,
+}) => {
   await openSynthetic(page, 'small');
   const box = (await page.getByTestId('floor-editor-canvas').boundingBox())!;
   // Clear of the toolbar on the left and the side panel at the top right.
@@ -134,11 +137,18 @@ test.describe('on a phone', () => {
       p.y < box.y + box.height * 0.45;
     const input = await finger(page);
     const toggle = page.getByLabel('Lossa hörn');
-    const wallAt = await detachEnd(page, input, area, { fx: 0.5, fy: 0.25 }, async (go) => {
-      await toggle.tap();
-      await expect(toggle).toBeChecked();
-      await go();
-    });
+    const wallAt = await detachEnd(
+      page,
+      input,
+      area,
+      { fx: 0.5, fy: 0.25 },
+      async (go) => {
+        await toggle.tap();
+        await expect(toggle).toBeChecked();
+        await go();
+      },
+      'corners',
+    );
     // Deselecting switches it off.
     await page.keyboard.press('Escape');
     await expect.poll(() => readSelection(page)).toEqual([]);
