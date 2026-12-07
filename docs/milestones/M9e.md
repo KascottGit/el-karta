@@ -1,6 +1,6 @@
 # M9e – Mobile-first UI redo, dark mode and better gizmos
 
-Status: **draft, awaiting approval**. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9e/t<k>-<slug>` merge into it).
+Status: **approved**; in progress. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9e/t<k>-<slug>` merge into it).
 
 From PLAN.md: the app is clunky on a phone, and one bug makes editing there almost impossible. No data-model changes.
 
@@ -25,15 +25,15 @@ From PLAN.md: the app is clunky on a phone, and one bug makes editing there almo
 
 1. **The viewport holds still.** The editor is a fixed grid on phones: top bar (48 px + safe-area top), canvas (fills), bottom toolbar (56 px + safe-area bottom). Nothing in the bar changes its height: every slot has a fixed size and text truncates. Status, errors, conflicts and hints are drawn _over_ the canvas (toast, popover, sheet), never in the flow. The app-level header and footer are not shown on editor routes at any width (`fullBleed`); their content moves into the editor's menu. A shared e2e helper `expectStableViewport(page, action)` measures the canvas and 3D container before and after and is used by T1 and every later task that adds UI around the canvas.
 2. **Save status = one icon button.** A 40 px icon (saved ✓, unsaved cloud, saving spinner, failed red cloud, conflict amber) with an `aria-label` and `role="status"` text for screen readers. Tapping it opens a popover with the full text, Retry and the conflict list. A save failure or a new conflict also shows a toast once (with Retry). The project page uses the same component.
-3. **Toasts: `sonner` via the shadcn `sonner` component** (the shadcn default; small, maintained). Toasts sit above the bottom toolbar and the safe area, never over the top bar. _New dependency: needs your OK._
-4. **Bottom sheet with snap points: shadcn `Drawer` (vaul), non-modal, snap points peek / half / full**, used for the selection and tool panels on phones. The canvas stays interactive above it, and opening it never resizes the canvas (it overlays). Desktop keeps the M9b floating panel. T0 checks vaul's maintenance status first; if it is unmaintained or non-modal snapping doesn't work with the canvas gestures, we write a small sheet (pointer-dragged handle, three CSS heights) and record why in the ADR. _New dependency: needs your OK._
+3. **Toasts: `sonner` via the shadcn `sonner` component** (the shadcn default; small, maintained). Toasts sit above the bottom toolbar and the safe area, never over the top bar. _New dependency: approved._
+4. **Bottom sheet with snap points: shadcn `Drawer` (vaul), non-modal, snap points peek / half / full**, used for the selection and tool panels on phones. The canvas stays interactive above it, and opening it never resizes the canvas (it overlays). Desktop keeps the M9b floating panel. T0 checks vaul's maintenance status first; if it is unmaintained or non-modal snapping doesn't work with the canvas gestures, we write a small sheet (pointer-dragged handle, three CSS heights) and record why in the ADR. _New dependency: approved._
 5. **Theme: a small store, no library.** `ui/theme/`: `theme-store.ts` (zustand, `persist` to `localStorage`, `'system' | 'light' | 'dark'`), resolves `system` with `matchMedia('(prefers-color-scheme: dark)')` and toggles `.dark` on `<html>` before first paint (an inline snippet in `index.html` avoids a white flash). The `<meta name="theme-color">` follows, so the iPhone status bar matches.
 6. **One token module for canvas and 3D colours.** `ui/theme/tokens.ts` defines every non-CSS colour once as `{ light, dark }` by meaning (`selected`, `selectedFill`, `snap`, `label`, `issue.error`, `suggestion.high`, `handle.move`, `wall.fill`, `room.fill(type)`, `scene.background`, …). `useCanvasColors()` returns the resolved set for the current theme; Konva layers read it (so a theme change re-renders them), three.js materials are updated in place on theme change (no rebuild of the merged meshes). Feature `colors.ts` files stay where they are but export token names instead of hex. A unit test checks contrast of each foreground token against the canvas background in both themes (WCAG 3:1 for graphics) and that the suggestion and certainty styles stay distinguishable. A lint rule (`no-restricted-syntax` on hex literals in `features/**` outside `colors.ts`/`tokens.ts`) keeps new hex values out.
 7. **Dark plan images are dimmed.** The background layer draws the plan at a per-theme dimming (default 60 % brightness in dark, adjustable in the background panel, stored per device, not in the model). Not inverted, so red/blue markings keep their meaning.
 8. **Tools get a `group`.** `Tool` gets `group: 'draw' | 'openings' | 'areas' | 'devices' | 'capture' | 'setup'` and an optional `primary: true`. The bottom toolbar shows one button per group (icon + short label, the group's last used tool); tapping it uses that tool, tapping again (or long-press) opens the group's tools in a small popover. Select is a fixed first button. Actions (undo/redo, zoom to fit, AI import…) leave the toolbar: undo/redo and fit become floating buttons in the canvas corner; the rest go in the "more" menu. Plugins still only register; core extension code changes once (here).
 9. **Panels follow one layout.** Every registered panel renders inside a shared `PanelSection` (title, item kind icon, a header row of actions such as delete/close, then fields). Hints are one shared `Hint` component: one line under the toolbar group or in the panel header, dismissable, remembered per device. Long help paragraphs go away. On phones a selection opens the sheet at peek (title + main actions), drag up for fields.
 10. **Gizmo visual language (2D and 3D), from `ui/theme/handles.ts`.** One spec per action, used by Konva and three.js alike:
-    - move along an axis: double arrow, `handle.move` colour (blue);
+    - move a wall along its normal: one single arrow per face, pointing away from the wall (`<-|->`, not `<->|<->`); dragging either moves the wall either way. Other axis moves (an opening sliding along its wall) keep a double arrow. `handle.move` colour (blue);
     - resize an edge / end: round dot (2D) / sphere (3D), `handle.resize` (white fill, blue outline);
     - thickness: flat bar on the face, `handle.thickness` (amber);
     - height / sill: small up-arrow tab, `handle.height` (green);
@@ -42,11 +42,7 @@ From PLAN.md: the app is clunky on a phone, and one bug makes editing there almo
 11. **Fewer handles at once.** A selected wall shows a small segmented switch in its panel header (and as a floating chip above the wall on phones): **Flytta / Tjocklek / Hörn**, default Flytta. Only that mode's handles are drawn, which removes the overlap between arrows, plates and corner spheres on short walls. Desktop modifiers (Shift, Ctrl/Cmd, Alt) keep working in every mode. Openings keep all their handles (they don't overlap) but get the new shapes.
 12. **Design tokens and layout in an ADR (0012), rules in `AGENTS.md`:** the fixed editor grid, "status over the canvas, never in the flow", no hex outside token files, the gizmo spec as the only source of handle look.
 
-**Open questions for you (answer with the approval):**
-
-- (a) What bothers you most about the gizmos today? Decisions 10–11 are my guess; T5 starts with a short review with you on the phone.
-- (b) Are `sonner` and `vaul` (shadcn Drawer) OK as new dependencies?
-- (c) Ship T1 (the header bug) to `main` on its own PR as soon as it's done, before the rest of M9e?
+**Answers at approval:** the wall's move gizmos are single arrows pointing out from each face (decision 10); `sonner` and `vaul` are approved; the header bug stays in M9e (no separate PR). Decisions 10–11 are otherwise still a first guess: T5 starts with a short gizmo review with the person on the phone.
 
 ## Shared building blocks
 
@@ -75,7 +71,7 @@ Common acceptance for every task:
 
 ### T0 – Setup (orchestrator)
 
-- Mockups approved (done before T0 starts; draft: https://claude.ai/artifact/GZ6pVCHZRmTLFABWn2kE5A). Dependencies after your OK; vaul check (decision 4).
+- Mockups approved (https://claude.ai/artifact/GZ6pVCHZRmTLFABWn2kE5A, approved with single move arrows). Dependencies; vaul check (decision 4).
 - Theme store, the pre-paint snippet, token module skeleton (names and both values, not yet used by features), handle spec, the shadcn components, `PanelSection`/`Hint`/`IconButton`/`FloatingButtons`, `Tool.group` with every existing tool assigned, `expectStableViewport`, i18n sections, ADR 0012 draft, the `AGENTS.md` rules. The lint rule lands in T2 when the last hex is gone.
 
 ### T1 – Header bug and editor top bar
@@ -131,4 +127,4 @@ Common acceptance for every task:
 
 ## Order and parallelism
 
-One agent at a time (ADR 0005). Order: **T0 → T1 → T2 → T3 → T6 → T4 → T5.** T1 first because it is the bug; T5 last so it builds on the tokens and the new layout, and after the gizmo review with you. If (c) is yes, T1 goes to `main` as its own PR right after review.
+One agent at a time (ADR 0005). Order: **T0 → T1 → T2 → T3 → T6 → T4 → T5.** T1 first because it is the bug; T5 last so it builds on the tokens and the new layout, and after the gizmo review with you.
