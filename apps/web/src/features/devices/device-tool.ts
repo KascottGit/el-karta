@@ -14,7 +14,7 @@ export interface DevicePreview {
 
 export interface DeviceToolSpec extends Pick<
   Tool,
-  'id' | 'label' | 'icon' | 'group' | 'order' | 'shortcut'
+  'id' | 'label' | 'icon' | 'group' | 'primary' | 'order' | 'shortcut'
 > {
   /** The type to place, chosen in the domain's side panel. */
   chosenType: () => DeviceTypeRef | undefined;

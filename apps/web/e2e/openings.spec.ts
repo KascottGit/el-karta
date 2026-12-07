@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, selectTool } from './editor';
 import { finger, mouse, type Input } from './input';
 
 interface OpeningSnapshot {
@@ -124,7 +124,7 @@ test.describe('on a phone', () => {
       )!;
     expect(spot).toBeDefined();
 
-    await page.getByRole('button', { name: 'Dörr', exact: true }).tap();
+    await selectTool(page, 'Dörr');
     await page.touchscreen.tap(spot.screen.x, spot.screen.y);
     const door = (await readFloor(page)).openings.find(
       (o) => o.wallId === spot.wall.id && !openings.some((before) => before.id === o.id),
@@ -132,7 +132,7 @@ test.describe('on a phone', () => {
     expect(door).toMatchObject({ kind: 'door', width: 0.9 });
     expect(door.offset).toBeCloseTo(spot.t - 0.45, 1);
 
-    await page.getByRole('button', { name: 'Markera', exact: true }).tap();
+    await selectTool(page, 'Markera');
     await page.touchscreen.tap(spot.screen.x, spot.screen.y);
     await expect(page.getByRole('region', { name: 'Dörr', exact: true })).toBeVisible();
   });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readEditor, readOpenFloor, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, selectTool } from './editor';
 import { installFrameProbe, nextFrame, stats } from './frame-probe';
 
 interface WallSnapshot {
@@ -81,7 +81,7 @@ test.describe('on a phone', () => {
   test('tapping places corners and tapping the last one finishes', async ({ page }) => {
     const toPage = await openSynthetic(page, 'small');
     const before = await readWalls(page);
-    await page.getByRole('button', { name: 'Vägg', exact: true }).tap();
+    await selectTool(page, 'Vägg');
     for (const p of L) {
       const at = toPage(p);
       await page.touchscreen.tap(at.x, at.y);

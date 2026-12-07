@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, worldToPage, type Pt } from './app-modules';
 import { DIMENSION, fixture, readBackground } from './background';
-import { openNewProjectEditor } from './editor';
+import { openNewProjectEditor, runAction, selectTool } from './editor';
 
 /*
  * Needs the `ai-pass` function served with the fake provider and this test's reply, which reads
@@ -53,10 +53,10 @@ async function importPlan(page: Page, run: string) {
     email: `ai-import-${run}@test.local`,
     project: `E2E-AI ${run}`,
   });
-  await page.getByRole('button', { name: 'Bakgrund', exact: true }).tap();
+  await selectTool(page, 'Bakgrund');
   await page.getByTestId('background-file').setInputFiles(fixture('plan.png'));
   await expect.poll(async () => (await readBackground(page)).image?.status).toBe('ready');
-  await page.getByRole('button', { name: 'Tolka planritning med AI' }).tap();
+  await runAction(page, 'Tolka planritning med AI');
   const panel = page.getByRole('region', { name: 'Tolka planritning med AI' });
   await expect(panel.getByText('Vet du ett mått?')).toBeVisible();
   return panel;
@@ -150,7 +150,7 @@ test.describe('importing a floor plan with AI on a phone', () => {
     const length = (w: { a: Pt; b: Pt }) => Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
     for (const [id, wall] of Object.entries(measured.walls))
       expect(length(wall) / length(estimated.walls[id]!)).toBeCloseTo(1.25, 1);
-    await page.getByRole('button', { name: 'Markera', exact: true }).tap();
+    await selectTool(page, 'Markera');
     await expect(notice).toBeHidden();
   });
 });

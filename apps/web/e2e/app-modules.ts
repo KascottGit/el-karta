@@ -7,6 +7,9 @@ import type { Page } from '@playwright/test';
 export const MODEL_STORE = '/src/model/store.ts';
 export const EDITOR_STORE = '/src/features/floorplan/editor-store.ts';
 export const TEST_HANDLE = '/src/features/floorplan/dev/test-handle.ts';
+export const EXTENSIONS = '/src/features/floorplan/extensions.ts';
+export const EXTENSION = '/src/features/floorplan/canvas/extension.ts';
+export const I18N = '/src/i18n/index.ts';
 
 export interface Pt {
   x: number;

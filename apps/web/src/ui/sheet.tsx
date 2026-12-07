@@ -3,6 +3,22 @@ import { useTranslation } from 'react-i18next';
 import { cn } from './utils';
 import { nextSnap, PEEK_PX, settle, snapHeights, type SheetSnap } from './sheet-snap';
 
+/** Input types that take no typing, so focusing them brings up no on-screen keyboard. */
+const NO_KEYBOARD = new Set([
+  'checkbox',
+  'radio',
+  'range',
+  'color',
+  'file',
+  'button',
+  'submit',
+  'reset',
+]);
+
+export const opensKeyboard = (target: EventTarget) =>
+  target instanceof HTMLTextAreaElement ||
+  (target instanceof HTMLInputElement && !NO_KEYBOARD.has(target.type));
+
 /** Movement (px) after which a press on the grab handle is a drag rather than a tap. */
 const TAP_SLOP = 6;
 
@@ -61,9 +77,7 @@ export function BottomSheet({
       )}
       onFocusCapture={(e) => {
         // The on-screen keyboard covers the lower half, so a focused field gets the whole sheet.
-        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
-          if (snap !== 'full') onSnapChange('full');
-        }
+        if (opensKeyboard(e.target) && snap !== 'full') onSnapChange('full');
       }}
     >
       <button

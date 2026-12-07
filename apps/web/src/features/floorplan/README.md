@@ -1,6 +1,13 @@
 # Floor editor
 
-`floor-editor.tsx` is the page body. It has a top bar of fixed height (`editor-top-bar.tsx`, ADR 0012: back, the floor name that is also the floor switcher, the view switch, the save status icon and the editor menu in `editor-menu.tsx`; editor routes that show no floor, such as loading or not found, use `EditorMessage`, which keeps back, save status and menu) and the `EditorWorkspace` (`canvas/editor-workspace.tsx`), which holds the toolbar, the Konva canvas, the 3D view and the side panel. ADR 0006 explains the design.
+`floor-editor.tsx` is the page body. It has a top bar of fixed height (`editor-top-bar.tsx`, ADR 0012: back, the floor name that is also the floor switcher, the view switch, the save status icon and the editor menu in `editor-menu.tsx`; editor routes that show no floor, such as loading or not found, use `EditorMessage`, which keeps back, save status and menu) and the `EditorWorkspace` (`canvas/editor-workspace.tsx`), which holds the toolbar, the Konva canvas, the 3D view, the floating buttons and the side panel. ADR 0006 explains the design.
+
+The workspace has two layouts, switched at `md` (`useIsDesktop` in `ui/use-media-query.ts`), and neither changes the canvas's size while editing (ADR 0012):
+
+- **Phone:** the canvas, then the bottom toolbar (`canvas/bottom-toolbar.tsx`, 56 px over the safe area). It has one button per `bar` group in `TOOL_GROUPS`, Select first, then "Mer". A group's button shows the active tool if it is in the group, else the group's last used tool this session (`toolMemory`), else its `primary` tool, else its first (`shownTool` in `canvas/tool-groups.ts`). A tap uses that tool; a tap while it is active, or a long press, lists the group's tools. "Mer" lists the tools of the other groups and the menu actions. Panels are in the bottom sheet (`ui/sheet.tsx`), which opens at peek for each new selection or panel and is gone while no panel shows. Undo and redo float at the top right; zoom to fit floats at the bottom right just above the sheet at peek.
+- **Desktop:** the toolbar above the canvas (`canvas/toolbar.tsx`) shows every tool, in the same groups, with "Mer" for the menu actions. Panels are a floating card at the top right. Undo, redo and zoom to fit float at the bottom left.
+
+`toolbarLayout` (`canvas/tool-groups.ts`) sorts the registered tools into groups and keeps undo, redo and zoom to fit (`FLOATING_ACTIONS`) out of "Mer"; every other registered action is a "Mer" entry. Zoom to fit floats only while the 2D canvas shows; the 3D view has its own at its top left.
 
 The view mode (`view-mode.ts`, `?view=2d|3d|split`) shows the Konva canvas, the lazy-loaded 3D view (`features/view3d/`, ADR 0008) or both side by side on screens `md` and wider; on phones split shows only 3D. The page passes `onOpenFloor(floorId)` to the editor, which the floor switcher and a tap on another floor in 3D use: the editor route navigates to the floor's URL, the dev synthetic page sets `?floor=`, and both keep the other search parameters. The synthetic page saves nothing unless `?save=memory`: then it autosaves to an in-memory repository (`dev/synthetic-save.ts`) whose saves e2e tests can hold, fail or overtake as another user would (`e2e/layout.spec.ts`).
 
@@ -33,7 +40,7 @@ Ids must be unique across extensions (tools, actions, handles, panels, layer con
 
 ### Tools
 
-A `Tool` gets pointer callbacks with a `CanvasPointer`: `world` (metres), `screen` (pixels), `kind` (mouse, pen or touch), modifier keys and `onHandle`.
+A `Tool` names its toolbar `group` (one of `TOOL_GROUPS`; a new group is an edit there) and may mark itself the group's `primary` tool, the one a phone shows before any other tool of the group is used. It gets pointer callbacks with a `CanvasPointer`: `world` (metres), `screen` (pixels), `kind` (mouse, pen or touch), modifier keys and `onHandle`.
 
 - `onHover` (mouse and pen only) and `onLeave` (the pointer left the canvas).
 - `onTap`, and `onDoubleTap`, which replaces the second tap and falls back to `onTap`.
@@ -107,7 +114,7 @@ A drag that starts on a handle goes to that handle, whichever tool is active. It
 
 ### Panels and actions
 
-A `Panel` shows in the side panel while `visible(editor, model)` holds. The side panel always lies over the canvas: a bottom sheet on phones and a floating card at the top right from `md` up, so the canvas and the 3D view never resize when a panel opens. Keep other controls over the canvas away from the top right. An `Action` is a one-shot toolbar button with `run(ctx)` and an optional `enabled(editor, model)`. Both edit the model with `apply(edit)` like everything else.
+A `Panel` shows in the side panel while `visible(editor, model)` holds. The side panel always lies over the canvas: a bottom sheet on phones and a floating card at the top right from `md` up, so the canvas and the 3D view never resize when a panel opens. Keep other controls over the canvas clear of the panel and the floating buttons above. An `Action` is a one-shot command with `run(ctx)` and an optional `enabled(editor, model)`, listed under "Mer". Both edit the model with `apply(edit)` like everything else.
 
 Fields that edit the model use `fields/`; `CheckboxField` is the one checkbox for session switches (snapping, "Lossa hörn"):
 

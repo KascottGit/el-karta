@@ -9,7 +9,7 @@ import {
   type Pt,
 } from './app-modules';
 import { fixture } from './background';
-import { openNewProjectEditor, viewModeItem } from './editor';
+import { openNewProjectEditor, selectTool, viewModeItem } from './editor';
 import { itemOnPage, view3dCanvas } from './view3d';
 
 interface Seeded {
@@ -133,7 +133,7 @@ test.describe('on a phone', () => {
     await viewAt(page, { x: 2.5, y: 0 });
 
     // In 2D: the photo tool, then a tap on the kitchen's top wall.
-    await tapButton(page, 'Foton');
+    await selectTool(page, 'Foton');
     const panel = page.getByRole('region', { name: 'Foton', exact: true });
     await expect(panel.getByText('Tryck på ett rum eller en vägg')).toBeVisible();
     const wallAt = (await worldToPage(page))({ x: 2.5, y: 0 });
@@ -212,7 +212,7 @@ test.describe('analysing a photo on a phone', () => {
     const seeded = await seedKitchen(page);
     await viewAt(page, { x: 2.5, y: 0 });
 
-    await tapButton(page, 'Foton');
+    await selectTool(page, 'Foton');
     const panel = page.getByRole('region', { name: 'Foton', exact: true });
     const tapWall = async () => {
       const at = (await worldToPage(page))({ x: 2.5, y: 0 });
@@ -250,7 +250,7 @@ test.describe('analysing a photo on a phone', () => {
     expect(await readGhosts(page)).toEqual([]);
 
     // In 2D: a tap on the switch with the select tool selects it as a power device.
-    await tapButton(page, 'Markera');
+    await selectTool(page, 'Markera');
     const switchDevice = devices.find((d) => d.type === 'switch')!;
     const at = (await worldToPage(page))({ x: switchDevice.placement.offset!, y: 0.1 });
     await page.touchscreen.tap(at.x, at.y);
@@ -272,7 +272,7 @@ test.describe('analysing a photo on a phone', () => {
     await expect.poll(async () => (await readGhosts(page)).length).toBe(3);
 
     // A second photo of the same wall finds the same devices already suggested.
-    await tapButton(page, 'Foton');
+    await selectTool(page, 'Foton');
     await tapWall();
     await panel.getByTestId('photo-file').setInputFiles(fixture('photo-rotated.jpg'));
     await expect(panel.getByText('Inget nytt hittades på fotot.')).toBeVisible({

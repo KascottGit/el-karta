@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readOpenFloor, readSelection, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, selectTool } from './editor';
 
 interface AreaSnapshot {
   id: string;
@@ -53,7 +53,7 @@ test('filling a room between walls selects it; dragging a corner is undone in on
   await page.keyboard.press('Delete');
   await expect.poll(async () => (await readAreas(page)).rooms.length).toBe(before.rooms.length - 1);
 
-  await page.getByRole('button', { name: 'Fyll rum mellan väggar' }).click();
+  await selectTool(page, 'Fyll rum mellan väggar');
   await page.mouse.click(inside.x, inside.y);
   const filled = await readAreas(page);
   expect(filled.rooms).toHaveLength(before.rooms.length);
@@ -95,7 +95,7 @@ test.describe('on a phone', () => {
       { x: c.x - 1, y: c.y + 1 },
     ];
 
-    await page.getByRole('button', { name: 'Rita zon' }).tap();
+    await selectTool(page, 'Rita zon');
     for (const corner of [...corners, corners[0]!]) {
       const at = toPage(corner);
       await page.touchscreen.tap(at.x, at.y);

@@ -41,10 +41,20 @@ export function DropdownMenuRadioItem({
   ...props
 }: ComponentProps<typeof Menu.RadioItem>) {
   return (
-    <Menu.RadioItem className={cn(item, 'pr-8', className)} {...props}>
+    <Menu.RadioItem className={cn(item, 'relative pr-8', className)} {...props}>
       {children}
-      <Menu.ItemIndicator className="ml-auto size-2 rounded-full bg-foreground" />
+      <Menu.ItemIndicator className="absolute right-3 size-2 rounded-full bg-foreground" />
     </Menu.RadioItem>
+  );
+}
+
+/** Trailing text in an item, such as its keyboard shortcut. */
+export function DropdownMenuShortcut({ className, ...props }: ComponentProps<'span'>) {
+  return (
+    <span
+      className={cn('ml-auto pl-4 text-xs tracking-wide text-muted-foreground', className)}
+      {...props}
+    />
   );
 }
 

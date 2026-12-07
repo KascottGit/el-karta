@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic, viewModeItem } from './editor';
+import { openSynthetic, runAction, selectTool, viewModeItem } from './editor';
 import { deviceAt, type Device, type Wall } from './devices-fixtures';
 import { fingerDrag } from './input';
 import { itemOnPage, view3dCanvas } from './view3d';
@@ -121,7 +121,7 @@ test.describe('on a phone', () => {
     let toPage = await worldToPage(page);
 
     // An outlet: the tool, then a tap just off the wall face.
-    await tapButton(page, 'Elenhet');
+    await selectTool(page, 'Elenhet');
     const toolPanel = page.getByRole('region', { name: 'Ny elenhet' });
     await expect(toolPanel.getByLabel('Typ')).toHaveValue('outlet');
     const tapAt = toPage(add(spot.face(spot.start), spot.normal, 0.1));
@@ -164,7 +164,7 @@ test.describe('on a phone', () => {
     expect(offsetOf(moved)).toBeCloseTo(spot.end, 1);
 
     // Delete, and undo.
-    await tapButton(page, 'Ta bort markerade');
+    await runAction(page, 'Ta bort markerade');
     expect((await readDevices(page))[outlet!.id]).toBeUndefined();
     await tapButton(page, 'Ångra');
     expect(offsetOf((await readDevices(page))[outlet!.id])).toBeCloseTo(spot.end, 1);
