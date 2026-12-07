@@ -76,7 +76,9 @@ Done: `sonner` added; theme store, pre-paint snippet and `ThemeProvider`; `ui/th
 - Mockups approved (https://claude.ai/artifact/GZ6pVCHZRmTLFABWn2kE5A, approved with single move arrows). Dependencies; vaul check (decision 4).
 - Theme store, the pre-paint snippet, token module skeleton (names and both values, not yet used by features), handle spec, the shadcn components, `PanelSection`/`Hint`/`IconButton`/`FloatingButtons`, `Tool.group` with every existing tool assigned, `expectStableViewport`, i18n sections, ADR 0012 draft, the `AGENTS.md` rules. The lint rule lands in T2 when the last hex is gone.
 
-### T1 – Header bug and editor top bar
+### T1 – Header bug and editor top bar — done
+
+Done (review fixes included): `EditorTopBar` (fixed 48 px + safe area) in every editor state, including loading, not found and blocked; save status icon with popover and one-time toasts (`toastsFor`); `EditorMenu` with theme, projects, account, sign-out and safety note; `ThemeRadioGroup` in `ui/theme`; shared `useSignOut`; `--toast-offset` via `useToastOffset`; dev-only `?save=memory` on the synthetic route. Also touched, as needed: `synthetic-page.tsx`, `app/providers.tsx`, `ui/icon-button.tsx`, `ui/sonner.tsx`, the floorplan README and the e2e specs that used the old header. e2e `layout.spec.ts` 9/9 and the other synthetic-route specs pass; the sign-in specs (ai-import, background, facit-export, photos, projects, tracing) were updated but not run here (no Docker daemon).
 
 - **Depends on:** T0
 - **Touches:** `app/layout.tsx`, `app/route-handle.ts`, `features/floorplan/floor-editor.tsx`, `features/floorplan/save/save-status.tsx`, `features/projects/floor-switcher.tsx`, new `features/floorplan/editor-menu.tsx`, `features/projects/project-page.tsx` (save status only), `i18n/sv.json`, `apps/web/e2e/editor*.ts`, new `apps/web/e2e/layout.spec.ts`
