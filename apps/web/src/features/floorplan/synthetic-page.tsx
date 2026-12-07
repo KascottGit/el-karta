@@ -45,7 +45,8 @@ export function SyntheticPage() {
   );
   // The floor id rather than the model, so that edits do not re-render the page.
   const floorId = useModelStore(
-    (s) => s.model && (chosen && s.model.floors[chosen] ? chosen : busiest(s.model.floors)?.id),
+    // An unknown `?floor=` is kept, so the editor shows its not-found state.
+    (s) => s.model && (chosen ?? busiest(s.model.floors)?.id),
   );
   const openFloor = useCallback(
     (id: Id) => {

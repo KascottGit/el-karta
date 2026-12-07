@@ -102,69 +102,76 @@ for (const device of [
   {
     name: 'on a phone',
     use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
-    query: '',
+    views: ['2d', '3d'],
   },
-  { name: 'on a laptop', use: { viewport: { width: 1280, height: 800 } }, query: '&view=split' },
+  { name: 'on a laptop', use: { viewport: { width: 1280, height: 800 } }, views: ['split'] },
 ] as const) {
   test.describe(device.name, () => {
     test.use(device.use);
     const press = (l: Locator) => (device.use.viewport.width < 768 ? l.tap() : l.click());
 
-    test('the canvas holds still while saving, failing, retrying and with a conflict', async ({
-      page,
-    }) => {
-      await openSynthetic(page, 'small', `?save=memory${device.query}`);
-      if (device.query) await expect(page.getByTestId('view3d-canvas')).toBeVisible();
-      await expect(saveButton(page, 'Sparat')).toBeVisible();
-      await expectTopBarHeight(page);
-
-      await expectStableViewport(page, async (check) => {
-        const step = async (label: string) => {
-          await check(label);
-          await expectTopBarHeight(page);
-        };
-
-        await setSave(page, { hold: true });
-        await thickenWall(page);
-        await expect(saveButton(page, 'Osparade ändringar')).toBeVisible();
-        await step('unsaved');
-        await expect(saveButton(page, 'Sparar …')).toBeVisible();
-        await step('saving');
-        await setSave(page, { hold: false });
+    for (const view of device.views) {
+      test(`the canvas holds still while saving, failing, retrying and with a conflict (${view})`, async ({
+        page,
+      }) => {
+        await page.goto(`/dev/synthetic/small?save=memory&view=${view}`);
+        if (view !== '3d') {
+          await expect(
+            page.getByTestId('floor-editor-canvas').locator('canvas').first(),
+          ).toBeVisible();
+        }
+        if (view !== '2d') await expect(page.getByTestId('view3d-canvas')).toBeVisible();
         await expect(saveButton(page, 'Sparat')).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: /^Sparat$/ })).toHaveCount(1);
-        await step('saved');
+        await expectTopBarHeight(page);
 
-        await setSave(page, { fail: true });
-        await thickenWall(page);
-        await expect(saveButton(page, 'Inte sparat')).toBeVisible();
-        await expect(toastWith(page, 'Inte sparat')).toHaveCount(1);
-        await step('failed');
-        await press(saveButton(page, 'Inte sparat'));
-        const details = page.getByRole('dialog');
-        await expect(details.getByText('sparas automatiskt så snart det går')).toBeVisible();
-        await step('failed, details open');
-        await setSave(page, { fail: false });
-        await press(details.getByRole('button', { name: 'Försök igen' }));
-        await expect(saveButton(page, 'Sparat')).toBeVisible();
-        await expect(toastWith(page, 'Inte sparat')).toHaveCount(0);
-        await step('retried');
-        await page.keyboard.press('Escape');
-        await expect(details).toHaveCount(0);
+        await expectStableViewport(page, async (check) => {
+          const step = async (label: string) => {
+            await check(label);
+            await expectTopBarHeight(page);
+          };
 
-        await conflictingEdit(page);
-        const conflict = '1 ändring kunde inte sparas';
-        await expect(saveButton(page, conflict)).toBeVisible({ timeout: 10_000 });
-        await expect(toastWith(page, conflict)).toHaveCount(1);
-        await step('conflict');
-        await press(saveButton(page, conflict));
-        await expect(details.getByText('Ändringar som inte kunde sparas')).toBeVisible();
-        await step('conflict, details open');
-        await press(details.getByRole('button', { name: 'Rensa listan' }));
-        await expect(saveButton(page, 'Sparat')).toBeVisible();
-        await step('conflicts cleared');
+          await setSave(page, { hold: true });
+          await thickenWall(page);
+          await expect(saveButton(page, 'Osparade ändringar')).toBeVisible();
+          await step('unsaved');
+          await expect(saveButton(page, 'Sparar …')).toBeVisible();
+          await step('saving');
+          await setSave(page, { hold: false });
+          await expect(saveButton(page, 'Sparat')).toBeVisible();
+          await expect(page.getByRole('status').filter({ hasText: /^Sparat$/ })).toHaveCount(1);
+          await step('saved');
+
+          await setSave(page, { fail: true });
+          await thickenWall(page);
+          await expect(saveButton(page, 'Inte sparat')).toBeVisible();
+          await expect(toastWith(page, 'Inte sparat')).toHaveCount(1);
+          await step('failed');
+          await press(saveButton(page, 'Inte sparat'));
+          const details = page.getByRole('dialog');
+          await expect(details.getByText('sparas automatiskt så snart det går')).toBeVisible();
+          await step('failed, details open');
+          await setSave(page, { fail: false });
+          await press(details.getByRole('button', { name: 'Försök igen' }));
+          await expect(saveButton(page, 'Sparat')).toBeVisible();
+          await expect(toastWith(page, 'Inte sparat')).toHaveCount(0);
+          await step('retried');
+          await page.keyboard.press('Escape');
+          await expect(details).toHaveCount(0);
+
+          await conflictingEdit(page);
+          const conflict = '1 ändring kunde inte sparas';
+          await expect(saveButton(page, conflict)).toBeVisible({ timeout: 10_000 });
+          await expect(toastWith(page, conflict)).toHaveCount(1);
+          await step('conflict');
+          await press(saveButton(page, conflict));
+          await expect(details.getByText('Ändringar som inte kunde sparas')).toBeVisible();
+          await step('conflict, details open');
+          await press(details.getByRole('button', { name: 'Rensa listan' }));
+          await expect(saveButton(page, 'Sparat')).toBeVisible();
+          await step('conflicts cleared');
+        });
       });
-    });
+    }
 
     test('the theme is chosen in the editor menu and kept after a reload', async ({ page }) => {
       await openSynthetic(page, 'small');
@@ -194,11 +201,31 @@ for (const device of [
       await expect(html).not.toHaveClass(/\bdark\b/);
     });
 
+    test('a floor that is not there still shows the top bar, its menu and a way back', async ({
+      page,
+    }) => {
+      await page.goto('/dev/synthetic/small?floor=no-such-floor');
+      await expect(page.getByText('Våningen finns inte i projektet.')).toBeVisible();
+      await expectTopBarHeight(page);
+      await press(topBar(page).getByRole('button', { name: 'Meny' }));
+      await expect(page.getByRole('menuitem', { name: 'Alla projekt' })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await press(topBar(page).getByRole('link', { name: 'Till projektet' }));
+      await expect(page).not.toHaveURL(/dev\/synthetic/);
+    });
+
     test('the editor has its own top bar; the safety note is in its menu', async ({ page }) => {
       await openSynthetic(page, 'small');
       await expectTopBarHeight(page);
       await expect(page.locator('footer')).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'El-karta' })).toHaveCount(0);
+      // Toasts keep clear of the home indicator in the editor.
+      expect(
+        await page.evaluate(() =>
+          document.documentElement.style.getPropertyValue('--toast-offset'),
+        ),
+      ).toContain('safe-area-inset-bottom');
 
       await press(topBar(page).getByRole('button', { name: 'Meny' }));
       const menu = page.getByRole('menu');

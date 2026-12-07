@@ -12,7 +12,7 @@ import type { Autosave } from './autosave';
 import { useAutosave } from './autosave-context';
 import { conflictMessage } from './conflict-text';
 import { describeConflict, dismissConflicts } from './conflicts';
-import { saveStateOf, type SaveState } from './save-state';
+import { saveStateOf, toastsFor, type SaveCounts, type SaveState } from './save-state';
 
 const ICON = {
   saving: LoaderCircle,
@@ -91,33 +91,41 @@ function AutosaveStatusView({ autosave }: { autosave: Autosave }) {
 function useSaveToasts(autosave: Autosave, setDetailsOpen: (open: boolean) => void) {
   const { t } = useTranslation();
   useEffect(() => {
-    const offStatus = autosave.status.subscribe((s, prev) => {
-      if (s.failures > 0 && prev.failures === 0) {
-        toast.error(t('save.failed'), {
-          id: FAILED_TOAST,
-          description: t('save.failedHint'),
-          action: { label: t('save.retry'), onClick: autosave.retry },
-        });
-      } else if (s.failures === 0 && prev.failures > 0) {
-        toast.dismiss(FAILED_TOAST);
+    const counts = (): SaveCounts => ({
+      failures: autosave.status.getState().failures,
+      conflicts: modelStore.getState().conflicts.length,
+    });
+    let last = counts();
+    const update = () => {
+      const next = counts();
+      for (const shown of toastsFor(last, next)) {
+        if (shown.kind === 'failed') {
+          toast.error(t('save.failed'), {
+            id: FAILED_TOAST,
+            description: t('save.failedHint'),
+            action: { label: t('save.retry'), onClick: autosave.retry },
+          });
+        } else if (shown.kind === 'recovered') {
+          toast.dismiss(FAILED_TOAST);
+        } else {
+          toast.warning(t('save.conflicts.button', { count: shown.added }), {
+            id: CONFLICT_TOAST,
+            action: {
+              label: t('save.conflicts.show'),
+              onClick: () => {
+                setDetailsOpen(true);
+              },
+            },
+          });
+        }
       }
-    });
-    const offConflicts = modelStore.subscribe((s, prev) => {
-      const added = s.conflicts.length - prev.conflicts.length;
-      if (added <= 0) return;
-      toast.warning(t('save.conflicts.button', { count: added }), {
-        id: CONFLICT_TOAST,
-        action: {
-          label: t('save.conflicts.show'),
-          onClick: () => {
-            setDetailsOpen(true);
-          },
-        },
-      });
-    });
+      last = next;
+    };
+    const offStatus = autosave.status.subscribe(update);
+    const offModel = modelStore.subscribe(update);
     return () => {
       offStatus();
-      offConflicts();
+      offModel();
     };
   }, [autosave, t, setDetailsOpen]);
 }

@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useMatches } from 'react-router';
 import { useSession } from '@/features/auth/session-context';
 import { useSignOut } from '@/features/auth/use-sign-out';
-import { ThemeRadioGroup } from '@/features/floorplan/editor-menu';
 import { Button } from '@/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/ui/dropdown-menu';
 import { IconButton } from '@/ui/icon-button';
+import { ThemeRadioGroup } from '@/ui/theme/theme-radio-group';
 import { cn } from '@/ui/utils';
 import { isFullBleed } from './route-handle';
 
