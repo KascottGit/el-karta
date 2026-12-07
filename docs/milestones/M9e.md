@@ -98,7 +98,9 @@ Done (review fixes included): every 2D and 3D colour from `ui/theme/tokens.ts` (
 - **Acceptance:** unit tests for token resolution and contrast; switching theme re-colours the 2D canvas and 3D view without rebuilding 3D geometry (assert `builds()` unchanged); screenshot e2e of the editor in both themes (stored as artifacts, not pixel-diffed); `pnpm perf` and the 3D perf tests within budget.
 - **Out of scope:** handle shapes (T5).
 
-### T3 – Editor layout on phones: bottom toolbar, sheet, floating buttons
+### T3 – Editor layout on phones: bottom toolbar, sheet, floating buttons — done
+
+Done (review fixes included): bottom toolbar on phones (Välj, Väggar, Öppningar, Rum, Enheter, Mer; last used tool per group, second tap or long press lists the group; `Tool.primary`); desktop toolbar grouped with separators plus Mer; floating undo/redo/fit (`FLOATING_ACTIONS`); panels in `BottomSheet` on phones, back to peek only when the selection or panels change; `full` leaves 112 px so undo/redo stay visible; only keyboard-raising fields open it to full; `--toast-offset` above the toolbar; `interactive-widget=resizes-visual`; shared `useIsDesktop`, `useLongPress`, e2e `selectTool`/`runAction`/`clearOfOverlays`/`view3dBox`. The 3D e2e failures were test-only (canvas read at its default 300×150 before three.js sized it; a finger drag lifted mid-move made Chrome drop the next tap's click, also seen once on the base branch). 1195 unit tests and all synthetic e2e pass.
 
 - **Depends on:** T1
 - **Touches:** `features/floorplan/canvas/{editor-workspace,toolbar,side-panel,extension,base-extension}.ts(x)`, every feature `extension.ts` (only `group`/`primary`), `features/view3d/view3d-controls.tsx` (placement only), `ui/` (the shared components), `i18n/sv.json`, e2e helpers that find toolbar buttons (`apps/web/e2e/editor.ts`)
