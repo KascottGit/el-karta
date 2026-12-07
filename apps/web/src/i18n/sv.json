@@ -88,6 +88,16 @@
     "dev": {
       "exportFacit": "Exportera facit",
       "exportFloor": "Exportera våning"
+    },
+    "toolGroups": {
+      "select": "Välj",
+      "draw": "Väggar",
+      "openings": "Öppningar",
+      "areas": "Rum",
+      "devices": "Enheter",
+      "capture": "Foto & AI",
+      "setup": "Underlag",
+      "more": "Mer"
     }
   },
   "snapping": {
@@ -235,7 +245,13 @@
     "detachHint": "Dra en ände för att lossa den från hörnet. På dator går det också att hålla Ctrl eller Cmd när du börjar dra.",
     "symmetric": "Symmetrisk tjocklek",
     "symmetricHint": "Dra i ett grepp på väggens sida för att ändra tjockleken lika mycket åt båda håll. På dator går det också att hålla Skift när du börjar dra.",
-    "thicknessLabel": "{{cm}} cm"
+    "thicknessLabel": "{{cm}} cm",
+    "handleMode": {
+      "label": "Handtag",
+      "move": "Flytta",
+      "thickness": "Tjocklek",
+      "corners": "Hörn"
+    }
   },
   "openings": {
     "kinds": {
@@ -642,5 +658,23 @@
         "image": "Fotot kunde inte hämtas. Försök igen."
       }
     }
+  },
+  "theme": {
+    "label": "Utseende",
+    "system": "Som systemet",
+    "light": "Ljust",
+    "dark": "Mörkt"
+  },
+  "menu": {
+    "open": "Meny",
+    "projects": "Alla projekt",
+    "account": "Inloggad som {{email}}",
+    "safety": "Om El-karta"
+  },
+  "sheet": {
+    "resize": "Ändra panelens storlek"
+  },
+  "hint": {
+    "dismiss": "Dölj tipset"
   }
 }

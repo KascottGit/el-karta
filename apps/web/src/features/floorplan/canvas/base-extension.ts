@@ -9,6 +9,7 @@ export const selectTool: Tool = {
   id: DEFAULT_TOOL,
   label: 'canvas.tools.select',
   icon: MousePointer2,
+  group: 'select',
   order: 0,
   shortcut: 'v',
   onTap: (p, ctx) => {

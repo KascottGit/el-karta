@@ -26,7 +26,7 @@ From PLAN.md: the app is clunky on a phone, and one bug makes editing there almo
 1. **The viewport holds still.** The editor is a fixed grid on phones: top bar (48 px + safe-area top), canvas (fills), bottom toolbar (56 px + safe-area bottom). Nothing in the bar changes its height: every slot has a fixed size and text truncates. Status, errors, conflicts and hints are drawn _over_ the canvas (toast, popover, sheet), never in the flow. The app-level header and footer are not shown on editor routes at any width (`fullBleed`); their content moves into the editor's menu. A shared e2e helper `expectStableViewport(page, action)` measures the canvas and 3D container before and after and is used by T1 and every later task that adds UI around the canvas.
 2. **Save status = one icon button.** A 40 px icon (saved ✓, unsaved cloud, saving spinner, failed red cloud, conflict amber) with an `aria-label` and `role="status"` text for screen readers. Tapping it opens a popover with the full text, Retry and the conflict list. A save failure or a new conflict also shows a toast once (with Retry). The project page uses the same component.
 3. **Toasts: `sonner` via the shadcn `sonner` component** (the shadcn default; small, maintained). Toasts sit above the bottom toolbar and the safe area, never over the top bar. _New dependency: approved._
-4. **Bottom sheet with snap points: shadcn `Drawer` (vaul), non-modal, snap points peek / half / full**, used for the selection and tool panels on phones. The canvas stays interactive above it, and opening it never resizes the canvas (it overlays). Desktop keeps the M9b floating panel. T0 checks vaul's maintenance status first; if it is unmaintained or non-modal snapping doesn't work with the canvas gestures, we write a small sheet (pointer-dragged handle, three CSS heights) and record why in the ADR. _New dependency: approved._
+4. **Bottom sheet with snap points, written here** (`ui/sheet.tsx`, `ui/sheet-snap.ts`), non-modal, peek / half / full, used for the selection and tool panels on phones. The canvas stays interactive above it, and opening it never resizes the canvas (it overlays). Desktop keeps the M9b floating panel. T0 found vaul unmaintained (no release since December 2024) and react-modal-sheet needing `motion` and the whole screen, so we took the approved fallback; ADR 0012 records why.
 5. **Theme: a small store, no library.** `ui/theme/`: `theme-store.ts` (zustand, `persist` to `localStorage`, `'system' | 'light' | 'dark'`), resolves `system` with `matchMedia('(prefers-color-scheme: dark)')` and toggles `.dark` on `<html>` before first paint (an inline snippet in `index.html` avoids a white flash). The `<meta name="theme-color">` follows, so the iPhone status bar matches.
 6. **One token module for canvas and 3D colours.** `ui/theme/tokens.ts` defines every non-CSS colour once as `{ light, dark }` by meaning (`selected`, `selectedFill`, `snap`, `label`, `issue.error`, `suggestion.high`, `handle.move`, `wall.fill`, `room.fill(type)`, `scene.background`, …). `useCanvasColors()` returns the resolved set for the current theme; Konva layers read it (so a theme change re-renders them), three.js materials are updated in place on theme change (no rebuild of the merged meshes). Feature `colors.ts` files stay where they are but export token names instead of hex. A unit test checks contrast of each foreground token against the canvas background in both themes (WCAG 3:1 for graphics) and that the suggestion and certainty styles stay distinguishable. A lint rule (`no-restricted-syntax` on hex literals in `features/**` outside `colors.ts`/`tokens.ts`) keeps new hex values out.
 7. **Dark plan images are dimmed.** The background layer draws the plan at a per-theme dimming (default 60 % brightness in dark, adjustable in the background panel, stored per device, not in the model). Not inverted, so red/blue markings keep their meaning.
@@ -46,17 +46,17 @@ From PLAN.md: the app is clunky on a phone, and one bug makes editing there almo
 
 ## Shared building blocks
 
-| Building block                                                                   | Location                                 | Exists? | Used by    |
-| -------------------------------------------------------------------------------- | ---------------------------------------- | ------- | ---------- |
-| Theme store, `.dark` switch, `theme-color` meta (5)                              | `apps/web/src/ui/theme/theme-store.ts`   | new     | T1, T2     |
-| Canvas/3D colour tokens + `useCanvasColors()` (6)                                | `apps/web/src/ui/theme/tokens.ts`        | new     | T2, T3, T5 |
-| Handle spec (10)                                                                 | `apps/web/src/ui/theme/handles.ts`       | new     | T5         |
-| shadcn `drawer`, `sonner`, `dropdown-menu`, `popover`, `tooltip`, `toggle-group` | `apps/web/src/ui/`                       | new     | T1, T3, T4 |
-| `PanelSection`, `Hint`, `IconButton` (44 px), `FloatingButtons`                  | `apps/web/src/ui/`                       | new     | T3, T4, T6 |
-| `Tool.group` / `primary` in the extension interface (8)                          | `features/floorplan/canvas/extension.ts` | change  | T3         |
-| `expectStableViewport` e2e helper (1)                                            | `apps/web/e2e/layout.ts`                 | new     | T1, T3, T6 |
-| i18n sections `theme`, `menu`, `toolGroups`                                      | `apps/web/src/i18n/sv.json`              | new     | all        |
-| Hex-literal lint rule (6)                                                        | `eslint.config.js`                       | new     | T2 on      |
+| Building block                                                                                                                                         | Location                                 | Exists? | Used by    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | ------- | ---------- |
+| Theme store, `.dark` switch, `theme-color` meta (5)                                                                                                    | `apps/web/src/ui/theme/theme-store.ts`   | new     | T1, T2     |
+| Canvas/3D colour tokens + `useCanvasColors()` (6)                                                                                                      | `apps/web/src/ui/theme/tokens.ts`        | new     | T2, T3, T5 |
+| Handle spec (10)                                                                                                                                       | `apps/web/src/ui/theme/handles.ts`       | new     | T5         |
+| `BottomSheet`, `Toaster` (sonner), `dropdown-menu`, `popover`, `tooltip`, `SegmentedControl` (hand-written shadcn style; the registry is blocked here) | `apps/web/src/ui/`                       | new     | T1, T3, T4 |
+| `PanelSection`, `Hint`, `IconButton` (44 px), `FloatingButtons`                                                                                        | `apps/web/src/ui/`                       | new     | T3, T4, T6 |
+| `Tool.group` / `primary` in the extension interface (8)                                                                                                | `features/floorplan/canvas/extension.ts` | change  | T3         |
+| `expectStableViewport` e2e helper (1)                                                                                                                  | `apps/web/e2e/layout.ts`                 | new     | T1, T3, T6 |
+| i18n sections `theme`, `menu`, `toolGroups`                                                                                                            | `apps/web/src/i18n/sv.json`              | new     | all        |
+| Hex-literal lint rule (6)                                                                                                                              | `eslint.config.js`                       | new     | T2 on      |
 
 ## Tasks
 
@@ -69,7 +69,9 @@ Common acceptance for every task:
 - No change moves or resizes the canvas while editing (`expectStableViewport` where UI sits around the canvas).
 - The implementer's pre-finish checklist (`.claude/agents/implementer.md`) is done.
 
-### T0 – Setup (orchestrator)
+### T0 – Setup (orchestrator) — done
+
+Done: `sonner` added; theme store, pre-paint snippet and `ThemeProvider`; `ui/theme/tokens.ts` (light = today's colours) with contrast tests; `ui/theme/handles.ts`; `BottomSheet` with tested snapping; popover, dropdown menu, tooltip, segmented control, toaster; `PanelSection`, `Hint`, `IconButton`, `FloatingButtons`; `Tool.group` (`TOOL_GROUPS`) on every tool; `expectStableViewport`; i18n sections `theme`, `menu`, `sheet`, `hint`, `canvas.toolGroups`, `walls.handleMode`; ADR 0012; `AGENTS.md` UI and colour rules.
 
 - Mockups approved (https://claude.ai/artifact/GZ6pVCHZRmTLFABWn2kE5A, approved with single move arrows). Dependencies; vaul check (decision 4).
 - Theme store, the pre-paint snippet, token module skeleton (names and both values, not yet used by features), handle spec, the shadcn components, `PanelSection`/`Hint`/`IconButton`/`FloatingButtons`, `Tool.group` with every existing tool assigned, `expectStableViewport`, i18n sections, ADR 0012 draft, the `AGENTS.md` rules. The lint rule lands in T2 when the last hex is gone.

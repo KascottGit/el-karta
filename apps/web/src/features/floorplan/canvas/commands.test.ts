@@ -15,6 +15,7 @@ const deactivated: string[] = [];
 const tool = (id: string): Tool => ({
   id,
   label: 'canvas.tools.select',
+  group: 'select',
   icon: Circle,
   order: 0,
   onDeactivate: () => deactivated.push(id),
@@ -75,7 +76,15 @@ describe('editor commands', () => {
     const registry = resolveExtensions([
       {
         id: 'base',
-        tools: [{ id: DEFAULT_TOOL, label: 'canvas.tools.select', icon: Circle, order: 0 }],
+        tools: [
+          {
+            id: DEFAULT_TOOL,
+            label: 'canvas.tools.select',
+            icon: Circle,
+            group: 'select',
+            order: 0,
+          },
+        ],
         layers: [
           {
             id: 'a',

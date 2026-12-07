@@ -13,6 +13,7 @@ const Nothing = () => null;
 const tool = (id: string, order: number, shortcut?: string): Tool => ({
   id,
   label: 'canvas.tools.select',
+  group: 'select',
   icon: Circle,
   order,
   ...(shortcut ? { shortcut } : {}),

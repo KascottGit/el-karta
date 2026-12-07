@@ -38,7 +38,7 @@ const clearPreview = () => {
  */
 function openingTool(
   kind: OpeningKind,
-  spec: Pick<Tool, 'label' | 'order' | 'shortcut'> & { icon: LucideIcon },
+  spec: Pick<Tool, 'label' | 'group' | 'order' | 'shortcut'> & { icon: LucideIcon },
 ): Tool {
   return {
     id: kind,
@@ -78,6 +78,7 @@ function openingTool(
 export const doorTool = openingTool('door', {
   label: 'openings.kinds.door',
   icon: DoorOpen,
+  group: 'openings',
   order: 30,
   shortcut: 'd',
 });
@@ -85,6 +86,7 @@ export const doorTool = openingTool('door', {
 export const windowTool = openingTool('window', {
   label: 'openings.kinds.window',
   icon: AppWindow,
+  group: 'openings',
   order: 31,
   shortcut: 'n',
 });
@@ -92,6 +94,7 @@ export const windowTool = openingTool('window', {
 export const passageTool = openingTool('passage', {
   label: 'openings.kinds.passage',
   icon: Footprints,
+  group: 'openings',
   order: 32,
   shortcut: 'p',
 });

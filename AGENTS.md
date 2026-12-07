@@ -58,6 +58,8 @@ Boundaries are enforced by ESLint (`tooling/eslint/boundaries.js`) and tested in
 - Prefer established libraries over custom code. If you must write custom code where a library could exist, add a short ADR saying why.
 - Ask before adding a large dependency or making a breaking change to the data model.
 - Identifiers in English. User-facing text in Swedish via i18n keys (`apps/web/src/i18n/sv.json`); never hard-code UI strings.
+- UI (ADR 0012): mobile first. Nothing around the canvas may change its size or position while editing: status, errors, hints and panels go over it (popover, toast, the bottom sheet), never into the flow; cover new UI around the canvas with `expectStableViewport` (`apps/web/e2e/layout.ts`). Touch targets are at least 44 px; nothing works only on hover. Panels use `PanelSection`, hints use `Hint`, icon buttons use `IconButton`.
+- Colours for the 2D canvas and the 3D view come from `ui/theme/tokens.ts` (`useCanvasColors()`), never a literal in `features/`; handles take their look from `ui/theme/handles.ts`. Check both themes.
 - Validation issues carry a `code` (e.g. `opening.outside-wall`) that maps to the i18n key `issues.<code>`.
 
 ## Data model rules

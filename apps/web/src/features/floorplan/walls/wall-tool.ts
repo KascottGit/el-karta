@@ -89,6 +89,7 @@ export const wallTool: Tool = {
   id: WALL_TOOL,
   label: 'walls.tool',
   icon: BrickWall,
+  group: 'draw',
   order: 10,
   shortcut: 'w',
   cursor: 'crosshair',
