@@ -3,7 +3,6 @@ import { LoaderCircle, WandSparkles, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/ui/button';
-import { Hint } from '@/ui/hint';
 import { IconButton } from '@/ui/icon-button';
 import { PanelSection } from '@/ui/panel-section';
 import type { CanvasContext } from '../canvas/extension';
@@ -47,18 +46,13 @@ function Body({ current }: { current: ImportStep }) {
                   : t('ai.import.locating')
             }
           />
-          <Hint id="ai.import.keepEditing" inline>
-            {t('ai.import.keepEditing')}
-          </Hint>
+          <p className="text-sm text-muted-foreground">{t('ai.import.keepEditing')}</p>
         </>
       );
     case 'ask-scale':
       return (
         <>
           <p className="text-sm font-medium">{t('ai.import.askScale')}</p>
-          <Hint id="ai.import.askScale" inline>
-            {t('ai.import.askScaleHint')}
-          </Hint>
           <div className="grid grid-cols-2 gap-2">
             <Button className="h-11" onClick={measureScale}>
               {t('ai.import.measure')}
@@ -111,6 +105,11 @@ export function ImportPanel({ ctx }: { ctx: CanvasContext }) {
     <PanelSection
       icon={WandSparkles}
       title={t('ai.import.action')}
+      hint={
+        current.step === 'ask-scale'
+          ? { id: 'ai.import.askScale', text: t('ai.import.askScaleHint') }
+          : undefined
+      }
       actions={
         close && (
           <IconButton aria-label={close} title={close} onClick={cancelImport}>

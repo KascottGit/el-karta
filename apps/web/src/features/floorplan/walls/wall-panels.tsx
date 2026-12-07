@@ -4,7 +4,6 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
-import { Hint } from '@/ui/hint';
 import { PanelSection } from '@/ui/panel-section';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
@@ -37,7 +36,7 @@ export function WallToolPanel() {
       icon={BrickWall}
       title={t('walls.newWalls')}
       summary={centimetresText(t, thickness)}
-      hint={{ id: 'walls.draw', text: t('walls.hint') }}
+      hint={{ id: 'walls.draw', text: t('walls.hint'), keys: t('walls.drawKeys') }}
     >
       <div className="grid grid-cols-2 gap-2">
         {presets.map(({ label, value }) => (
@@ -70,11 +69,20 @@ export function WallToolPanel() {
 }
 
 /** A walls-session switch kept in `wallsStore`, such as "Lossa hörn". */
-function WallToggle({ label, value }: { label: string; value: 'detach' | 'symmetric' }) {
+function WallToggle({
+  label,
+  title,
+  value,
+}: {
+  label: string;
+  title: string;
+  value: 'detach' | 'symmetric';
+}) {
   const checked = useWallsStore((s) => s[value]);
   return (
     <CheckboxField
       label={label}
+      title={title}
       checked={checked}
       onChange={(on) => {
         wallsStore.setState({ [value]: on });
@@ -103,6 +111,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
   if (!floor || walls.length === 0) return null;
   const thickness = sharedValue(walls.map((w) => w.thickness));
   const height = sharedValue(walls.map((w) => w.height));
+  const joined = single !== undefined && hasJoinedEnd(floor.data.walls, single);
 
   const update = (change: (wall: Wall) => Wall) => {
     modelStore.getState().apply(putWalls(ctx.floorId, walls.map(change)));
@@ -113,6 +122,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
       icon={BrickWall}
       title={single ? t('walls.properties') : t('walls.selectedCount', { count: walls.length })}
       summary={wallSummary(t, walls, floor.data.height)}
+      hint={joined ? { id: 'walls.detach', text: t('walls.detachHint') } : undefined}
       actions={
         <SelectionActions
           floorId={ctx.floorId}
@@ -151,7 +161,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
           unit={t('fields.metres')}
           value={height.value}
           mixed={height.mixed}
-          placeholder={formatDecimal(floor.data.height, DIGITS)}
+          placeholder={t('fields.inherited', { value: formatDecimal(floor.data.height, DIGITS) })}
           digits={DIGITS}
           accept={positive}
           optional
@@ -165,14 +175,15 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
           }}
         />
       </FieldGrid>
-      {single && <WallToggle label={t('walls.symmetric')} value="symmetric" />}
-      {single && hasJoinedEnd(floor.data.walls, single) && (
-        <>
-          <WallToggle label={t('walls.detach')} value="detach" />
-          <Hint id="walls.detach" inline>
-            {t('walls.detachHint')}
-          </Hint>
-        </>
+      {single && (
+        <WallToggle
+          label={t('walls.symmetric')}
+          title={t('walls.symmetricKeys')}
+          value="symmetric"
+        />
+      )}
+      {joined && (
+        <WallToggle label={t('walls.detach')} title={t('walls.detachKeys')} value="detach" />
       )}
       <IssueList issues={issues} />
     </PanelSection>

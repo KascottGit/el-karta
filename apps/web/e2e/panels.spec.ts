@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { EDITOR_STORE, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
+import {
+  EDITOR_STORE,
+  MODEL_STORE,
+  readOpenFloor,
+  readSelection,
+  worldToPage,
+  type Pt,
+} from './app-modules';
 import { openSynthetic, selectTool } from './editor';
 import { expectStableViewport } from './layout';
 
@@ -41,18 +48,27 @@ const viewAt = (page: Page, at: Pt) =>
   );
 
 /**
- * The page neither scrolls sideways nor is zoomed, and nothing in the sheet is wider than the
- * sheet (its own scroll box would hide that from the page).
+ * The page neither scrolls sideways nor is zoomed, and nothing in the sheet sticks out past its
+ * sides (its own scroll box would hide that from the page). Visually hidden inputs are skipped.
  */
 async function expectFits(page: Page, label: string) {
   const fit = await page.evaluate(() => {
     const scroller = document.scrollingElement!;
     const sheet = document.querySelector('[aria-label="Egenskaper"]');
-    const boxes = sheet ? [...sheet.querySelectorAll<HTMLElement>('*')] : [];
+    const bounds = sheet?.getBoundingClientRect();
+    const boxes = sheet
+      ? [...sheet.querySelectorAll('*')]
+          .map((el) => el.getBoundingClientRect())
+          .filter((r) => r.width > 1 && r.height > 1)
+      : [];
     return {
       page: scroller.scrollWidth - window.innerWidth,
       zoom: window.visualViewport?.scale ?? 1,
-      sheet: Math.max(0, ...boxes.map((el) => el.scrollWidth - el.clientWidth)),
+      sheet: bounds
+        ? Math.round(
+            Math.max(0, ...boxes.flatMap((r) => [r.right - bounds.right, bounds.left - r.left])),
+          )
+        : 0,
     };
   });
   expect(fit, label).toEqual({ page: 0, zoom: 1, sheet: 0 });
@@ -62,7 +78,7 @@ async function expectFits(page: Page, label: string) {
 async function expectTouchSized(page: Page, label: string) {
   const small = await sheet(page)
     .locator('[data-slot="panel-section"]')
-    .locator('input:not([type="range"]), select, button')
+    .locator('input:not([type="range"]):not([role="switch"]), select, button')
     .evaluateAll((els) =>
       els
         .filter((el) => (el as HTMLElement).offsetParent !== null)
@@ -72,12 +88,45 @@ async function expectTouchSized(page: Page, label: string) {
         }))
         .filter((c) => c.h < 43.5),
     );
-  // A switch is a 28 px knob in a 44 px row; the row is the target.
-  expect(
-    small.filter((c) => c.h !== 28),
-    label,
-  ).toEqual([]);
+  // A switch is a knob in a 44 px row; the row is its target.
+  expect(small, label).toEqual([]);
 }
+
+const CORE = `/@fs${new URL('../../../packages/core/src/index.ts', import.meta.url).pathname}`;
+
+/** Gives the open floor a scale the AI estimated, which shows the "Uppskattad skala" notice. */
+const estimateScale = (page: Page) =>
+  page.evaluate(
+    async ([modelUrl, editorUrl, coreUrl]) => {
+      const { modelStore } = (await import(/* @vite-ignore */ modelUrl)) as {
+        modelStore: { getState(): { apply(edit: unknown): void } };
+      };
+      const { editorStore } = (await import(/* @vite-ignore */ editorUrl)) as {
+        editorStore: { getState(): { floorId: string } };
+      };
+      const { setScale } = (await import(/* @vite-ignore */ coreUrl)) as {
+        setScale: (floorId: string, scale: { source: string; metresPerPixel: number }) => unknown;
+      };
+      modelStore
+        .getState()
+        .apply(
+          setScale(editorStore.getState().floorId, { source: 'ai_estimate', metresPerPixel: 0.01 }),
+        );
+    },
+    [MODEL_STORE, EDITOR_STORE, CORE] as const,
+  );
+
+/** Selects one item, or nothing, as a tap would. */
+const selectItem = (page: Page, item: { collection: string; id: string } | null) =>
+  page.evaluate(
+    async ([url, selected]) => {
+      const { editorStore } = (await import(/* @vite-ignore */ url)) as {
+        editorStore: { getState(): { select(items: unknown[]): void } };
+      };
+      editorStore.getState().select(selected ? [selected] : []);
+    },
+    [EDITOR_STORE, item] as const,
+  );
 
 const added = <T extends { id: string }>(before: Record<string, T>, after: Record<string, T>) =>
   Object.values(after).filter((item) => !(item.id in before));
@@ -220,15 +269,7 @@ test.describe('panels on a phone', () => {
     expect(await scrolled()).toBeGreaterThan(0);
     const [selected] = await readSelection(page);
     const other = Object.keys(walls).find((id) => id !== selected!.id)!;
-    await page.evaluate(
-      async ([url, id]) => {
-        const { editorStore } = (await import(/* @vite-ignore */ url)) as {
-          editorStore: { getState(): { select(items: unknown[]): void } };
-        };
-        editorStore.getState().select([{ collection: 'walls', id }]);
-      },
-      [EDITOR_STORE, other] as const,
-    );
+    await selectItem(page, { collection: 'walls', id: other });
     await expect.poll(scrolled).toBe(0);
     await select();
 
@@ -256,6 +297,41 @@ test.describe('panels on a phone', () => {
     expect(await readSelection(page)).toEqual([]);
     await page.getByRole('button', { name: 'Ångra', exact: true }).tap();
     await expect.poll(async () => Object.keys((await readFloor(page)).walls).length).toBe(count);
+  });
+
+  test('a selected wall’s header is the one at peek while notices show too', async ({ page }) => {
+    await openSynthetic(page, 'small');
+    await estimateScale(page);
+    const notice = page.getByRole('status', { name: 'Uppskattad skala – kontrollera ett mått' });
+    await expect(notice).toBeVisible();
+    const [a, b] = await emptySpot(page);
+    await viewAt(page, { x: (a.x + b.x) / 2, y: a.y });
+    const toPage = await worldToPage(page);
+    await selectTool(page, 'Vägg');
+    for (const p of [a, b]) {
+      const at = toPage(p);
+      await page.touchscreen.tap(at.x, at.y);
+    }
+    const end = toPage(b);
+    await page.touchscreen.tap(end.x + 2, end.y + 2);
+    await selectTool(page, 'Markera');
+    const mid = toPage({ x: (a.x + b.x) / 2, y: a.y });
+    await page.touchscreen.tap(mid.x, mid.y);
+    await expect(sheet(page)).toHaveAttribute('data-snap', 'peek');
+    await expect(sheet(page).locator(notice)).toHaveCount(1);
+
+    const peek = (await sheet(page).boundingBox())!;
+    const header = sheet(page).getByRole('region', { name: 'Vägg', exact: true }).locator('header');
+    for (const target of [
+      header,
+      header.getByRole('button', { name: 'Ta bort väggen' }),
+      header.getByRole('button', { name: 'Avmarkera' }),
+    ]) {
+      const box = (await target.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(peek.y);
+      expect(box.y + box.height).toBeLessThanOrEqual(peek.y + peek.height);
+    }
+    expect((await notice.boundingBox())!.y).toBeGreaterThan(peek.y + peek.height);
   });
 
   test('a dismissed hint stays away', async ({ page }) => {
@@ -332,6 +408,33 @@ test.describe('panels on a phone', () => {
       await selectTool(page, 'Rutnät');
       await full();
       await shot('grid');
+
+      for (const [tool, name] of [
+        ['Rita rum', 'area-tool'],
+        ['Bakgrund', 'background'],
+        ['Skala', 'scale'],
+        ['Foton', 'photos'],
+        ['Granska förslag', 'suggestions'],
+      ] as const) {
+        await selectTool(page, tool);
+        await full();
+        await shot(name);
+      }
+
+      // A room of the plan, then a piece of furniture placed inside the new walls.
+      const { rooms } = await readFloor(page);
+      await selectItem(page, { collection: 'rooms', id: Object.keys(rooms)[0]! });
+      await full();
+      await shot('room');
+      await selectItem(page, null);
+      await selectTool(page, 'Möbel');
+      await settled(96);
+      const inside = toPage({ x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 });
+      await page.touchscreen.tap(inside.x, inside.y);
+      await expect(sheet(page).getByRole('region', { name: 'Ny möbel' })).toBeVisible();
+      await expect.poll(async () => (await readSelection(page)).length).toBe(1);
+      await full();
+      await shot('furniture');
     });
   }
 });

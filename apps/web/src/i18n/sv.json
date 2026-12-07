@@ -102,7 +102,8 @@
     }
   },
   "snapping": {
-    "enabled": "Fäst mot hörn, väggar, rutnät och vinklar"
+    "enabled": "Fäst mot hörn, väggar, rutnät och vinklar",
+    "altKey": "Håll Alt för att tillfälligt inte fästa."
   },
   "areas": {
     "tools": {
@@ -115,12 +116,12 @@
     "room": "Rum",
     "zone": "Zon",
     "drawTitle": "Rita rum och zoner",
-    "drawHint": "Tryck för att sätta hörn och tryck på första hörnet för att avsluta.",
+    "drawHint": "Tryck för att sätta hörn och avsluta på första hörnet, med dubbeltryck eller Enter.",
+    "drawKeys": "Backsteg tar bort senaste hörnet och Esc sparar en giltig form.",
     "name": "Namn",
     "type": "Typ av rum",
     "ceilingHeight": "Takhöjd",
-    "ceilingHeightDefault": "{{height}} (våningens)",
-    "editHint": "Dra ett hörn för att flytta det eller en mittpunkt för att lägga till ett hörn.",
+    "editHint": "Dra ett hörn för att flytta det, en mittpunkt för att lägga till ett, eller släpp det på ett grannhörn för att ta bort det.",
     "deleteRoom": "Ta bort rummet",
     "deleteZone": "Ta bort zonen",
     "notEnclosed": "Väggarna omsluter inte den här punkten. Stäng glipan eller rita rummet.",
@@ -233,7 +234,8 @@
     "interior": "Innervägg",
     "exterior": "Yttervägg",
     "preset": "{{label}} {{thickness}} m",
-    "hint": "Tryck för att sätta ut hörn och tryck på sista punkten igen för att avsluta.",
+    "hint": "Tryck för att sätta ut hörn eller dra från sista punkten, och avsluta på sista punkten eller med dubbeltryck.",
+    "drawKeys": "Enter eller Esc avslutar, Backsteg tar bort senaste hörnet och Alt stänger av fästningen.",
     "lengthLabel": "{{length}} m",
     "properties": "Vägg",
     "selectedCount": "{{count}} väggar",
@@ -245,7 +247,9 @@
     "deleteMany": "Ta bort {{count}} väggar",
     "detach": "Lossa hörn",
     "detachHint": "Dra en ände för att lossa den från hörnet.",
+    "detachKeys": "På dator: håll Ctrl eller Cmd när du börjar dra.",
     "symmetric": "Symmetrisk tjocklek",
+    "symmetricKeys": "På dator: håll Skift när du börjar dra.",
     "thicknessLabel": "{{cm}} cm",
     "handleMode": {
       "label": "Handtag",
@@ -416,7 +420,8 @@
     "metresValue": "{{value}} m",
     "centimetresValue": "{{value}} cm",
     "sizeValue": "{{a}} × {{b}} m",
-    "areaValue": "{{value}} m²"
+    "areaValue": "{{value}} m²",
+    "inherited": "{{value}} (våningens)"
   },
   "ai": {
     "import": {

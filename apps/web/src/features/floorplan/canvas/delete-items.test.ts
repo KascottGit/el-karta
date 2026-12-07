@@ -2,7 +2,7 @@ import { generateProject } from '@el-karta/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { modelStore } from '@/model/store';
 import { editorStore } from '../editor-store';
-import { deleteItems } from './delete-items';
+import { deleteItems } from './commands';
 
 const model = generateProject('small');
 const floor = Object.values(model.floors).find(

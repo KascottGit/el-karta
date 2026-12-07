@@ -7,6 +7,7 @@ import { PanelSection } from '@/ui/panel-section';
 import type { CanvasContext } from '../canvas/extension';
 import { useCanvasState } from '../canvas/use-canvas-state';
 import { DecimalField } from '../fields/decimal-field';
+import { FieldGrid } from '../fields/field';
 import { formatDecimal, positive } from '../fields/numbers';
 import { SelectionActions } from '../fields/panel-actions';
 import { SelectField } from '../fields/select-field';
@@ -36,7 +37,7 @@ export function RoomPanel({ ctx }: { ctx: CanvasContext }) {
       kind={t(`areas.roomType.${room.type}`)}
       deleteLabel={t('areas.deleteRoom')}
     >
-      <div className="grid grid-cols-2 gap-2">
+      <FieldGrid columns={2}>
         <SelectField
           label={t('areas.type')}
           value={room.type}
@@ -58,14 +59,14 @@ export function RoomPanel({ ctx }: { ctx: CanvasContext }) {
           placeholder={
             floorHeight === undefined
               ? ''
-              : t('areas.ceilingHeightDefault', { height: formatDecimal(floorHeight, 2) })
+              : t('fields.inherited', { value: formatDecimal(floorHeight, 2) })
           }
           accept={positive}
           onCommit={(height) => {
             update((r) => withCeilingHeight(r, height ?? undefined));
           }}
         />
-      </div>
+      </FieldGrid>
     </AreaFields>
   );
 }
@@ -77,7 +78,7 @@ export function AreaToolPanel() {
     <PanelSection
       icon={Pentagon}
       title={t('areas.drawTitle')}
-      hint={{ id: 'areas.draw', text: t('areas.drawHint') }}
+      hint={{ id: 'areas.draw', text: t('areas.drawHint'), keys: t('areas.drawKeys') }}
     >
       <SnappingToggle />
     </PanelSection>

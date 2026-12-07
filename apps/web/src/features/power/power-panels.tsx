@@ -220,7 +220,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
         />
       )}
       {placement === 'wall' && (
-        <div className="grid grid-cols-2 gap-2">
+        <FieldGrid columns={2}>
           <DecimalField
             label={t('power.height')}
             unit={t('fields.metres')}
@@ -243,7 +243,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
               update((d) => withOffset(data, d, value));
             }}
           />
-        </div>
+        </FieldGrid>
       )}
     </PanelSection>
   );

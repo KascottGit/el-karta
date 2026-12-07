@@ -222,10 +222,10 @@ export function PhotosPanel({ ctx }: { ctx: CanvasContext }) {
           ? t('photos.ofWall', { room: roomName })
           : t('photos.ofRoom', { room: roomName }))
       }
-      hint={
-        target.kind === 'none' ? { id: 'photos.target', text: t('photos.pickTarget') } : undefined
-      }
     >
+      {target.kind === 'none' && (
+        <p className="text-sm text-muted-foreground">{t('photos.pickTarget')}</p>
+      )}
       {target.kind === 'wall' && target.rooms.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('photos.noRoom')}</p>
       )}

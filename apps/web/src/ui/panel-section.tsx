@@ -23,7 +23,7 @@ export function PanelSection({
   summary?: ReactNode;
   actions?: ReactNode;
   /** One sentence on how to use the tool or item, dismissable for good (`Hint`). */
-  hint?: { id: string; text: string } | undefined;
+  hint?: { id: string; text: string; keys?: string | undefined } | undefined;
   className?: string;
   children?: ReactNode;
 } & Omit<ComponentProps<'section'>, 'title' | 'children'>) {
@@ -52,7 +52,7 @@ export function PanelSection({
         {actions && <div className="flex shrink-0 items-center">{actions}</div>}
       </header>
       {hint && (
-        <Hint id={hint.id} inline>
+        <Hint id={hint.id} keys={hint.keys} inline>
           {hint.text}
         </Hint>
       )}

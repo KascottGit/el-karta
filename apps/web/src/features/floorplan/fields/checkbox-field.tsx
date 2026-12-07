@@ -6,15 +6,21 @@ import type { ReactNode } from 'react';
  */
 export function CheckboxField({
   label,
+  title,
   checked,
   onChange,
 }: {
   label: ReactNode;
+  /** More on the switch, such as the desktop key that does the same while dragging. */
+  title?: string | undefined;
   checked: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium">
+    <label
+      title={title}
+      className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-sm font-medium"
+    >
       <span className="min-w-0">{label}</span>
       <span className="relative inline-flex shrink-0">
         <input

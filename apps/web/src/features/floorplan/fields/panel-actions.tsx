@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { IconButton } from '@/ui/icon-button';
 import { editorStore } from '../editor-store';
 import type { SelectionItem } from '../canvas/selection';
-import { deleteItems } from './delete-items';
+import { deleteItems } from '../canvas/commands';
 
 /** The header button that deletes a panel's items. */
 export function DeleteButton({ label, onDelete }: { label: string; onDelete: () => void }) {

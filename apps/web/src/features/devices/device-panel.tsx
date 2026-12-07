@@ -1,3 +1,4 @@
+import type { Device } from '@el-karta/core';
 import { Cpu } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +8,8 @@ import { useEditorStore } from '@/features/floorplan/editor-store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { SelectionActions } from '@/features/floorplan/fields/panel-actions';
 import { joinSummary } from '@/features/floorplan/fields/summary';
+import { asFurniture } from '@/features/furnishing/furniture-edits';
+import { asPower } from '@/features/power/power-edits';
 import { IssueList } from '@/features/floorplan/validation/issue-list';
 import { summarizeIssues } from '@/features/floorplan/validation/issue-summary';
 import { deviceIssues } from './device-issues';
@@ -14,7 +17,13 @@ import { deviceMarks } from './device-marks';
 import { deviceRoomName } from './device-selection';
 import { deviceTypeName } from './type-name';
 
-/** Read-only details, validation issues, delete and deselect of the selected devices. */
+/** A domain panel (power, furniture) shows this device, with its own delete and deselect. */
+const hasDomainPanel = (device: Device) => asPower(device) !== null || asFurniture(device) !== null;
+
+/**
+ * Read-only details and validation issues of the selected devices, with delete and deselect unless
+ * domain panels already offer them for every selected device.
+ */
 export function DevicePanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const floor = useModelStore((s) => s.model?.floors[ctx.floorId]);
@@ -47,13 +56,15 @@ export function DevicePanel({ ctx }: { ctx: CanvasContext }) {
       title={title}
       summary={single && joinSummary([deviceTypeName(single), deviceRoomName(floor, single)])}
       actions={
-        <SelectionActions
-          floorId={ctx.floorId}
-          items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
-          deleteLabel={
-            single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
-          }
-        />
+        !devices.every(hasDomainPanel) && (
+          <SelectionActions
+            floorId={ctx.floorId}
+            items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
+            deleteLabel={
+              single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
+            }
+          />
+        )
       }
     >
       {single && (

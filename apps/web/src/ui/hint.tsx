@@ -29,10 +29,13 @@ export const hintStore = createStore<HintState>()(
 export function Hint({
   id,
   inline = false,
+  keys,
   children,
   className,
 }: {
   id: string;
+  /** Keyboard shortcuts for the same task, shown after the sentence from `md` up. */
+  keys?: string | undefined;
   /** In a panel rather than floating over the canvas: no shadow, on the muted background. */
   inline?: boolean;
   children: string;
@@ -50,7 +53,10 @@ export function Hint({
         className,
       )}
     >
-      <span className="flex-1 py-2">{children}</span>
+      <span className="flex-1 py-2">
+        {children}
+        {keys && <span className="hidden md:inline"> {keys}</span>}
+      </span>
       <button
         type="button"
         aria-label={t('hint.dismiss')}
