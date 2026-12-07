@@ -6,5 +6,12 @@ import { setSnapping, useSnappingEnabled } from './snapping';
 export function SnappingToggle() {
   const { t } = useTranslation();
   const enabled = useSnappingEnabled();
-  return <CheckboxField label={t('snapping.enabled')} checked={enabled} onChange={setSnapping} />;
+  return (
+    <CheckboxField
+      label={t('snapping.enabled')}
+      title={t('snapping.altKey')}
+      checked={enabled}
+      onChange={setSnapping}
+    />
+  );
 }

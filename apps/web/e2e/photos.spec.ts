@@ -255,7 +255,7 @@ test.describe('analysing a photo on a phone', () => {
     const at = (await worldToPage(page))({ x: switchDevice.placement.offset!, y: 0.1 });
     await page.touchscreen.tap(at.x, at.y);
     expect(await readSelection(page)).toEqual([{ collection: 'devices', id: switchDevice.id }]);
-    await expect(page.getByRole('region', { name: 'Elenhet', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Strömbrytare', exact: true })).toBeVisible();
 
     // In 3D: every one of them is drawn.
     await page.keyboard.press('Escape');

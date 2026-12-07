@@ -153,7 +153,7 @@ test.describe('on a phone', () => {
     const marker = toPage(spot.face(spot.start));
     await page.touchscreen.tap(marker.x, marker.y);
     expect(await readSelection(page)).toEqual([{ collection: 'devices', id: outlet!.id }]);
-    await expect(page.getByRole('region', { name: 'Elenhet', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Vägguttag', exact: true })).toBeVisible();
     toPage = await worldToPage(page);
     const from = toPage(spot.face(spot.start));
     const to = toPage(spot.face(spot.end));
@@ -172,7 +172,7 @@ test.describe('on a phone', () => {
     // Raise it in the panel, and see it in 3D.
     const at = (await worldToPage(page))(spot.face(spot.end));
     await page.touchscreen.tap(at.x, at.y);
-    const panel = page.getByRole('region', { name: 'Elenhet', exact: true });
+    const panel = page.getByRole('region', { name: 'Vägguttag', exact: true });
     const height = panel.getByLabel('Höjd över golv');
     await expect(height).toHaveValue('0,25');
     await height.fill('1,2');

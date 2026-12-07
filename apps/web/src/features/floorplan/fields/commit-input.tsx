@@ -1,6 +1,8 @@
 import { useState, type ComponentProps } from 'react';
 import { Input } from '@/ui/input';
+import { cn } from '@/ui/utils';
 import { textToCommit } from './commit';
+import { inputClass } from './field';
 
 /**
  * A text field that edits a model value and commits it on Enter or blur, so typing makes one
@@ -10,6 +12,7 @@ export function CommitInput({
   value,
   valid,
   onCommit,
+  className,
   ...props
 }: {
   value: string;
@@ -25,6 +28,7 @@ export function CommitInput({
   return (
     <Input
       {...props}
+      className={cn(inputClass, className)}
       value={draft ?? value}
       aria-invalid={draft !== null && !valid(draft)}
       onChange={(e) => {

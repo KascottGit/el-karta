@@ -1,8 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
-import { useEffect, useId } from 'react';
+import { LoaderCircle, WandSparkles, X } from 'lucide-react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/ui/button';
+import { IconButton } from '@/ui/icon-button';
+import { PanelSection } from '@/ui/panel-section';
 import type { CanvasContext } from '../canvas/extension';
 import {
   cancelImport,
@@ -22,14 +24,7 @@ function Busy({ text }: { text: string }) {
   );
 }
 
-function CancelButton() {
-  const { t } = useTranslation();
-  return (
-    <Button variant="ghost" onClick={cancelImport}>
-      {t('common.cancel')}
-    </Button>
-  );
-}
+const CANCELLABLE: ReadonlySet<ImportStep['step']> = new Set(['reading', 'ask-scale', 'measuring']);
 
 function Body({ current }: { current: ImportStep }) {
   const { t } = useTranslation();
@@ -52,30 +47,24 @@ function Body({ current }: { current: ImportStep }) {
             }
           />
           <p className="text-sm text-muted-foreground">{t('ai.import.keepEditing')}</p>
-          <CancelButton />
         </>
       );
     case 'ask-scale':
       return (
         <>
           <p className="text-sm font-medium">{t('ai.import.askScale')}</p>
-          <p className="text-sm">{t('ai.import.askScaleHint')}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={measureScale}>{t('ai.import.measure')}</Button>
-            <Button variant="outline" onClick={() => void estimateScale()}>
+          <div className="grid grid-cols-2 gap-2">
+            <Button className="h-11" onClick={measureScale}>
+              {t('ai.import.measure')}
+            </Button>
+            <Button className="h-11" variant="outline" onClick={() => void estimateScale()}>
               {t('ai.import.estimate')}
             </Button>
-            <CancelButton />
           </div>
         </>
       );
     case 'measuring':
-      return (
-        <>
-          <p className="text-sm">{t('ai.import.measuring')}</p>
-          <CancelButton />
-        </>
-      );
+      return <p className="text-sm">{t('ai.import.measuring')}</p>;
     case 'saving':
       return <Busy text={t('ai.import.saving')} />;
     case 'updating':
@@ -86,19 +75,15 @@ function Body({ current }: { current: ImportStep }) {
           <p role="alert" className="text-sm text-destructive">
             {t(`ai.import.errors.${current.error}`)}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                void retryImport();
-              }}
-            >
-              {t('ai.import.retry')}
-            </Button>
-            <Button variant="ghost" onClick={cancelImport}>
-              {t('ai.import.close')}
-            </Button>
-          </div>
+          <Button
+            className="h-11"
+            variant="outline"
+            onClick={() => {
+              void retryImport();
+            }}
+          >
+            {t('ai.import.retry')}
+          </Button>
         </>
       );
   }
@@ -107,16 +92,34 @@ function Body({ current }: { current: ImportStep }) {
 /** Progress, the scale question and errors of an import of this floor's plan. */
 export function ImportPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
-  const titleId = useId();
   const current = useImport();
   if (current.step === 'idle' || current.floorId !== ctx.floorId) return null;
+  // Saving and updating finish on their own; before that the import can be stopped.
+  const close =
+    current.step === 'failed'
+      ? t('ai.import.close')
+      : CANCELLABLE.has(current.step)
+        ? t('common.cancel')
+        : null;
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-2">
-      <h2 id={titleId} className="font-semibold">
-        {t('ai.import.action')}
-      </h2>
+    <PanelSection
+      icon={WandSparkles}
+      title={t('ai.import.action')}
+      hint={
+        current.step === 'ask-scale'
+          ? { id: 'ai.import.askScale', text: t('ai.import.askScaleHint') }
+          : undefined
+      }
+      actions={
+        close && (
+          <IconButton aria-label={close} title={close} onClick={cancelImport}>
+            <X />
+          </IconButton>
+        )
+      }
+    >
       <Body current={current} />
-    </section>
+    </PanelSection>
   );
 }
 

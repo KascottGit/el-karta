@@ -3,7 +3,7 @@ import { modelStore } from '@/model/store';
 import { DEFAULT_TOOL, editorStore } from '../editor-store';
 import type { CanvasContext, ResolvedExtensions } from './extension';
 import { union } from './rect';
-import { deleteSelection } from './selection';
+import { deleteSelection, isSelected, type SelectionItem } from './selection';
 
 /** Lets the current tool reset its preview state, then activates another one. */
 export function switchTool(id: string, registry: ResolvedExtensions, ctx: CanvasContext) {
@@ -22,12 +22,20 @@ export function cancel(registry: ResolvedExtensions, ctx: CanvasContext) {
   else if (tool !== DEFAULT_TOOL) setTool(DEFAULT_TOOL);
 }
 
-export function deleteSelected(floorId: Id) {
+/**
+ * Removes the given items in one undoable edit and drops them from the selection, keeping any
+ * other selected items. The Delete key and the panels' delete buttons both come here.
+ */
+export function deleteItems(floorId: Id, items: readonly SelectionItem[]) {
   const floor = modelStore.getState().model?.floors[floorId];
-  const { selection, select } = editorStore.getState();
-  const edit = floor && deleteSelection(floor, selection);
+  const edit = floor && deleteSelection(floor, items);
   if (edit) modelStore.getState().apply(edit);
-  select([]);
+  const { selection, select } = editorStore.getState();
+  select(selection.filter((s) => !isSelected(items, s)));
+}
+
+export function deleteSelected(floorId: Id) {
+  deleteItems(floorId, editorStore.getState().selection);
 }
 
 export function zoomToFit(floorId: Id, registry: ResolvedExtensions) {

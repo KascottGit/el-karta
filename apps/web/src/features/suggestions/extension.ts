@@ -33,6 +33,6 @@ export const suggestionsExtension: EditorExtension = {
       visible: (editor) => editor.tool === SUGGESTIONS_TOOL,
       Component: SuggestionsPanel,
     },
-    { id: 'suggestions-prompt', order: 4, visible: reviewPromptVisible, Component: ReviewPrompt },
+    { id: 'suggestions-prompt', order: 98, visible: reviewPromptVisible, Component: ReviewPrompt },
   ],
 };

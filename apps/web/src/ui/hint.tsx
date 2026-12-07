@@ -28,10 +28,16 @@ export const hintStore = createStore<HintState>()(
  */
 export function Hint({
   id,
+  inline = false,
+  keys,
   children,
   className,
 }: {
   id: string;
+  /** Keyboard shortcuts for the same task, shown after the sentence from `md` up. */
+  keys?: string | undefined;
+  /** In a panel rather than floating over the canvas: no shadow, on the muted background. */
+  inline?: boolean;
   children: string;
   className?: string;
 }) {
@@ -42,15 +48,19 @@ export function Hint({
     <div
       role="note"
       className={cn(
-        'flex items-center gap-2 rounded-xl border bg-background py-1 pr-1 pl-3 text-[13px] shadow-[0_2px_8px_rgb(0_0_0/0.12)]',
+        'flex min-h-11 items-center gap-1 rounded-xl pl-3 text-[13px]',
+        inline ? 'bg-muted/60' : 'border bg-background shadow-[0_2px_8px_rgb(0_0_0/0.12)]',
         className,
       )}
     >
-      <span className="flex-1">{children}</span>
+      <span className="flex-1 py-2">
+        {children}
+        {keys && <span className="hidden md:inline"> {keys}</span>}
+      </span>
       <button
         type="button"
         aria-label={t('hint.dismiss')}
-        className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted"
         onClick={() => {
           hintStore.getState().dismiss(id);
         }}

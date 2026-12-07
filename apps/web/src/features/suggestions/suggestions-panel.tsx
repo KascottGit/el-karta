@@ -1,6 +1,6 @@
 import type { Id, Suggestion, SuggestionIssue } from '@el-karta/core';
-import { Check, Pencil, X } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { Check, Pencil, Sparkles, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CanvasContext, MessageKey } from '@/features/floorplan/canvas/extension';
 import { suggestionStyle } from '@/features/floorplan/canvas/theme';
@@ -10,6 +10,7 @@ import { IssueList } from '@/features/floorplan/validation/issue-list';
 import { summarizeIssues } from '@/features/floorplan/validation/issue-summary';
 import { useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
+import { PanelSection } from '@/ui/panel-section';
 import {
   acceptableIds,
   confidentIds,
@@ -61,7 +62,6 @@ const issueParams = (issue: SuggestionIssue) =>
  */
 export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
-  const titleId = useId();
   const { suggestions, failed } = useFloorSuggestions(ctx.floorId);
   const selectedId = useSuggestions((s) => onFloor(s.selected, ctx.floorId));
   const notice = useSuggestions((s) => onFloor(s.notice, ctx.floorId));
@@ -137,19 +137,22 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
   const pendingIds = rows.map((r) => r.suggestion.id);
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h2 id={titleId} className="font-semibold">
-        {t('suggestions.title')}
-      </h2>
-      {failed ? (
+    <PanelSection
+      icon={Sparkles}
+      title={t('suggestions.title')}
+      summary={
+        !failed &&
+        (rows.length === 0
+          ? t('suggestions.none')
+          : t('suggestions.remaining', { count: rows.length }))
+      }
+      hint={
+        groups.length > 0 ? { id: 'suggestions.review', text: t('suggestions.hint') } : undefined
+      }
+    >
+      {failed && (
         <p role="alert" className="text-sm text-destructive">
           {t('suggestions.loadFailed')}
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {rows.length === 0
-            ? t('suggestions.none')
-            : t('suggestions.remaining', { count: rows.length })}
         </p>
       )}
       {notice && (
@@ -173,6 +176,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
           </p>
           <div className="flex flex-wrap gap-2">
             <Button
+              className="h-11"
               variant={confirm.action === 'reject' ? 'destructive' : 'default'}
               disabled={busy}
               onClick={() => {
@@ -187,6 +191,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
               )}
             </Button>
             <Button
+              className="h-11"
               variant="outline"
               onClick={() => {
                 setConfirm(null);
@@ -219,6 +224,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
         <div className="flex flex-col gap-2" role="group" aria-label={t('suggestions.bulk')}>
           <div className="flex flex-wrap gap-2">
             <Button
+              className="h-11"
               disabled={busy || acceptable.length === 0}
               onClick={() => {
                 run(() => actions.accept(acceptable));
@@ -227,6 +233,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
               {t('suggestions.acceptAll', { count: acceptable.length })}
             </Button>
             <Button
+              className="h-11"
               variant="outline"
               disabled={busy || confident.length === 0}
               onClick={() => {
@@ -236,6 +243,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
               {t('suggestions.acceptConfident', { count: confident.length })}
             </Button>
             <Button
+              className="h-11"
               variant="destructive"
               disabled={busy}
               onClick={() => {
@@ -259,7 +267,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
       )}
       {groups.map((group) => (
         <details key={group[0]!.suggestion.kind} className="flex flex-col gap-2">
-          <summary className="cursor-pointer text-sm font-medium">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
             {t('suggestions.group', { kind: t(group[0]!.view.title), count: group.length })}
           </summary>
           <ul className="mt-2 flex flex-col gap-2">
@@ -271,10 +279,7 @@ export function SuggestionsPanel({ ctx }: { ctx: CanvasContext }) {
           </ul>
         </details>
       ))}
-      {groups.length > 0 && (
-        <p className="text-sm text-muted-foreground">{t('suggestions.hint')}</p>
-      )}
-    </section>
+    </PanelSection>
   );
 }
 
@@ -317,7 +322,7 @@ function SuggestionItem({
         {view.ghost && !detailed ? (
           <button
             type="button"
-            className="min-w-0 flex-1 truncate text-left text-sm hover:underline"
+            className="min-h-11 min-w-0 flex-1 truncate text-left text-sm hover:underline"
             aria-label={t('suggestions.selectItem', { item: text })}
             onClick={() => {
               onSelect(suggestion.id);
@@ -339,7 +344,7 @@ function SuggestionItem({
       <div className="flex flex-wrap gap-1">
         {blocked === null && (
           <Button
-            size="sm"
+            className="h-11"
             disabled={busy}
             aria-label={t('suggestions.acceptItem', { item: text })}
             onClick={() => {
@@ -352,7 +357,7 @@ function SuggestionItem({
         )}
         {detailed && editable && (
           <Button
-            size="sm"
+            className="h-11"
             variant="outline"
             disabled={busy}
             onClick={() => {
@@ -364,7 +369,7 @@ function SuggestionItem({
           </Button>
         )}
         <Button
-          size="sm"
+          className="h-11"
           variant="outline"
           disabled={busy}
           aria-label={t('suggestions.rejectItem', { item: text })}
