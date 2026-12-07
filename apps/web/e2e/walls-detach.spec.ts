@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
 import { openSynthetic } from './editor';
 import { finger, mouse, type Input } from './input';
-import { zoomTo } from './walls-view';
+import { setWallHandleMode, zoomTo } from './walls-view';
 
 interface Wall {
   id: string;
@@ -92,6 +92,7 @@ async function detachEnd(
   const toPage = await worldToPage(page);
   await input.tap(toPage(tap));
   expect(await readSelection(page)).toEqual([{ collection: 'walls', id: wall.id }]);
+  await setWallHandleMode(page, 'corners');
 
   await detached(() => input.drag(toPage(at), toPage(to)));
   const after = (await readFloor(page)).walls;

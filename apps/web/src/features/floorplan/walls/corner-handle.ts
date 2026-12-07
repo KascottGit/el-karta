@@ -1,4 +1,4 @@
-import { distance, EPSILON, type Id } from '@el-karta/core';
+import { distance, EPSILON, sub, type Id } from '@el-karta/core';
 import { modelStore } from '@/model/store';
 import type { CanvasContext, CanvasPointer, Handle } from '../canvas/extension';
 import { selectedIds } from '../canvas/selection';
@@ -15,7 +15,10 @@ function target(p: CanvasPointer, ctx: CanvasContext) {
   const walls = wallsOf(ctx.floorId);
   const drag = wallsStore.getState().drag;
   if (!walls || drag?.kind !== 'corner' || drag.floorId !== ctx.floorId) return null;
-  const snap = snapPointer(p, ctx, { from: fixedEnds(walls, drag.ends), ignore: drag.moving });
+  const snap = snapPointer({ ...p, world: sub(p.world, drag.grab) }, ctx, {
+    from: fixedEnds(walls, drag.ends),
+    ignore: drag.moving,
+  });
   return { walls, drag, snap, moved: moveEnds(walls, drag.ends, snap.point) };
 }
 
@@ -44,6 +47,7 @@ export const cornerHandle: Handle<{ wallId: Id; end: WallEnd }> = {
         kind: 'corner',
         floorId: ctx.floorId,
         origin,
+        grab: sub(start.world, origin),
         ends,
         moving: new Set(ends.map((e) => e.wallId)),
         preview: ends.flatMap((e) => walls[e.wallId] ?? []),

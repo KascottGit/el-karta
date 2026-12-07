@@ -12,6 +12,7 @@ import { floorMeshes } from '../meshes/floor-meshes';
 import { toThree } from '../meshes/merged';
 import { SceneRegistry } from '../scene-registry';
 import { GizmoController } from './controller';
+import { HANDLE_GLYPH, type WallHandleMode } from '@/ui/theme/handles';
 import { gizmoHandles, type GizmoTarget } from './handles';
 import { gizmoStore } from './preview-store';
 import { drawnAt } from './screen';
@@ -35,7 +36,11 @@ const input = (at: { x: number; y: number }, extra: Partial<PointerInput> = {}):
 });
 
 /** An L of walls with a window, on a floor drawn at `BASE`, seen from the south and above. */
-function setup(target: (ids: { top: string; window: string }) => GizmoTarget) {
+/** A wall's gizmo shows the handles of one mode at a time, as in the editor. */
+function setup(
+  target: (ids: { top: string; window: string }) => GizmoTarget,
+  mode: WallHandleMode = 'move',
+) {
   const fixture = new FloorFixture(2.5);
   const top = fixture.wall(pt(0, 4), pt(6, 4), { thickness: 0.2 });
   fixture.wall(pt(6, 4), pt(6, 0), { thickness: 0.2 });
@@ -50,7 +55,8 @@ function setup(target: (ids: { top: string; window: string }) => GizmoTarget) {
   const floor = model.floors[floorId];
   registry.floors.set(floorId, { group, base: BASE, meshes: floorMeshes(floor), pickables: [] });
   const gizmo = target({ top: top.id, window: window.id });
-  registry.showGizmo({ floorId, target: gizmo, handles: gizmoHandles(fixture.data, gizmo) });
+  const handles = gizmoHandles(fixture.data, gizmo, { mode, detach: false });
+  registry.showGizmo({ floorId, target: gizmo, handles });
 
   const camera = new PerspectiveCamera(50, SIZE.width / SIZE.height, 0.1, 100);
   camera.position.set(3, BASE + 8, 12);
@@ -64,15 +70,24 @@ function setup(target: (ids: { top: string; window: string }) => GizmoTarget) {
   editorStore.getState().openFloor(floorId, [gizmo]);
   const controller = new GizmoController(registry);
   const data = () => modelStore.getState().model!.floors[floorId]!.data;
-  /** Presses a handle, starts dragging it and moves the pointer over `to`. */
-  const dragTo = (name: Parameters<GizmoController['handlePosition']>[1], to: Vec3) => {
+  /** Where a handle is drawn, in plan coordinates, moved by `by`. */
+  const drawnPlus = (name: Parameters<GizmoController['handlePosition']>[1], by: Vec3): Vec3 => {
+    const gizmo = registry.gizmo!;
+    const handle = gizmo.handles.find((h) => h.name === name)!;
+    group.updateMatrixWorld();
+    const { centre } = drawnAt(camera, SIZE, group, handle);
+    return { x: centre.x + by.x, y: centre.z + by.y, z: centre.y - BASE + by.z };
+  };
+  /** Presses a handle, starts dragging it and moves the pointer `by` from where it is drawn. */
+  const dragBy = (name: Parameters<GizmoController['handlePosition']>[1], by: Vec3) => {
+    const to = drawnPlus(name, by);
     const start = input(controller.handlePosition(view, name)!);
     controller.press(view, start);
     controller.start(view, start);
     controller.move(view, input(screen(to)));
     return input(screen(to));
   };
-  return { controller, view, screen, data, top, window, floorId, dragTo, registry };
+  return { controller, view, screen, data, top, window, floorId, dragBy, drawnPlus, registry };
 }
 
 beforeEach(() => {
@@ -126,18 +141,18 @@ describe('GizmoController', () => {
     controller.end(view, input(screen({ x: 2.1, y: 4, z: 1.5 })));
     expect(data().openings[window.id]?.offset).toBe(1.5);
     expect(modelStore.getState().past).toHaveLength(1);
-    expect(gizmoStore.getState()).toEqual({ preview: null, active: null });
+    expect(gizmoStore.getState()).toEqual({ preview: null, active: null, snap: null });
   });
 
   it('drops the preview on cancel and leaves the data alone', () => {
-    const { controller, view, screen, data, window } = setup(({ window }) => ({
+    const { controller, view, screen, data, window, drawnPlus } = setup(({ window }) => ({
       collection: 'openings',
       id: window,
     }));
     const start = input(controller.handlePosition(view, 'end')!);
     controller.press(view, start);
     controller.start(view, start);
-    controller.move(view, input(screen({ x: 3, y: 4, z: 1.5 })));
+    controller.move(view, input(screen(drawnPlus('end', { x: 0.8, y: 0, z: 0 }))));
     expect(gizmoStore.getState().preview?.data.openings[window.id]?.width).toBeCloseTo(2, 6);
     controller.cancel();
     expect(gizmoStore.getState().preview).toBeNull();
@@ -146,10 +161,13 @@ describe('GizmoController', () => {
   });
 
   it('drags a corner in the plane at the top of the wall, on a raised floor', () => {
-    const { controller, view, screen, data, top } = setup(({ top }) => ({
-      collection: 'walls',
-      id: top,
-    }));
+    const { controller, view, screen, data, top } = setup(
+      ({ top }) => ({
+        collection: 'walls',
+        id: top,
+      }),
+      'corners',
+    );
     const start = input(controller.handlePosition(view, 'corner-a')!);
     controller.press(view, start);
     controller.start(view, start);
@@ -165,10 +183,13 @@ describe('GizmoController', () => {
     ['the "Lossa hörn" toggle on', false, true, false],
     ['neither', false, false, true],
   ])('detaches a corner with %s', (_label, modKey, detach, follows) => {
-    const { controller, view, screen, data, top } = setup(({ top }) => ({
-      collection: 'walls',
-      id: top,
-    }));
+    const { controller, view, screen, data, top } = setup(
+      ({ top }) => ({
+        collection: 'walls',
+        id: top,
+      }),
+      'corners',
+    );
     wallsStore.setState({ detach });
     const start = input(controller.handlePosition(view, 'corner-b')!, { modKey });
     controller.press(view, start);
@@ -193,14 +214,16 @@ describe('GizmoController', () => {
     // The arrow is drawn outside the right face (y = 4.1); drag it 0.5 m further.
     const gizmo = registry.gizmo!;
     const handle = gizmo.handles.find((h) => h.name === 'move-right')!;
-    const { centre } = drawnAt(
+    const { centre, metres } = drawnAt(
       view.camera,
       SIZE,
       registry.floors.get(gizmo.floorId)!.group,
       handle,
     );
     expect(centre.z).toBeGreaterThan(4.1);
-    const to = input(screen({ x: centre.x, y: centre.z + 0.5, z: 1.25 }), { altKey: true });
+    // Pressed at the middle of the arrow, which starts at its drawn point.
+    const pressed = centre.z + (HANDLE_GLYPH.arrow.length / 2) * metres;
+    const to = input(screen({ x: centre.x, y: pressed + 0.5, z: 1.25 }), { altKey: true });
     controller.end(view, to);
     const walls = Object.values(data().walls);
     expect(data().walls[top.id]?.a.y).toBeCloseTo(4.5, 6);
@@ -212,10 +235,13 @@ describe('GizmoController', () => {
     ['Shift held at the start', true, false],
     ['the "Symmetrisk tjocklek" toggle on', false, true],
   ])('drags the right face plate outwards with %s', (label, shiftKey, symmetric) => {
-    const { controller, view, screen, data, top, registry } = setup(({ top }) => ({
-      collection: 'walls',
-      id: top,
-    }));
+    const { controller, view, screen, data, top, registry } = setup(
+      ({ top }) => ({
+        collection: 'walls',
+        id: top,
+      }),
+      'thickness',
+    );
     wallsStore.setState({ symmetric });
     const start = input(controller.handlePosition(view, 'face-right')!, { shiftKey });
     controller.press(view, start);
@@ -237,11 +263,11 @@ describe('GizmoController', () => {
   });
 
   it('keeps a removed item removed when the drag ends', () => {
-    const { controller, view, data, window, floorId, dragTo } = setup(({ window }) => ({
+    const { controller, view, data, window, floorId, dragBy } = setup(({ window }) => ({
       collection: 'openings',
       id: window,
     }));
-    const to = dragTo('top', { x: 1.6, y: 4, z: 2.3 });
+    const to = dragBy('top', { x: 0, y: 0, z: 0.2 });
     expect(gizmoStore.getState().preview).not.toBeNull();
     modelStore.getState().apply(removeSpaceItem(floorId, 'openings', window.id));
     expect(gizmoStore.getState().preview).toBeNull();
@@ -251,14 +277,14 @@ describe('GizmoController', () => {
   });
 
   it('drops the drag when an undo removes the item, keeping the redo', () => {
-    const { controller, view, data, window, floorId, dragTo } = setup(({ window }) => ({
+    const { controller, view, data, window, floorId, dragBy } = setup(({ window }) => ({
       collection: 'openings',
       id: window,
     }));
     // Put back by an edit, so undo takes it away.
     modelStore.getState().apply(removeSpaceItem(floorId, 'openings', window.id));
     modelStore.getState().apply(putSpaceItem(floorId, 'openings', window));
-    const to = dragTo('top', { x: 1.6, y: 4, z: 2.3 });
+    const to = dragBy('top', { x: 0, y: 0, z: 0.2 });
     modelStore.getState().undo();
     expect(gizmoStore.getState().preview).toBeNull();
     controller.end(view, to);
@@ -268,11 +294,11 @@ describe('GizmoController', () => {
   });
 
   it('recomputes the preview on new data and commits the drag on it', () => {
-    const { controller, view, data, window, floorId, dragTo } = setup(({ window }) => ({
+    const { controller, view, data, window, floorId, dragBy } = setup(({ window }) => ({
       collection: 'openings',
       id: window,
     }));
-    const to = dragTo('top', { x: 1.6, y: 4, z: 2.3 });
+    const to = dragBy('top', { x: 0, y: 0, z: 0.2 });
     modelStore
       .getState()
       .apply(putSpaceItem(floorId, 'openings', { ...data().openings[window.id]!, width: 1.5 }));
@@ -285,18 +311,18 @@ describe('GizmoController', () => {
   });
 
   it('drops the drag when the selection or the floor changes', () => {
-    const { controller, view, data, window, floorId, dragTo } = setup(({ window }) => ({
+    const { controller, view, data, window, floorId, dragBy } = setup(({ window }) => ({
       collection: 'openings',
       id: window,
     }));
-    let to = dragTo('top', { x: 1.6, y: 4, z: 2.3 });
+    let to = dragBy('top', { x: 0, y: 0, z: 0.2 });
     editorStore.getState().select([]);
     expect(gizmoStore.getState().preview).toBeNull();
     controller.end(view, to);
     expect(modelStore.getState().past).toHaveLength(0);
 
     editorStore.getState().select([{ collection: 'openings', id: window.id }]);
-    to = dragTo('top', { x: 1.6, y: 4, z: 2.3 });
+    to = dragBy('top', { x: 0, y: 0, z: 0.2 });
     editorStore.getState().openFloor('elsewhere');
     expect(gizmoStore.getState().preview).toBeNull();
     expect(controller.holds(1)).toBe(false);

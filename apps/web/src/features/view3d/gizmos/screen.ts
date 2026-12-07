@@ -2,7 +2,9 @@ import type { Pt, Vec3 } from '@el-karta/core';
 import { Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import { CAMERA_FOV } from '../camera';
 import { toThree } from '../meshes/merged';
-import { HANDLE_PX, plateSpan, type GizmoHandle, type ScreenHandle } from './handles';
+import { glyphHit } from '@/features/floorplan/canvas/handle-layout';
+import { HANDLE_LOOK } from '@/ui/theme/handles';
+import { handlePx, plateSpan, type GizmoHandle, type ScreenHandle } from './handles';
 import { metresPerPixel, planRay, type Ray } from './ray';
 
 export interface Size {
@@ -28,28 +30,58 @@ export function toScreen(camera: Camera, size: Size, world: Vector3): Pt | null 
   return { x: ((ndc.x + 1) / 2) * size.width, y: ((1 - ndc.y) / 2) * size.height };
 }
 
+const MIN_FORESHORTENING = 0.25;
+
+/**
+ * Metres along `dir` (a world unit vector) per screen pixel at `at`: seen at a slant a metre
+ * along it is shorter on screen, so it takes more of them, at most 1 / `MIN_FORESHORTENING` times
+ * as many as head-on.
+ */
+function alongPerPixel(camera: Camera, size: Size, at: Vector3, dir: Vector3): number {
+  const step = pixelSize(camera, size, at);
+  const a = toScreen(camera, size, at);
+  const b = toScreen(camera, size, at.clone().addScaledVector(dir, step));
+  const onScreen = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 1;
+  return step / Math.max(onScreen, MIN_FORESHORTENING);
+}
+
 /**
  * Where a handle is drawn in world coordinates, and the metres per pixel it is sized by: its point,
- * moved out by its `outset` in pixels at that point.
+ * pushed out to its `spread` and then moved out by its `outset`, both in screen pixels along their
+ * direction.
  */
 export function drawnAt(camera: Camera, size: Size, group: Object3D, h: GizmoHandle) {
   const centre = worldOf(group, h.at);
-  const metres = pixelSize(camera, size, centre);
-  if (h.outset) {
-    const dir = new Vector3(...toThree(h.outset.dir)).transformDirection(group.matrixWorld);
-    centre.addScaledVector(dir, h.outset.px * metres);
+  const toWorld = (dir: Vec3) => new Vector3(...toThree(dir)).transformDirection(group.matrixWorld);
+  if (h.spread) {
+    const from = worldOf(group, h.spread.from);
+    const dir = toWorld(h.spread.dir);
+    const least = h.spread.px * alongPerPixel(camera, size, from, dir);
+    if (centre.clone().sub(from).dot(dir) < least) centre.copy(from).addScaledVector(dir, least);
   }
-  return { centre, metres };
+  if (h.outset) {
+    const dir = toWorld(h.outset.dir);
+    centre.addScaledVector(dir, h.outset.px * alongPerPixel(camera, size, centre, dir));
+  }
+  return { centre, metres: pixelSize(camera, size, centre) };
 }
 
-/** Half a handle's grab segment in plan coordinates, in pixels: an arrow's shaft, a plate's width. */
-function halfSpan(h: GizmoHandle): Vec3 | null {
+/** Where an arrow points: out of the face it stands on, else the positive way along its axis. */
+export const pointing = (h: GizmoHandle): Vec3 =>
+  h.outset?.dir ?? (h.constraint.kind === 'axis' ? h.constraint.dir : { x: 0, y: 0, z: 1 });
+
+/** The direction of a handle's grab segment in plan coordinates: an arrow's axis, a bar's face. */
+function spanOf(h: GizmoHandle): Vec3 | null {
   if (h.constraint.kind !== 'axis') return null;
-  if (h.shape === 'arrow') return h.constraint.dir;
-  return h.shape === 'plate' ? plateSpan(h.constraint.dir) : null;
+  const axis = glyphHit(h.action).axis;
+  if (axis === 'dir') return h.constraint.dir;
+  return axis === 'across' ? plateSpan(h.constraint.dir) : null;
 }
 
-/** The handles as drawn on screen; an arrow as its shaft, a plate as its width, else its centre. */
+/**
+ * The handles as drawn on screen: each glyph's centre (an arrow is drawn from its point outwards,
+ * the rest around it) and its grab capsule, as in 2D (`glyphHit`).
+ */
 export function screenHandles(
   camera: Camera,
   size: Size,
@@ -60,14 +92,20 @@ export function screenHandles(
   group.updateWorldMatrix(true, false);
   return handles.flatMap((h) => {
     const { centre, metres } = drawnAt(camera, size, group, h);
-    const span = halfSpan(h);
-    const half = span
-      ? new Vector3(...toThree(span)).multiplyScalar((HANDLE_PX[h.shape] / 2) * metres)
-      : new Vector3();
+    const hit = glyphHit(h.action);
+    const span = spanOf(h);
+    const dir = span ? new Vector3(...toThree(span)).transformDirection(group.matrixWorld) : null;
+    if (HANDLE_LOOK[h.action].glyph === 'arrow') {
+      const points = new Vector3(...toThree(pointing(h))).transformDirection(group.matrixWorld);
+      centre.addScaledVector(points, (handlePx(h.action) / 2) * metres);
+    }
+    const half = dir ? dir.clone().multiplyScalar(hit.along * metres) : new Vector3();
     const at = toScreen(camera, size, centre);
     const from = toScreen(camera, size, centre.clone().sub(half));
     const to = toScreen(camera, size, centre.clone().add(half));
-    return at && from && to ? [{ name: h.name, shape: h.shape, at, from, to }] : [];
+    return at && from && to
+      ? [{ name: h.name, action: h.action, at, from, to, radius: hit.radius }]
+      : [];
   });
 }
 

@@ -106,7 +106,14 @@
   },
   "snapping": {
     "enabled": "Fäst mot hörn, väggar, rutnät och vinklar",
-    "altKey": "Håll Alt för att tillfälligt inte fästa."
+    "altKey": "Håll Alt för att tillfälligt inte fästa.",
+    "target": {
+      "wall": "Vägg",
+      "corner": "Hörn",
+      "midpoint": "Mitt",
+      "grid": "Rutnät",
+      "angle": "Vinkel"
+    }
   },
   "areas": {
     "tools": {

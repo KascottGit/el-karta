@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readEditor, readOpenFloor, type Pt } from './app-modules';
 import { openSynthetic, selectTool } from './editor';
 import { installFrameProbe, nextFrame, stats } from './frame-probe';
+import { setWallHandleMode } from './walls-view';
 
 interface WallSnapshot {
   id: string;
@@ -60,6 +61,7 @@ test('drawing walls with the mouse, undoing them, and dragging a corner', async 
   const mid = toPage({ x: 3, y: 2 });
   await page.mouse.click(mid.x, mid.y);
   await expect(page.getByRole('region', { name: 'Vägg' })).toBeVisible();
+  await setWallHandleMode(page, 'corners');
   const corner = toPage(L[1]!);
   const target = toPage({ x: 3.5, y: 1.5 });
   await page.mouse.move(corner.x, corner.y);

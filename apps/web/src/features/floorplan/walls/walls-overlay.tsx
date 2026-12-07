@@ -1,9 +1,22 @@
-import { add, distance, scale as scaled, type Pt, type Wall } from '@el-karta/core';
-import { Fragment, useMemo } from 'react';
+import {
+  add,
+  distance,
+  dot,
+  scale as scaled,
+  sub,
+  wallLength,
+  type Id,
+  type Pt,
+  type Snap,
+  type Wall,
+} from '@el-karta/core';
+import type { TFunction } from 'i18next';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Arrow, Circle, Line } from 'react-konva';
+import { Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
-import { useCanvasColors, type CanvasColors } from '@/ui/theme/tokens';
+import { HANDLE_GLYPH, type WallHandleMode } from '@/ui/theme/handles';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
@@ -14,21 +27,22 @@ import { formatDecimal } from '../fields/numbers';
 import { cornerHandle } from './corner-handle';
 import { wallMoveHandle } from './move-wall-handle';
 import { wallsMovable } from './move-wall-tool';
-import { faceHandles } from './face-handles';
+import { faceHandles, wallHandles, type Face, type WallHandle } from './face-handles';
+import { faceSnapLabel } from './face-snap';
+import type { HandleSpot, HandleState } from '../canvas/handle-layout';
+import { HandleGlyph, HandleLabel } from '../canvas/handle-shapes';
+import { centimetresText, metresText } from '../fields/summary';
+import { snapLabelKey, snapLabelKind, type SnapLabelKind } from '../snapping/snap-label';
 import { thicknessHandle } from './thickness-handle';
 import { endKey, jointEnds, wallOutline } from './wall-outline';
 import { WALL_TOOL } from './wall-tool';
 import { WallShape } from './walls-layer';
-import { useWallsStore } from './walls-store';
+import { useWallsStore, type WallDrag, type WallMoveDrag } from './walls-store';
 import { SnapMarker } from '../snapping/snap-marker';
-
-const HANDLE_PX = 6;
-/** The grip's hit stroke: it is grabbed up to 9 px from its middle, the arrow from 9 px out. */
-const GRIP_HIT_PX = 12;
 
 /**
  * Everything the walls feature draws above the model: the polyline being drawn, a dragged corner
- * or wall, the snap marker, corner handles and the handle stacks on the faces.
+ * or wall, the snap marker and the handles of the selected walls.
  */
 export function WallsOverlay({ ctx }: { ctx: CanvasContext }) {
   return (
@@ -36,9 +50,8 @@ export function WallsOverlay({ ctx }: { ctx: CanvasContext }) {
       <Draft />
       <DragPreview ctx={ctx} />
       <WallSnapMarker />
-      <CornerHandles ctx={ctx} />
-      <FaceStacks ctx={ctx} />
-      <ThicknessFeedback ctx={ctx} />
+      <ThicknessSnap ctx={ctx} />
+      <WallHandles ctx={ctx} />
     </>
   );
 }
@@ -133,143 +146,185 @@ function WallSnapMarker() {
   return <SnapMarker snap={snap} scale={scale} />;
 }
 
+type Drawn = { key: string; spot: HandleSpot; hit?: { name: string }; state: HandleState };
+
+const stateOf = (dragging: boolean, pressed: boolean): HandleState =>
+  dragging ? (pressed ? 'pressed' : 'faded') : 'idle';
+
+/** Which face a wall move was grabbed on: the side of the centre line the pointer was. */
+const grabbedFace = (drag: WallMoveDrag): Face => (drag.grab >= 0 ? 'left' : 'right');
+
 /**
- * Draggable ends of the selected walls; dragging one moves the whole corner. Hidden while a shape
- * is drawn or the wall tool is active, so a drag from the last point of a polyline is not taken
- * by a corner under it.
+ * The handles of the selected walls. A single wall the select or move-wall tool can move shows
+ * the handles of its mode (`wallHandles`); several walls, or a wall under another tool, show a dot
+ * on each end. Hidden while a shape is drawn or the wall tool is active, so a drag from the last
+ * point of a polyline is not taken by a corner under it. While one is dragged they follow the
+ * preview, the dragged one pressed and the others faded, with the measurement beside it.
  */
-function CornerHandles({ ctx }: { ctx: CanvasContext }) {
+function WallHandles({ ctx }: { ctx: CanvasContext }) {
+  const { t } = useTranslation();
   const c = useCanvasColors();
   const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
   const selection = useEditorStore((s) => s.selection);
   const scale = useEditorStore((s) => s.viewport.scale);
   const hidden = useEditorStore((s) => s.drawing !== null || s.tool === WALL_TOOL);
-  const dragging = useWallsStore((s) => s.drag !== null);
-  const ends = useMemo(() => {
-    if (!walls || dragging || hidden) return [];
-    const seen = new Set<string>();
-    return [...selectedIds(selection, 'walls')].flatMap((id) => {
-      const wall = walls[id];
-      if (!wall) return [];
-      return (['a', 'b'] as const).flatMap((end) => {
-        const key = `${wall[end].x},${wall[end].y}`;
-        if (seen.has(key)) return [];
-        seen.add(key);
-        return [{ wallId: wall.id, end, at: wall[end] }];
-      });
-    });
-  }, [walls, selection, dragging, hidden]);
-  return ends.map(({ wallId, end, at }) => (
-    <Circle
-      key={endKey(wallId, end)}
-      {...handle(cornerHandle, { wallId, end })}
-      x={at.x}
-      y={at.y}
-      radius={HANDLE_PX / scale}
-      fill={wallColors(c).handle}
-      stroke={c.selection.stroke}
-      strokeWidth={2}
-      strokeScaleEnabled={false}
-    />
-  ));
-}
-
-const gripStyle = (c: CanvasColors) =>
-  ({
-    closed: true,
-    fill: wallColors(c).handle,
-    stroke: c.selection.stroke,
-    strokeWidth: 2,
-    strokeScaleEnabled: false,
-  }) as const;
-
-/**
- * The stack outside each face of the selected wall (`faceHandles`): the thickness grip on the face
- * and the double arrow that moves the wall along its normal.
- */
-function FaceStacks({ ctx }: { ctx: CanvasContext }) {
-  const c = useCanvasColors();
-  const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
-  const selection = useEditorStore((s) => s.selection);
-  const scale = useEditorStore((s) => s.viewport.scale);
   const movable = useEditorStore(wallsMovable);
-  const dragging = useWallsStore((s) => s.drag !== null);
-  const stacks = useMemo(
-    () =>
-      walls && movable && !dragging
-        ? [...selectedIds(selection, 'walls')].flatMap((id) => {
-            const wall = walls[id];
-            const faces = wall && faceHandles(wall, (px) => px / scale);
-            return faces ? faces.map((f) => ({ wallId: id, ...f })) : [];
-          })
-        : [],
-    [walls, selection, movable, dragging, scale],
-  );
-  return stacks.map(({ wallId, face, grip, arrow: [from, to] }) => (
-    <Fragment key={`${wallId}:${face}`}>
-      <Arrow
-        {...handle(wallMoveHandle, { wallId })}
-        points={[from.x, from.y, to.x, to.y]}
-        pointerAtBeginning
-        pointerLength={7 / scale}
-        pointerWidth={9 / scale}
-        fill={c.selection.stroke}
-        stroke={c.selection.stroke}
-        strokeWidth={2.5}
-        strokeScaleEnabled={false}
-        hitStrokeWidth={HANDLE_PX * 2}
-      />
-      {/* Over the arrow, whose wide hit stroke reaches past its tip onto the grip; the grip's own
-          wide hit stroke gives a fingertip a few pixels either side of its 6 px. */}
-      <Line
-        {...handle(thicknessHandle, { wallId, face })}
-        points={flat(grip)}
-        {...gripStyle(c)}
-        hitStrokeWidth={GRIP_HIT_PX}
-      />
-    </Fragment>
-  ));
-}
-
-/**
- * While a face is dragged: its grip where the face now is, the thickness in centimetres at the outer
- * end of the hidden move arrow, clear of the grip, and the face or wall end it snapped to.
- */
-function ThicknessFeedback({ ctx }: { ctx: CanvasContext }) {
-  const { t } = useTranslation();
-  const c = useCanvasColors();
-  const drag = useWallsStore((s) =>
-    s.drag?.kind === 'thickness' && s.drag.floorId === ctx.floorId ? s.drag : null,
-  );
-  const scale = useEditorStore((s) => s.viewport.scale);
-  if (!drag) return null;
-  const wall = drag.preview.find((w) => w.id === drag.plan.wall.id);
-  const stack = wall && faceHandles(wall, (px) => px / scale)?.find((f) => f.face === drag.face);
-  if (!stack) return null;
-  const target = drag.snap?.target;
-  const marker = {
-    stroke: c.snap,
-    strokeWidth: 2,
-    strokeScaleEnabled: false,
-    listening: false,
-  } as const;
+  const drag = useWallsStore((s) => (s.drag?.floorId === ctx.floorId ? s.drag : null));
+  const snap = useWallsStore((s) => s.snap);
+  const mode = useWallsStore((s) => s.mode);
+  const detach = useWallsStore((s) => s.detach);
+  const drawn = useMemo(() => {
+    if (!walls || hidden) return { handles: [] as Drawn[], label: null };
+    const toWorld = (px: number) => px / scale;
+    const ids = [...selectedIds(selection, 'walls')];
+    const now = (id: Id) => drag?.preview.find((w) => w.id === id) ?? walls[id];
+    const single = movable && ids.length === 1 ? now(ids[0]!) : undefined;
+    if (single) return modeHandles(single, mode, detach, drag, toWorld);
+    return {
+      handles: endDots(
+        ids.flatMap((id) => now(id) ?? []),
+        drag,
+      ),
+      label: null,
+    };
+  }, [walls, hidden, scale, selection, drag, movable, mode, detach]);
+  const label = drawn.label && labelText(t, drawn.label, drag, snap);
   return (
     <>
-      {target?.kind === 'face' && <Line points={flat([target.from, target.to])} {...marker} />}
-      {target?.kind === 'end' && (
-        <SnapMarker
-          snap={{ point: target.at, kind: 'endpoint', targets: [{ kind: 'endpoint' }] }}
-          scale={scale}
+      {drawn.handles.map(({ key, spot, hit, state }) => (
+        <HandleGlyph key={key} spot={spot} colors={c} state={state} hit={hit} />
+      ))}
+      {drawn.label && label && (
+        <HandleLabel
+          at={drawn.label.at}
+          dir={drawn.label.dir}
+          text={label.text}
+          snap={label.snap}
+          colors={c}
         />
       )}
-      <Line points={flat(stack.grip)} {...gripStyle(c)} listening={false} />
-      <ScreenLabel
-        text={t('walls.thicknessLabel', { cm: formatDecimal(drag.thickness * 100, 1) })}
-        at={stack.arrow[1]}
-        maxWidth={0}
-        minWidthPx={80}
-        fill={c.selection.stroke}
-      />
     </>
+  );
+}
+
+/** Where the measurement of a wall drag goes, and what it measures. */
+interface WallLabel {
+  at: Pt;
+  dir: Pt;
+  wall: Wall;
+}
+
+function modeHandles(
+  wall: Wall,
+  mode: WallHandleMode,
+  detach: boolean,
+  drag: WallDrag | null,
+  toWorld: (px: number) => number,
+): { handles: Drawn[]; label: WallLabel | null } {
+  const dragging = drag?.moving.has(wall.id) ?? false;
+  const pressed = (h: WallHandle) =>
+    drag?.kind === 'thickness'
+      ? h.kind === 'thickness' && h.face === drag.face
+      : drag?.kind === 'move'
+        ? h.kind === 'move' && h.face === grabbedFace(drag)
+        : drag?.kind === 'corner' &&
+          h.kind === 'corner' &&
+          drag.ends.some((e) => e.wallId === wall.id && e.end === h.end);
+  const handles = wallHandles(wall, mode, toWorld, detach).map((h): Drawn => {
+    const key = h.kind === 'corner' ? `corner:${h.end}` : `${h.kind}:${h.face}`;
+    const hit = dragging
+      ? undefined
+      : h.kind === 'corner'
+        ? handle(cornerHandle, { wallId: wall.id, end: h.end })
+        : h.kind === 'move'
+          ? handle(wallMoveHandle, { wallId: wall.id })
+          : handle(thicknessHandle, { wallId: wall.id, face: h.face });
+    return { key, spot: h.spot, ...(hit && { hit }), state: stateOf(dragging, pressed(h)) };
+  });
+  if (!drag || !dragging) return { handles, label: null };
+  if (drag.kind === 'corner') {
+    const end = drag.ends.find((e) => e.wallId === wall.id)?.end;
+    const spot = end && wallHandles(wall, 'corners', toWorld)[end === 'a' ? 0 : 1]?.spot;
+    return { handles, label: spot ? { at: spot.at, dir: spot.dir, wall } : null };
+  }
+  const face = drag.kind === 'thickness' ? drag.face : grabbedFace(drag);
+  const stack = faceHandles(wall, toWorld)?.find((f) => f.face === face);
+  if (!stack) return { handles, label: null };
+  const at =
+    drag.kind === 'thickness' && mode === 'thickness'
+      ? add(stack.bar, scaled(stack.out, toWorld(HANDLE_GLYPH.bar.width / 2)))
+      : stack.arrow[1];
+  return { handles, label: { at, dir: stack.out, wall } };
+}
+
+/** A dot on each end of several selected walls, once per corner. */
+function endDots(walls: readonly Wall[], drag: WallDrag | null): Drawn[] {
+  const seen = new Set<string>();
+  const corner = drag?.kind === 'corner' ? drag : null;
+  return walls.flatMap((wall) =>
+    (['a', 'b'] as const).flatMap((end): Drawn[] => {
+      const at = wall[end];
+      const key = `${at.x},${at.y}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const pressed = corner?.ends.some((e) => e.wallId === wall.id && e.end === end) ?? false;
+      return [
+        {
+          key: endKey(wall.id, end),
+          spot: { action: 'resize', at, dir: { x: 1, y: 0 } },
+          ...(!drag && { hit: handle(cornerHandle, { wallId: wall.id, end }) }),
+          state: stateOf(drag !== null, pressed),
+        },
+      ];
+    }),
+  );
+}
+
+function labelText(
+  t: TFunction,
+  label: WallLabel,
+  drag: WallDrag | null,
+  snap: Snap | null,
+): { text: string; snap: string | null } | null {
+  if (!drag) return null;
+  const snapText = (kind: SnapLabelKind | null) => (kind ? t(snapLabelKey(kind)) : null);
+  switch (drag.kind) {
+    case 'thickness':
+      return {
+        text: centimetresText(t, drag.thickness),
+        snap: snapText(faceSnapLabel(drag.snap)),
+      };
+    case 'move': {
+      const moved = dot(sub(label.wall.a, drag.plan.wall.a), drag.plan.normal);
+      return { text: metresText(t, Math.abs(moved)), snap: snapText(snapLabelKind(snap)) };
+    }
+    case 'corner':
+      return { text: metresText(t, wallLength(label.wall)), snap: snapText(snapLabelKind(snap)) };
+  }
+}
+
+/**
+ * While a face is dragged, the face or wall end it snapped to.
+ */
+function ThicknessSnap({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
+  const target = useWallsStore((s) =>
+    s.drag?.kind === 'thickness' && s.drag.floorId === ctx.floorId ? s.drag.snap?.target : null,
+  );
+  const scale = useEditorStore((s) => s.viewport.scale);
+  if (!target) return null;
+  return target.kind === 'face' ? (
+    <Line
+      points={flat([target.from, target.to])}
+      stroke={c.snap}
+      strokeWidth={2}
+      strokeScaleEnabled={false}
+      listening={false}
+    />
+  ) : (
+    <SnapMarker
+      snap={{ point: target.at, kind: 'endpoint', targets: [{ kind: 'endpoint' }] }}
+      scale={scale}
+    />
   );
 }

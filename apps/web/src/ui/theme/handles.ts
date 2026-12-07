@@ -48,6 +48,31 @@ export const HANDLE_SIZE = {
   fadedOpacity: 0.35,
 } as const;
 
+/**
+ * Each glyph's drawn size in screen pixels, without the halo: `length` along its long axis (an
+ * arrow's length, a bar's length along the face it lies on) and `width` across it. With the halo
+ * every glyph is at least `HANDLE_SIZE.minDrawn` long.
+ */
+export const HANDLE_GLYPH: Readonly<Record<HandleGlyph, { length: number; width: number }>> = {
+  arrow: { length: 30, width: 18 },
+  'double-arrow': { length: 40, width: 18 },
+  dot: { length: 22, width: 22 },
+  bar: { length: 30, width: 10 },
+  tab: { length: 24, width: 22 },
+  ring: { length: 22, width: 22 },
+};
+
+/** The measurement shown next to a dragged handle, and the label saying what it snapped to. */
+export const HANDLE_LABEL = {
+  fill: (c: CanvasColors) => c.selection.stroke,
+  snapFill: (c: CanvasColors) => c.snap,
+  text: (c: CanvasColors) => c.canvas.background,
+  fontSize: 13,
+  snapFontSize: 11,
+  /** Between the handle's outer end and the label. */
+  gap: 10,
+} as const;
+
 /** Which handles a selected wall shows (decision 11): one set at a time so they never overlap. */
 export const WALL_HANDLE_MODES = ['move', 'thickness', 'corners'] as const;
 export type WallHandleMode = (typeof WALL_HANDLE_MODES)[number];

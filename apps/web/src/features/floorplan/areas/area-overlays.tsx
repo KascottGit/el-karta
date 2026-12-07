@@ -1,4 +1,4 @@
-import type { Id, Pt } from '@el-karta/core';
+import { distance, type Id, type Pt } from '@el-karta/core';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Circle, Label, Line, Tag, Text } from 'react-konva';
@@ -7,6 +7,8 @@ import { useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore, type Drawing } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
+import { touchReach, type HandleSpot } from '../canvas/handle-layout';
+import { HandleGlyph } from '../canvas/handle-shapes';
 import { ScreenLabel } from '../canvas/screen-label';
 import { canvasFont } from '../canvas/theme';
 import { SnapMarker } from '../snapping/snap-marker';
@@ -215,6 +217,9 @@ export function AreaHandles({ ctx }: { ctx: CanvasContext }) {
   });
 }
 
+/** A midpoint handle shows only where its edge leaves room for it between the corner dots. */
+const MIDPOINT_ROOM_PX = 4 * (touchReach('resize') + 1);
+
 const PolygonHandles = memo(function PolygonHandles({
   collection,
   id,
@@ -227,36 +232,28 @@ const PolygonHandles = memo(function PolygonHandles({
   scale: number;
 }) {
   const c = useCanvasColors();
-  const colors = areaColors(c);
+  const dot = (at: Pt): HandleSpot => ({ action: 'resize', at, dir: { x: 1, y: 0 } });
   return (
     <>
       {polygon.map((p, index) => {
         const next = polygon[(index + 1) % polygon.length]!;
+        if (distance(p, next) * scale < MIDPOINT_ROOM_PX) return null;
         return (
-          <Circle
+          <HandleGlyph
             key={`m${index}`}
-            {...handle(midpointHandle, { collection, id, index })}
-            x={(p.x + next.x) / 2}
-            y={(p.y + next.y) / 2}
-            radius={MIDPOINT_PX / scale}
-            fill={colors.midpoint}
-            stroke={colors.handle}
-            strokeWidth={1}
-            strokeScaleEnabled={false}
+            spot={dot({ x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 })}
+            colors={c}
+            state="faded"
+            hit={handle(midpointHandle, { collection, id, index })}
           />
         );
       })}
       {polygon.map((p, index) => (
-        <Circle
+        <HandleGlyph
           key={`v${index}`}
-          {...handle(vertexHandle, { collection, id, index })}
-          x={p.x}
-          y={p.y}
-          radius={VERTEX_PX / scale}
-          fill={colors.handle}
-          stroke={colors.draft}
-          strokeWidth={1.5}
-          strokeScaleEnabled={false}
+          spot={dot(p)}
+          colors={c}
+          hit={handle(vertexHandle, { collection, id, index })}
         />
       ))}
     </>

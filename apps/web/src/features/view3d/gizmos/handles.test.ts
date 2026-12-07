@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { FloorFixture, pt } from '../geometry/test-fixtures';
-import { gizmoHandles, gizmoTarget, handleNear, type GizmoHandle } from './handles';
+import { FACE_GAP_PX } from '@/features/floorplan/walls/face-handles';
+import { HANDLE_GLYPH, type WallHandleMode } from '@/ui/theme/handles';
+import {
+  gizmoHandles,
+  gizmoTarget,
+  handleNear,
+  type GizmoHandle,
+  type ScreenHandle,
+} from './handles';
 
 const byName = (handles: GizmoHandle[]) => Object.fromEntries(handles.map((h) => [h.name, h]));
 
@@ -37,33 +45,58 @@ describe('gizmoHandles', () => {
     expect(h['move-left']?.at).toEqual({ x: 2, y: -0.1, z: 1.5 });
     expect(h['move-right']?.at).toEqual({ x: 2, y: 0.1, z: 1.5 });
     expect(h['move-left']?.constraint).toEqual({ kind: 'axis', dir: { x: 0, y: -1, z: 0 } });
-    // Pushed out of the wall past the face's thickness grip (M9c decision 2).
-    expect(h['move-left']?.outset).toEqual({ dir: { x: 0, y: -1, z: 0 }, px: 32 });
-    expect(h['move-right']?.outset).toEqual({ dir: { x: 0, y: 1, z: 0 }, px: 32 });
-    // Thickness plates on the faces, their inner side on the face (half their 6 px depth out).
-    expect(h['face-left']).toEqual({
+    // Single arrows starting just outside each face and pointing away from it, as in 2D.
+    expect(h['move-left']).toMatchObject({
+      action: 'move',
+      outset: { dir: { x: 0, y: -1, z: 0 }, px: FACE_GAP_PX },
+    });
+    expect(h['move-right']?.outset).toEqual({ dir: { x: 0, y: 1, z: 0 }, px: FACE_GAP_PX });
+    // Thickness bars on the faces, their inner side on the face (half their depth out).
+    expect(h['face-left']).toMatchObject({
       name: 'face-left',
       at: { x: 2, y: -0.1, z: 1.5 },
       constraint: { kind: 'axis', dir: { x: 0, y: -1, z: 0 } },
-      shape: 'plate',
-      outset: { dir: { x: 0, y: -1, z: 0 }, px: 3 },
+      action: 'thickness',
+      outset: { dir: { x: 0, y: -1, z: 0 }, px: HANDLE_GLYPH.bar.width / 2 },
     });
-    expect(h['face-right']).toEqual({
+    expect(h['face-right']).toMatchObject({
       name: 'face-right',
       at: { x: 2, y: 0.1, z: 1.5 },
       constraint: { kind: 'axis', dir: { x: 0, y: -1, z: 0 } },
-      shape: 'plate',
-      outset: { dir: { x: 0, y: 1, z: 0 }, px: 3 },
+      action: 'thickness',
+      outset: { dir: { x: 0, y: 1, z: 0 }, px: HANDLE_GLYPH.bar.width / 2 },
     });
     expect(h['corner-a']).toMatchObject({
       at: { x: 0, y: 0, z: 3 },
       constraint: { kind: 'level' },
+      action: 'resize',
     });
     expect(h['corner-b']?.at).toEqual({ x: 4, y: 0, z: 3 });
     expect(h['height']).toMatchObject({
       at: { x: 2, y: 0, z: 3 },
       constraint: { kind: 'axis', dir: { x: 0, y: 0, z: 1 } },
+      action: 'height',
     });
+    // Each handle drawn at least so far from the wall's middle that the touch areas stay apart.
+    for (const name of ['move-left', 'face-left', 'height'] as const)
+      expect(h[name]?.spread?.from).toEqual({ x: 2, y: 0, z: 1.5 });
+    expect(h['corner-a']?.spread).toMatchObject({ from: { x: 2, y: 0, z: 3 }, dir: { x: -1 } });
+  });
+
+  it('shows only the handles of the wall’s mode, with rings for detached corners', () => {
+    const f = new FloorFixture(2.5);
+    const w = f.wall(pt(0, 0), pt(4, 0));
+    const names = (mode: WallHandleMode, detach = false) =>
+      gizmoHandles(f.data, { collection: 'walls', id: w.id }, { mode, detach }).map((h) => h.name);
+    expect(names('move')).toEqual(['move-left', 'move-right', 'height']);
+    expect(names('thickness')).toEqual(['face-left', 'face-right']);
+    expect(names('corners')).toEqual(['corner-a', 'corner-b']);
+    const detached = gizmoHandles(
+      f.data,
+      { collection: 'walls', id: w.id },
+      { mode: 'corners', detach: true },
+    );
+    expect(detached.map((h) => h.action)).toEqual(['detach', 'detach']);
   });
 
   it('uses the floor height for a wall without its own', () => {
@@ -83,8 +116,10 @@ describe('gizmoHandles', () => {
     expect(h['slide']).toMatchObject({
       at: { x: 1.6, y: 0, z: 1.5 },
       constraint: { kind: 'axis', dir: { x: 1, y: 0, z: 0 } },
-      shape: 'arrow',
+      action: 'slide',
     });
+    expect(h['start']).toMatchObject({ at: { x: 1, y: 0, z: 1.5 }, action: 'resize' });
+    expect(h['top']?.action).toBe('height');
     expect(h['start']?.at).toEqual({ x: 1, y: 0, z: 1.5 });
     expect(h['end']?.at.x).toBeCloseTo(2.2);
     expect(h['top']?.at.z).toBeCloseTo(2.1);
@@ -114,80 +149,56 @@ describe('gizmoHandles', () => {
 });
 
 describe('handleNear', () => {
-  const on = [
+  const on: ScreenHandle[] = [
     {
-      name: 'slide' as const,
-      shape: 'arrow' as const,
+      name: 'slide',
+      action: 'slide',
       at: { x: 20, y: 0 },
-      from: { x: 0, y: 0 },
-      to: { x: 40, y: 0 },
+      from: { x: 10, y: 0 },
+      to: { x: 30, y: 0 },
+      radius: 10,
     },
     {
-      name: 'top' as const,
-      shape: 'cube' as const,
-      at: { x: 20, y: -30 },
-      from: { x: 20, y: -30 },
-      to: { x: 20, y: -30 },
+      name: 'top',
+      action: 'height',
+      at: { x: 20, y: -40 },
+      from: { x: 20, y: -40 },
+      to: { x: 20, y: -40 },
+      radius: 11,
     },
   ];
 
-  it('picks the nearest handle within reach, along an arrow’s shaft', () => {
-    expect(handleNear(on, { x: 35, y: 4 }, 10)).toBe('slide');
-    expect(handleNear(on, { x: 22, y: -24 }, 10)).toBe('top');
-    expect(handleNear(on, { x: 20, y: -16 }, 20)).toBe('top');
+  it('picks the handle whose capsule is nearest, within reach of it', () => {
+    expect(handleNear(on, { x: 38, y: 4 }, 0)).toBe('slide');
+    expect(handleNear(on, { x: 22, y: -32 }, 0)).toBe('top');
+    expect(handleNear(on, { x: 20, y: -24 }, 12)).toBe('top');
+    expect(handleNear(on, { x: 20, y: -24 }, 0)).toBeNull();
   });
 
-  it('prefers an edge handle on a narrow opening’s slide arrow, but not from the arrow’s middle', () => {
-    const narrow = [
+  it('prefers an edge dot on a narrow opening’s slide arrow, but not from the arrow’s middle', () => {
+    const narrow: ScreenHandle[] = [
       {
-        name: 'slide' as const,
-        shape: 'arrow' as const,
+        name: 'slide',
+        action: 'slide',
         at: { x: 20, y: 0 },
-        from: { x: -2, y: 0 },
-        to: { x: 42, y: 0 },
-      },
-      {
-        name: 'end' as const,
-        shape: 'cube' as const,
-        at: { x: 36, y: 0 },
-        from: { x: 36, y: 0 },
-        to: { x: 36, y: 0 },
-      },
-    ];
-    expect(handleNear(narrow, { x: 36.4, y: 0.3 }, 10)).toBe('end');
-    expect(handleNear(narrow, { x: 20, y: 0 }, 24)).toBe('slide');
-  });
-
-  it('picks a face plate under the pointer, not the move arrow just outside it', () => {
-    // The face at x = 0, out along +x: the plate 6 px deep and 20 px wide on it, then the arrow
-    // from 10 to 54 px out (M9c decision 1).
-    const face = [
-      {
-        name: 'move-left' as const,
-        shape: 'arrow' as const,
-        at: { x: 32, y: 0 },
         from: { x: 10, y: 0 },
-        to: { x: 54, y: 0 },
+        to: { x: 30, y: 0 },
+        radius: 10,
       },
       {
-        name: 'face-left' as const,
-        shape: 'plate' as const,
-        at: { x: 3, y: 0 },
-        from: { x: 3, y: -10 },
-        to: { x: 3, y: 10 },
+        name: 'end',
+        action: 'resize',
+        at: { x: 32, y: 0 },
+        from: { x: 32, y: 0 },
+        to: { x: 32, y: 0 },
+        radius: 11,
       },
     ];
-    for (const reach of [10, 24]) {
-      expect(handleNear(face, { x: 3, y: 0 }, reach)).toBe('face-left');
-      expect(handleNear(face, { x: 6, y: 0 }, reach)).toBe('face-left');
-      expect(handleNear(face, { x: 8, y: 0 }, reach)).toBe('face-left');
-      expect(handleNear(face, { x: 5, y: 9 }, reach)).toBe('face-left');
-      expect(handleNear(face, { x: 14, y: 0 }, reach)).toBe('move-left');
-      expect(handleNear(face, { x: 30, y: 3 }, reach)).toBe('move-left');
-    }
+    expect(handleNear(narrow, { x: 32.4, y: 0.3 }, 12)).toBe('end');
+    expect(handleNear(narrow, { x: 15, y: 0 }, 12)).toBe('slide');
   });
 
   it('is null beyond reach', () => {
-    expect(handleNear(on, { x: 60, y: 0 }, 10)).toBeNull();
+    expect(handleNear(on, { x: 60, y: 0 }, 12)).toBeNull();
   });
 });
