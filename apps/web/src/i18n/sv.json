@@ -9,9 +9,6 @@
     "save": "Spara",
     "cancel": "Avbryt"
   },
-  "nav": {
-    "projects": "Projekt"
-  },
   "auth": {
     "title": "Logga in",
     "description": "Vi skickar en inloggningslänk till din e-post.",
@@ -21,7 +18,9 @@
     "sent": "Klart! Öppna länken som skickades till {{email}} i den här webbläsaren.",
     "failed": "Det gick inte att skicka länken. Försök igen om en stund.",
     "signOut": "Logga ut",
-    "signOutUnsaved": "Några ändringar kunde inte sparas och försvinner om du loggar ut. Logga ut ändå?"
+    "signOutUnsaved": "Några ändringar kunde inte sparas och försvinner om du loggar ut. Logga ut ändå?",
+    "sentTitle": "Kolla din e-post",
+    "useOther": "Använd en annan e-postadress"
   },
   "projectKind": {
     "home": "Bostad",
@@ -39,7 +38,8 @@
     "create": "Skapa projekt",
     "createFailed": "Det gick inte att skapa projektet.",
     "defaultBuilding": "Byggnad 1",
-    "defaultFloor": "Plan 1"
+    "defaultFloor": "Plan 1",
+    "emptyHint": "Tryck på Nytt projekt för att börja. Projektet får en första våning direkt."
   },
   "project": {
     "floors": "Våningar",
@@ -50,19 +50,22 @@
     "addBuilding": "Lägg till byggnad",
     "newFloorName": "Plan {{number}}",
     "newBuildingName": "Byggnad {{number}}",
-    "rename": "Byt namn på {{name}}",
     "floorName": "Våningens namn",
     "buildingName": "Byggnadens namn",
-    "moveUp": "Flytta {{name}} en våning upp",
-    "moveDown": "Flytta {{name}} en våning ned",
     "deleteFloor": "Ta bort {{name}}",
     "confirmDeleteFloor": "Ta bort {{name}}? Allt på våningen tas bort, även kopplingar till andra våningar. Det går inte att ångra.",
     "confirmDelete": "Ta bort",
     "lastFloor": "Ett projekt måste ha minst en våning.",
-    "removeBuilding": "Ta bort {{name}}",
     "noFloors": "Inga våningar ännu.",
     "addFloorFailed": "Det gick inte att lägga till våningen.",
-    "deleteFloorFailed": "Det gick inte att ta bort våningen."
+    "deleteFloorFailed": "Det gick inte att ta bort våningen.",
+    "open": "Öppna",
+    "actions": "Fler val för {{name}}",
+    "renameItem": "Byt namn",
+    "moveUp": "Flytta upp",
+    "moveDown": "Flytta ned",
+    "deleteItem": "Ta bort",
+    "buildingNotEmpty": "Ta bort byggnadens våningar först."
   },
   "share": {
     "title": "Dela projektet",
@@ -171,6 +174,7 @@
   },
   "notFound": {
     "title": "Sidan finns inte",
+    "message": "Länken leder ingenstans. Gå tillbaka till dina projekt.",
     "back": "Till startsidan"
   },
   "editor": {
@@ -223,6 +227,7 @@
     }
   },
   "unsavedProject": {
+    "title": "Osparade ändringar",
     "message": "Ändringar i projektet ”{{name}}” har inte kunnat sparas än. Spara dem innan du öppnar ett annat projekt, eller släng dem.",
     "retry": "Försök spara igen",
     "discard": "Släng ändringarna"

@@ -208,7 +208,7 @@ for (const device of [
       await expect(page.getByText('Våningen finns inte i projektet.')).toBeVisible();
       await expectTopBarHeight(page);
       await press(topBar(page).getByRole('button', { name: 'Meny' }));
-      await expect(page.getByRole('menuitem', { name: 'Alla projekt' })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: 'Mörkt' })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);
       await press(topBar(page).getByRole('link', { name: 'Till projektet' }));
@@ -229,7 +229,9 @@ for (const device of [
 
       await press(topBar(page).getByRole('button', { name: 'Meny' }));
       const menu = page.getByRole('menu');
-      await expect(menu.getByRole('menuitem', { name: 'Alla projekt' })).toBeVisible();
+      await expect(menu.getByRole('menuitemradio', { name: 'Mörkt' })).toBeVisible();
+      // Without a session (the synthetic route) there is no project list to go to.
+      await expect(menu.getByRole('menuitem', { name: 'Alla projekt' })).toHaveCount(0);
       const note = menu.getByText('ska utföras av en behörig elinstallatör');
       await note.scrollIntoViewIfNeeded();
       await expect(note).toBeInViewport();

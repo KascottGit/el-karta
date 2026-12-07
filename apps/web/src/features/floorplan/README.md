@@ -1,6 +1,6 @@
 # Floor editor
 
-`floor-editor.tsx` is the page body. It has a top bar of fixed height (`editor-top-bar.tsx`, ADR 0012: back, the floor name that is also the floor switcher, the view switch, the save status icon and the editor menu in `editor-menu.tsx`; editor routes that show no floor, such as loading or not found, use `EditorMessage`, which keeps back, save status and menu) and the `EditorWorkspace` (`canvas/editor-workspace.tsx`), which holds the toolbar, the Konva canvas, the 3D view, the floating buttons and the side panel. ADR 0006 explains the design.
+`floor-editor.tsx` is the page body. It has a top bar of fixed height (`editor-top-bar.tsx`, ADR 0012: back, the floor name that is also the floor switcher, the view switch, the save status icon and the app menu from `app/app-menu.tsx`, the same as on the list pages; editor routes that show no floor, such as loading or not found, use `EditorMessage`, which keeps back, save status and menu) and the `EditorWorkspace` (`canvas/editor-workspace.tsx`), which holds the toolbar, the Konva canvas, the 3D view, the floating buttons and the side panel. ADR 0006 explains the design.
 
 The workspace has two layouts, switched at `md` (`useIsDesktop` in `ui/use-media-query.ts`), and neither changes the canvas's size while editing (ADR 0012):
 
