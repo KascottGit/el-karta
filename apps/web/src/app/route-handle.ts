@@ -1,6 +1,6 @@
 /** Route `handle` data read by the app layout. */
 export interface RouteHandle {
-  /** The page fills the screen below the header, without the page padding. */
+  /** The page fills the whole screen: no app header, footer or page padding (the editor, ADR 0012). */
   fullBleed?: boolean;
 }
 

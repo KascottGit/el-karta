@@ -5,15 +5,19 @@ import {
   type Id,
   type SyntheticSize,
 } from '@el-karta/core';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams, useSearchParams } from 'react-router';
 import { modelStore, useModelStore } from '@/model/store';
+import { createSyntheticRepository } from './dev/synthetic-save';
 import { FloorEditor } from './floor-editor';
+import { AutosaveProvider } from './save/autosave-provider';
 
 const isSize = (value: string): value is SyntheticSize => value in SYNTHETIC_SPECS;
 
 const FLOOR_PARAM = 'floor';
+/** `?save=memory` autosaves to an in-memory repository steered by `syntheticSaveStore`. */
+const SAVE_PARAM = 'save';
 
 const busiest = (floors: Record<string, FloorRecord>) =>
   Object.values(floors).reduce<FloorRecord | undefined>(
@@ -26,13 +30,19 @@ const busiest = (floors: Record<string, FloorRecord>) =>
 
 /**
  * Dev-only: a synthetic project in the editor without the database, for performance checks and
- * e2e. It opens the busiest floor, or the one in `?floor=`.
+ * e2e. It opens the busiest floor, or the one in `?floor=`. Nothing is saved unless `?save=memory`.
  */
 export function SyntheticPage() {
   const { t } = useTranslation();
   const { size = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const chosen = params.get(FLOOR_PARAM);
+  const saveToMemory = params.get(SAVE_PARAM) === 'memory';
+  // A new repository per size, so the generated project can be created in it again.
+  const repository = useMemo(
+    () => (saveToMemory && isSize(size) ? createSyntheticRepository() : null),
+    [saveToMemory, size],
+  );
   // The floor id rather than the model, so that edits do not re-render the page.
   const floorId = useModelStore(
     (s) => s.model && (chosen && s.model.floors[chosen] ? chosen : busiest(s.model.floors)?.id),
@@ -49,8 +59,20 @@ export function SyntheticPage() {
   );
 
   useEffect(() => {
-    if (isSize(size)) modelStore.getState().load(generateProject(size));
-  }, [size]);
+    if (!isSize(size)) return;
+    if (!repository) {
+      modelStore.getState().load(generateProject(size));
+      return;
+    }
+    const generated = generateProject(size);
+    void repository
+      .createProject(generated)
+      // A second run of the effect (React's strict mode) finds the project already there.
+      .catch(() => repository.loadProject(generated.project.id))
+      .then((model) => {
+        modelStore.getState().load(model, { discardUnsaved: true });
+      });
+  }, [size, repository]);
 
   if (!isSize(size)) {
     return (
@@ -60,5 +82,10 @@ export function SyntheticPage() {
     );
   }
   if (!floorId) return null;
-  return <FloorEditor floorId={floorId} backTo="/" onOpenFloor={openFloor} />;
+  const editor = <FloorEditor floorId={floorId} backTo="/" onOpenFloor={openFloor} />;
+  return repository ? (
+    <AutosaveProvider repository={repository}>{editor}</AutosaveProvider>
+  ) : (
+    editor
+  );
 }

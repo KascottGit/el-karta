@@ -26,9 +26,11 @@ export function ProjectPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <header>
-        <h1 className="text-xl font-semibold">{model.project.name}</h1>
-        <p className="text-sm text-muted-foreground">{t(`projectKind.${model.project.kind}`)}</p>
+      <header className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold">{model.project.name}</h1>
+          <p className="text-sm text-muted-foreground">{t(`projectKind.${model.project.kind}`)}</p>
+        </div>
         <SaveStatus />
       </header>
       <FloorManager model={model} />

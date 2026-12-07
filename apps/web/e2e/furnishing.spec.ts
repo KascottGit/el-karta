@@ -7,7 +7,7 @@ import {
   worldToPage,
   type Pt,
 } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, viewModeItem } from './editor';
 import { fingerDrag } from './input';
 import { itemOnPage, view3dCanvas, view3dHighlighted } from './view3d';
 
@@ -93,7 +93,7 @@ test.describe('on a phone', () => {
               s.x > canvas.x + 40 &&
               s.x < canvas.x + canvas.width - 120 &&
               s.y > canvas.y + 60 &&
-              s.y < canvas.y + canvas.height * 0.4
+              s.y < canvas.y + canvas.height * 0.45
             )
               out.push({ roomId: r.id, at });
           }
@@ -178,7 +178,7 @@ test.describe('on a phone', () => {
     await selectItems(page, [{ collection: 'devices', id: placed.id }]);
 
     // The desk stays selected in 3D, where it is a box that a tap reaches.
-    await tapButton(page, '3D');
+    await viewModeItem(page, '3D').tap();
     await expect(view3dCanvas(page)).toBeVisible();
     const item = {
       floorId: await openFloorId(page),

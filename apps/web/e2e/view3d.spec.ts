@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, MODEL_STORE, readSelection, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, switchFloor, viewModeItem } from './editor';
 import { touch } from './input';
 import {
   firstOnPage,
@@ -42,7 +42,9 @@ const readFloors = (page: Page) =>
       const { modelStore } = (await import(/* @vite-ignore */ modelUrl)) as {
         modelStore: {
           getState(): {
-            model: { floors: Record<string, { id: string; data: Omit<FloorSnapshot, 'id'> }> };
+            model: {
+              floors: Record<string, { id: string; name: string; data: Omit<FloorSnapshot, 'id'> }>;
+            };
           };
         };
       };
@@ -50,8 +52,9 @@ const readFloors = (page: Page) =>
         editorStore: { getState(): { floorId: string } };
       };
       const floors = Object.values(modelStore.getState().model.floors).map(
-        ({ id, data: { walls, rooms, openings, devices } }) => ({
+        ({ id, name, data: { walls, rooms, openings, devices } }) => ({
           id,
+          name,
           walls,
           rooms,
           openings,
@@ -200,7 +203,7 @@ test('the 3D view is a separate chunk and loads only when opened', async ({ page
   await openSynthetic(page, 'small');
   await page.waitForTimeout(500);
   expect(three).toEqual([]);
-  await page.getByRole('button', { name: '3D', exact: true }).click();
+  await viewModeItem(page, '3D').click();
   await expect(view3dCanvas(page)).toBeVisible();
   await expect(page).toHaveURL(/view=3d/);
   expect(three.length).toBeGreaterThan(0);
@@ -326,7 +329,7 @@ test.describe('on a phone', () => {
     const deviceItem = item(floor.id, 'devices', device.id);
     expect(await readSelection(page)).toEqual(selected(deviceItem));
 
-    await page.getByRole('button', { name: '3D', exact: true }).tap();
+    await viewModeItem(page, '3D').tap();
     await expect(view3dCanvas(page)).toBeVisible();
     await expect(page.getByTestId('floor-editor-canvas')).toHaveCount(0);
     await expect.poll(() => view3dHighlighted(page)).toEqual([deviceItem]);
@@ -348,7 +351,7 @@ test.describe('on a phone', () => {
 
     // Back in 2D, the item tapped in 3D is still selected.
     const [last] = await readSelection(page);
-    await page.getByRole('button', { name: '2D', exact: true }).tap();
+    await viewModeItem(page, '2D').tap();
     await expect(page.getByTestId('floor-editor-canvas')).toBeVisible();
     expect(await readSelection(page)).toEqual([last]);
     await expect(panelOf(page, 'devices')).toBeVisible();
@@ -398,7 +401,7 @@ test.describe('on a phone', () => {
 test('switching floors keeps the view mode', async ({ page }) => {
   await open3d(page);
   const { others } = await openFloorData(page);
-  await page.getByLabel('Våning', { exact: true }).selectOption(others[0]!.id);
+  await switchFloor(page, others[0]!.name);
   await expect(page).toHaveURL(new RegExp(`floor=${others[0]!.id}`));
   await expect(page).toHaveURL(/view=3d/);
   await expect(view3dCanvas(page)).toBeVisible();

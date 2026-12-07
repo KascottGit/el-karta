@@ -1,8 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, viewModeItem } from './editor';
 import { finger, mouse, type Input } from './input';
 import { firstOnPage, view3dCanvas, view3dHighlighted } from './view3d';
+
+async function tapCentre(input: Input, target: Locator) {
+  const box = (await target.boundingBox())!;
+  await input.tap({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+}
 
 interface OpeningSnapshot {
   id: string;
@@ -203,7 +208,7 @@ test.describe('on a phone', () => {
     await input.tap(at);
     expect(await readSelection(page)).toEqual(selected(window.id));
 
-    await input.button('3D');
+    await tapCentre(input, viewModeItem(page, '3D'));
     await expect(view3dCanvas(page)).toBeVisible();
     await expect
       .poll(() => view3dHighlighted(page))
@@ -211,7 +216,7 @@ test.describe('on a phone', () => {
 
     const passage = await tapOpeningsIn3d(page, input, true);
 
-    await input.button('2D');
+    await tapCentre(input, viewModeItem(page, '2D'));
     await expect(page.getByTestId('floor-editor-canvas')).toBeVisible();
     expect(await readSelection(page)).toEqual(selected(passage.id));
     await expect(panel(page, 'Passage')).toBeVisible();

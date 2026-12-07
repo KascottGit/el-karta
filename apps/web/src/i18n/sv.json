@@ -171,7 +171,7 @@
     "back": "Till startsidan"
   },
   "editor": {
-    "back": "← Till projektet",
+    "back": "Till projektet",
     "floorNotFound": "Våningen finns inte i projektet.",
     "floor": "Våning",
     "unknownSize": "Okänd storlek. Välj en av: {{sizes}}"
@@ -192,7 +192,8 @@
       "remove": "Din borttagning av {{subjects}} kunde inte sparas eftersom någon annan redan hade tagit bort något av det.",
       "onFloor": "På {{floor}}",
       "dismiss": "Okej",
-      "dismissAll": "Rensa listan"
+      "dismissAll": "Rensa listan",
+      "show": "Visa"
     },
     "subject": {
       "wall": "väggen",

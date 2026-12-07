@@ -1,40 +1,44 @@
 import type { Id } from '@el-karta/core';
+import { ChevronLeft } from 'lucide-react';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { FloorSwitcher } from '@/features/projects/floor-switcher';
 import { useModelStore } from '@/model/store';
-import { Button } from '@/ui/button';
+import { iconButton } from '@/ui/icon-button';
+import { SegmentedControl, SegmentedItem } from '@/ui/toggle-group';
 import { EditorWorkspace } from './canvas/editor-workspace';
+import { EditorMenu } from './editor-menu';
 import { extensions } from './extensions';
 import { SaveStatus } from './save/save-status';
-import { useViewMode, VIEW_MODES } from './view-mode';
+import { useViewMode, VIEW_MODES, type ViewMode } from './view-mode';
+
+const isViewMode = (value: string): value is ViewMode =>
+  (VIEW_MODES as readonly string[]).includes(value);
 
 /** 2D, 3D, or both side by side; the side-by-side mode only on screens `md` and wider. */
 function ViewSwitch() {
   const { t } = useTranslation();
   const [mode, setMode] = useViewMode();
   return (
-    <div
-      role="group"
+    <SegmentedControl
+      type="single"
       aria-label={t('view3d.viewMode.label')}
-      className="flex items-center gap-0.5 rounded-lg border p-0.5"
+      value={mode}
+      onValueChange={(value) => {
+        if (isViewMode(value)) setMode(value);
+      }}
     >
       {VIEW_MODES.map((m) => (
-        <Button
+        <SegmentedItem
           key={m}
-          size="sm"
-          variant={mode === m ? 'default' : 'ghost'}
-          aria-pressed={mode === m}
-          className={m === 'split' ? 'hidden md:inline-flex' : undefined}
-          onClick={() => {
-            setMode(m);
-          }}
+          value={m}
+          className={m === 'split' ? 'hidden md:inline-flex md:items-center' : undefined}
         >
           {t(`view3d.viewMode.${m}`)}
-        </Button>
+        </SegmentedItem>
       ))}
-    </div>
+    </SegmentedControl>
   );
 }
 
@@ -62,16 +66,18 @@ export const FloorEditor = memo(function FloorEditor({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-2">
-        <Link to={backTo} className="text-sm text-muted-foreground hover:underline">
-          {t('editor.back')}
+      {/* One row of fixed-size slots, so nothing here can move the canvas (ADR 0012). */}
+      <header
+        data-testid="editor-top-bar"
+        className="flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b px-1 pt-[env(safe-area-inset-top)]"
+      >
+        <Link to={backTo} aria-label={t('editor.back')} className={iconButton()}>
+          <ChevronLeft aria-hidden />
         </Link>
-        <h1 className="font-semibold">{name}</h1>
-        <FloorSwitcher floorId={floorId} onOpenFloor={onOpenFloor} />
+        <FloorSwitcher floorId={floorId} name={name} onOpenFloor={onOpenFloor} />
         <ViewSwitch />
-        <div className="ml-auto">
-          <SaveStatus />
-        </div>
+        <SaveStatus />
+        <EditorMenu />
       </header>
       <EditorWorkspace floorId={floorId} extensions={extensions} onOpenFloor={onOpenFloor} />
     </div>
