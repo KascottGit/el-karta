@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { MessageKey } from '../canvas/extension';
-import { useCanvasColors } from '@/ui/theme/tokens';
+import { cn } from '@/ui/utils';
 import type { IssueSummary } from './issue-summary';
 
 /**
@@ -11,7 +11,6 @@ import type { IssueSummary } from './issue-summary';
  */
 export function IssueList({ issues }: { issues: readonly IssueSummary[] }) {
   const { t, i18n } = useTranslation();
-  const colors = useCanvasColors();
   if (issues.length === 0) return null;
   return (
     <ul className="flex flex-col gap-1 text-sm" aria-label={t('canvas.issues')}>
@@ -22,8 +21,10 @@ export function IssueList({ issues }: { issues: readonly IssueSummary[] }) {
         return (
           <li
             key={code}
-            className="flex items-start gap-2"
-            style={{ color: colors.issue[severity] }}
+            className={cn(
+              'flex items-start gap-2',
+              severity === 'error' ? 'text-destructive' : 'text-warning',
+            )}
           >
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>

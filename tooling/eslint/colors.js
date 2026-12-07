@@ -17,6 +17,9 @@ export const colorLiterals = [
         { selector: `Literal[value=/^\\s*(${HEX}|${FUNCTION}.*\\))\\s*$/i]`, message },
         { selector: `TemplateElement[value.raw=/^\\s*(${HEX}|${FUNCTION})/i]`, message },
         { selector: 'Literal[raw=/^0x[0-9a-f]{6}$/i]', message },
+        // Tailwind arbitrary values such as `text-[#ff0000]` in class strings.
+        { selector: `Literal[value=/\\[${HEX}\\]/i]`, message },
+        { selector: `TemplateElement[value.raw=/\\[${HEX}\\]/i]`, message },
       ],
     },
   },

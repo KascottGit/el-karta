@@ -71,6 +71,7 @@ export function WallsLayer({ ctx }: { ctx: CanvasContext }) {
               at={flagged.some((i) => i.code === 'wall.zero-length') ? wall.a : wall.b}
               severity={worstSeverity(flagged) ?? 'warning'}
               radiusPx={MARKER_PX}
+              colors={c}
             />
           ) : null;
         })}

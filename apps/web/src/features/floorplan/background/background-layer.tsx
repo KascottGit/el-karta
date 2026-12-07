@@ -5,21 +5,21 @@ import { useCanvasColors } from '@/ui/theme/tokens';
 import { editorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { backgroundUi } from './background-store';
-import { usePlanDimOpacity } from './dimming-store';
+import { planDrawing, usePlanDimOpacity } from './dimming-store';
 import { useBackgroundImage } from './images';
 import { useShownBackground } from './use-placement';
 
 /**
  * The floor's plan image, one Konva image node transformed into the plan. Panning and zooming move
  * the stage, so this re-renders only when the placement, the image, the opacity or the dimming
- * changes. In dark mode a dark rectangle over the image dims it; a brightness filter would need
- * the whole image cached as pixels.
+ * changes. In dark mode a dark rectangle over the image dims it (`planDrawing`); a brightness
+ * filter would need the whole image cached as pixels.
  */
 export function BackgroundLayer({ ctx }: { ctx: CanvasContext }) {
   const { background, placement } = useShownBackground(ctx.floorId);
   const image = useBackgroundImage(background?.attachmentId);
   const opacity = useStore(backgroundUi, (s) => s.opacity);
-  const dim = usePlanDimOpacity();
+  const drawing = planDrawing(opacity, usePlanDimOpacity());
   const dimColor = useCanvasColors().background.dim;
   const ready = image?.status === 'ready';
 
@@ -36,17 +36,17 @@ export function BackgroundLayer({ ctx }: { ctx: CanvasContext }) {
       rotation={placement.rotation}
       scaleX={placement.metresPerPixel}
       scaleY={placement.metresPerPixel}
-      opacity={opacity}
       listening={false}
     >
-      <Image image={image.image} perfectDrawEnabled={false} />
-      {dim > 0 && (
+      <Image image={image.image} opacity={drawing.imageOpacity} perfectDrawEnabled={false} />
+      {drawing.dimOpacity > 0 && (
         <Rect
           name="plan-dim"
           width={image.size.width}
           height={image.size.height}
           fill={dimColor}
-          opacity={dim}
+          opacity={drawing.dimOpacity}
+          globalCompositeOperation={drawing.dimComposite}
           perfectDrawEnabled={false}
         />
       )}

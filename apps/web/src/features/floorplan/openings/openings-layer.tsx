@@ -1,7 +1,7 @@
 import type { Id, IssueSeverity, Opening, Pt, Wall } from '@el-karta/core';
 import { memo, useMemo } from 'react';
 import { useModelStore } from '@/model/store';
-import { useCanvasColors } from '@/ui/theme/tokens';
+import { useCanvasColors, type CanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import { createCuller } from '../canvas/culling';
 import type { CanvasContext } from '../canvas/extension';
@@ -87,6 +87,7 @@ export function OpeningsLayer({ ctx }: { ctx: CanvasContext }) {
               wall={wall}
               opening={opening}
               severity={flagged.some((i) => i.severity === 'error') ? 'error' : 'warning'}
+              colors={colors}
             />
           ) : null;
         })}
@@ -101,10 +102,12 @@ const OpeningIssueMarker = memo(function OpeningIssueMarker({
   wall,
   opening,
   severity,
+  colors,
 }: {
   wall: Wall;
   opening: Opening;
   severity: IssueSeverity;
+  colors: CanvasColors;
 }) {
   const at = useMemo<Pt | undefined>(() => openingSymbol(wall, opening)?.centre, [wall, opening]);
   if (!at) return null;
@@ -115,6 +118,7 @@ const OpeningIssueMarker = memo(function OpeningIssueMarker({
       at={at}
       severity={severity}
       radiusPx={MARKER_PX}
+      colors={colors}
     />
   );
 });

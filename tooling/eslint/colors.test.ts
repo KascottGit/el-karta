@@ -35,6 +35,9 @@ describe('colour literals', () => {
     'const c = `rgba(${r}, 0, 0, 1)`;',
     'const c = 0x2563eb;',
     'const e = <Circle fill="#ffffff" />;',
+    "const cls = 'rounded text-[#ff0000] p-2';",
+    'const e = <div className="bg-[#0a0a0a80]" />;',
+    'const cls = `border-[#abc] ${extra}`;',
   ])('forbids in features: %s', async (source) => {
     expect(await lint(FEATURE, source)).toEqual(['no-restricted-syntax']);
   });
@@ -42,6 +45,7 @@ describe('colour literals', () => {
   it.each([
     "const c = 'shadow-[0_-4px_12px_rgb(0_0_0/0.08)]';",
     "const id = '#main';",
+    "const cls = 'text-destructive w-[#]';",
     'const n = 0xff;',
     'const e = <Circle fill={c.selection.stroke} />;',
   ])('allows in features: %s', async (source) => {

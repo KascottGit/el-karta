@@ -38,3 +38,15 @@ export const useDarkBrightness = () => useStore(planDimmingStore, (s) => s.darkB
 export function usePlanDimOpacity(): number {
   return planDimOpacity(useResolvedTheme(), useDarkBrightness());
 }
+
+/**
+ * How the plan image and its dimming rectangle are drawn so the plan shows at `opacity` and at the
+ * chosen brightness. The rectangle is drawn `source-atop`: on the layer's canvas, where the image is
+ * drawn first, it darkens only the image's own pixels and keeps their alpha, so the opacity is not
+ * applied twice and the canvas background under a see-through plan is not darkened.
+ */
+export const planDrawing = (opacity: number, dimOpacity: number) => ({
+  imageOpacity: opacity,
+  dimOpacity,
+  dimComposite: 'source-atop' as const,
+});

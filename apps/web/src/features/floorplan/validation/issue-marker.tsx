@@ -3,7 +3,7 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { selectable } from '../canvas/hit';
-import { useCanvasColors } from '@/ui/theme/tokens';
+import type { CanvasColors } from '@/ui/theme/tokens';
 
 const triangle = (radiusPx: number) => (context: Konva.Context, shape: Konva.Shape) => {
   const r = radiusPx / shape.getAbsoluteScale().x;
@@ -29,14 +29,16 @@ export const IssueMarker = memo(function IssueMarker({
   at,
   severity,
   radiusPx,
+  colors: c,
 }: {
   collection: FloorCollection;
   id: Id;
   at: Pt;
   severity: IssueSeverity;
   radiusPx: number;
+  /** From `useCanvasColors()` in the layer, so markers need no hook each. */
+  colors: CanvasColors;
 }) {
-  const c = useCanvasColors();
   const sceneFunc = useMemo(() => triangle(radiusPx), [radiusPx]);
   return (
     <Shape
