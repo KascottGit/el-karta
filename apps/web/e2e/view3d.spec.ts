@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, MODEL_STORE, readSelection, type Pt } from './app-modules';
 import { openSynthetic, switchFloor, viewModeItem } from './editor';
 import { touch } from './input';
+import { clearOfOverlays } from './layout';
 import {
   firstOnPage,
   itemOnPage,
@@ -217,9 +218,11 @@ test('items selected in 2D are selected in 3D and the other way round, side by s
   await expect(view3dCanvas(page)).toBeVisible();
   const canvas2d = (await page.getByTestId('floor-editor-canvas').boundingBox())!;
   const { floor } = await openFloorData(page);
+  const free = await clearOfOverlays(page);
   const visible = (p: Pt) => {
     const s = toPage(p);
     return (
+      free(s) &&
       s.x > canvas2d.x + 20 &&
       s.x < canvas2d.x + canvas2d.width - 20 &&
       s.y > canvas2d.y + 20 &&
@@ -255,7 +258,12 @@ test('items selected in 2D are selected in 3D and the other way round, side by s
 
   // A tap on empty space clears the selection.
   const box = (await view3dCanvas(page).boundingBox())!;
-  await page.mouse.click(box.x + 8, box.y + box.height - 8);
+  const freeNow = await clearOfOverlays(page);
+  const empty = [
+    { x: box.x + 8, y: box.y + box.height - 8 },
+    { x: box.x + box.width - 8, y: box.y + box.height - 8 },
+  ].find(freeNow)!;
+  await page.mouse.click(empty.x, empty.y);
   expect(await readSelection(page)).toEqual([]);
   expect(await view3dBuilds(page)).toEqual(builds);
 });
@@ -315,9 +323,11 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('button', { name: '2D + 3D' })).toBeHidden();
     const canvas2d = (await page.getByTestId('floor-editor-canvas').boundingBox())!;
     const { floor } = await openFloorData(page);
+    const free = await clearOfOverlays(page);
     const { device } = tapTargets(floor, (p) => {
       const s = toPage(p);
       return (
+        free(s) &&
         s.x > canvas2d.x + 20 &&
         s.x < canvas2d.x + canvas2d.width - 20 &&
         s.y > canvas2d.y + 20 &&

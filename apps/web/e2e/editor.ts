@@ -92,29 +92,36 @@ export async function longPress(page: Page, target: Locator) {
 }
 
 /**
- * Activates a tool by its label. On a desktop that is its toolbar button. On a phone it is the
- * group's button when that shows the tool, else the tool in the group's list (a long press on the
- * group's button) or under "Mer".
+ * Activates a tool by its label and returns how many taps and long presses that took. On a desktop
+ * that is its toolbar button. On a phone it is the group's button when that shows the tool, else
+ * the tool in the group's list (a long press on the group's button) or under "Mer".
  */
-export async function selectTool(page: Page, name: string) {
+export async function selectTool(page: Page, name: string): Promise<number> {
+  let gestures = 0;
+  const tap = async (target: Locator) => {
+    gestures++;
+    await target.tap();
+  };
   if (!isPhone(page)) {
     await toolbar(page).getByRole('button', { name, exact: true }).click();
-    return;
+    return 1;
   }
   const tool = (await registeredTools(page)).find((t) => t.name === name);
   if (!tool) throw new Error(`No tool named "${name}"`);
   if (tool.bar) {
     const button = toolbar(page).getByRole('button', { name: tool.groupName, exact: true });
     if ((await button.getAttribute('data-tool')) === tool.id) {
-      if ((await readEditor(page)).tool !== tool.id) await button.tap();
-      return;
+      if ((await readEditor(page)).tool !== tool.id) await tap(button);
+      return gestures;
     }
+    gestures++;
     await longPress(page, button);
   } else {
-    await toolbar(page).getByRole('button', { name: 'Mer', exact: true }).tap();
+    await tap(toolbar(page).getByRole('button', { name: 'Mer', exact: true }));
   }
-  await page.getByRole('menuitemradio', { name, exact: true }).tap();
+  await tap(page.getByRole('menuitemradio', { name, exact: true }));
   await expect.poll(async () => (await readEditor(page)).tool).toBe(tool.id);
+  return gestures;
 }
 
 /** Opens "Mer" and returns an action's entry (every action but undo, redo and zoom to fit). */

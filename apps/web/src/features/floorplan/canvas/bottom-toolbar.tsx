@@ -1,5 +1,5 @@
 import { Ellipsis, type LucideIcon } from 'lucide-react';
-import { useState, type ComponentProps, type KeyboardEvent } from 'react';
+import { useRef, useState, type ComponentProps, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DropdownMenu,
@@ -81,8 +81,14 @@ function GroupButton({
     setOpen(true);
   });
 
+  // A press on the button while its menu is open only closes the menu. The open menu takes that
+  // pointerdown as one outside it, and the click that follows must not open it again.
+  const openAtPress = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const press = () => {
-    if (longPress.fired()) return;
+    const wasOpen = openAtPress.current;
+    openAtPress.current = false;
+    if (longPress.fired() || wasOpen) return;
     if (pressed && several) setOpen(true);
     else switchTool(tool.id, registry, ctx);
   };
@@ -105,9 +111,11 @@ function GroupButton({
       <DropdownMenuTrigger asChild>
         {button({
           ...longPress.handlers,
+          ref: trigger,
           // The menu's own trigger opens on press; this button uses the tool first.
           onPointerDown: (e) => {
             e.preventDefault();
+            openAtPress.current = open;
             longPress.handlers.onPointerDown(e);
           },
           onKeyDown: (e: KeyboardEvent) => {
@@ -117,7 +125,17 @@ function GroupButton({
           },
         })}
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="center">
+      <DropdownMenuContent
+        side="top"
+        align="center"
+        onPointerDownOutside={(e) => {
+          const { clientX: x, clientY: y } = e.detail.originalEvent;
+          const r = trigger.current?.getBoundingClientRect();
+          if (r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+            openAtPress.current = true;
+          }
+        }}
+      >
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
         <ToolMenuItems slot={slot} registry={registry} ctx={ctx} />
       </DropdownMenuContent>

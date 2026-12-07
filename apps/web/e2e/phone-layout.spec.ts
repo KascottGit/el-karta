@@ -1,6 +1,13 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { readEditor, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { longPress, openSynthetic, registeredTools, runAction, toolbar } from './editor';
+import {
+  longPress,
+  openSynthetic,
+  registeredTools,
+  runAction,
+  selectTool,
+  toolbar,
+} from './editor';
 import { touch } from './input';
 import { expectStableViewport } from './layout';
 
@@ -21,7 +28,7 @@ async function selectAWall(page: Page): Promise<Pt> {
   const centre = { x: box.x + box.width / 2, y: box.y + box.height * 0.4 };
   const points = Object.values(await readWalls(page))
     .map((w) => toPage({ x: w.a.x + (w.b.x - w.a.x) / 3, y: w.a.y + (w.b.y - w.a.y) / 3 }))
-    .filter((p) => p.y > box.y + 40 && p.y < box.y + box.height * 0.6)
+    .filter((p) => p.y > box.y + 40 && p.y < box.y + box.height * 0.45)
     .sort(
       (p, q) =>
         Math.hypot(p.x - centre.x, p.y - centre.y) - Math.hypot(q.x - centre.x, q.y - centre.y),
@@ -55,7 +62,9 @@ async function dragSheet(page: Page, cdp: CDPSession, height: number) {
 test.describe('the editor on a phone', () => {
   test.use(phone);
 
-  test('every registered tool is reachable in at most two taps', async ({ page }) => {
+  test('every registered tool is reachable with at most two gestures: taps, or a long press and a tap', async ({
+    page,
+  }) => {
     await openSynthetic(page, 'small');
     const tools = await registeredTools(page);
     expect(tools.length).toBeGreaterThan(10);
@@ -72,28 +81,14 @@ test.describe('the editor on a phone', () => {
     for (const tool of tools) {
       await groupButton(page, 'Välj').tap();
       await expect.poll(async () => (await readEditor(page)).tool).toBe('select');
-      let taps: number;
-      if (tool.bar) {
-        const button = groupButton(page, tool.groupName);
-        if ((await button.getAttribute('data-tool')) === tool.id) {
-          await button.tap();
-          taps = 1;
-        } else {
-          await longPress(page, button);
-          await page.getByRole('menuitemradio', { name: tool.name, exact: true }).tap();
-          taps = 2;
-        }
-        await expect(button).toHaveAttribute('aria-pressed', 'true');
-        await expect(button).toHaveAttribute('data-tool', tool.id);
-      } else {
-        await groupButton(page, 'Mer').tap();
-        await page.getByRole('menuitemradio', { name: tool.name, exact: true }).tap();
-        taps = 2;
-        await expect(groupButton(page, 'Mer')).toHaveAttribute('aria-pressed', 'true');
-      }
-      expect.soft(taps, tool.name).toBeLessThanOrEqual(2);
+      const gestures = await selectTool(page, tool.name);
+      if (tool.id !== 'select') expect.soft(gestures, tool.name).toBeGreaterThan(0);
+      expect.soft(gestures, tool.name).toBeLessThanOrEqual(2);
       expect((await readEditor(page)).tool, tool.name).toBe(tool.id);
       await expect(page.getByRole('menu')).toHaveCount(0);
+      const shown = groupButton(page, tool.bar ? tool.groupName : 'Mer');
+      await expect(shown).toHaveAttribute('aria-pressed', 'true');
+      if (tool.bar) await expect(shown).toHaveAttribute('data-tool', tool.id);
     }
 
     // A group remembers its last tool; a second tap on its button lists the group's tools.
@@ -144,7 +139,7 @@ test.describe('the editor on a phone', () => {
       await dragSheet(page, cdp, area / 2);
       await expect(sheet(page)).toHaveAttribute('data-snap', 'half');
       await check('sheet at half');
-      await dragSheet(page, cdp, area - 16);
+      await dragSheet(page, cdp, area - 112);
       await expect(sheet(page)).toHaveAttribute('data-snap', 'full');
       await check('sheet at full');
       await dragSheet(page, cdp, 96);
@@ -156,6 +151,9 @@ test.describe('the editor on a phone', () => {
       await handle.tap();
       await expect(sheet(page)).toHaveAttribute('data-snap', 'half');
       await check('sheet stepped to half');
+      // Tapping the wall that is already selected keeps the sheet where it is.
+      await page.touchscreen.tap(at.x, at.y);
+      await expect(sheet(page)).toHaveAttribute('data-snap', 'half');
 
       // A checkbox brings up no keyboard, so it leaves the sheet as it is; a text field opens it in full.
       await sheet(page).getByLabel('Symmetrisk tjocklek').tap();
@@ -216,6 +214,28 @@ test.describe('the editor on a phone', () => {
       await shot('more-menu');
     });
   }
+});
+
+test.describe('in a narrow window with a mouse', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('a click on a group button whose menu is open closes the menu', async ({ page }) => {
+    await openSynthetic(page, 'small');
+    const openings = groupButton(page, 'Öppningar');
+    await openings.click();
+    expect((await readEditor(page)).tool).toBe('door');
+    // The open menu hides the rest of the page from the pointer and from roles, so click by position.
+    const box = (await openings.boundingBox())!;
+    await openings.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await page.waitForTimeout(200);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    expect((await readEditor(page)).tool).toBe('door');
+  });
 });
 
 test('on a desktop, the tools stay above the canvas and undo, redo and fit float at its bottom left', async ({

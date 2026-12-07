@@ -9,7 +9,8 @@ import { useCanvasState } from './use-canvas-state';
 /**
  * The registered panels whose `visible` holds, always over the canvas so it never resizes when
  * they open (ADR 0012): a floating card at the top right from `md` up, the bottom sheet on phones.
- * The sheet opens at peek for each new selection or panel, and is gone while no panel shows.
+ * The sheet opens at peek when the selection or the set of panels changes, and is gone while no
+ * panel shows.
  */
 export function SidePanel({
   ctx,
@@ -27,9 +28,12 @@ export function SidePanel({
       .map((p) => p.id)
       .join(' '),
   );
-  const selection = useEditorStore((s) => s.selection);
-  const opened = visibleIds ? selection : null;
-  const [sheet, setSheet] = useState<{ opened: unknown; snap: SheetSnap }>({
+  const selected = useEditorStore((s) =>
+    s.selection.map((i) => `${i.collection}:${i.id}`).join(' '),
+  );
+  // What the sheet shows; it opens at peek again only when that changes.
+  const opened = visibleIds ? `${visibleIds}|${selected}` : null;
+  const [sheet, setSheet] = useState<{ opened: string | null; snap: SheetSnap }>({
     opened,
     snap: 'peek',
   });

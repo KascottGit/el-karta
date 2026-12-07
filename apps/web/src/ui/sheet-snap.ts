@@ -3,8 +3,11 @@ export type SheetSnap = (typeof SHEET_SNAPS)[number];
 
 /** Height of the sheet at `peek`: the grab handle and one header row (title and actions). */
 export const PEEK_PX = 96;
-/** Room left above the sheet at `full`, so the canvas edge stays visible. */
-const FULL_GAP_PX = 16;
+/**
+ * Room left above the sheet at `full`: the floating undo and redo buttons at the top of the canvas
+ * (8 + 44 + 8 + 44 px) stay uncovered, and so does a strip of the plan.
+ */
+export const FULL_GAP_PX = 112;
 /** A release faster than this (px/ms) goes one snap in the throw's direction. */
 const FLING_SPEED = 0.5;
 

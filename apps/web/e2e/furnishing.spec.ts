@@ -160,12 +160,6 @@ test.describe('on a phone', () => {
     await width.fill('1,8');
     await width.press('Enter');
     expect((await desk())!.placement.size).toEqual({ x: 1.8, y: 0.7, z: 0.75 });
-    // Typing opened the sheet in full over the floating buttons; a tap on its handle lowers it.
-    await page.getByRole('button', { name: 'Ändra panelens storlek' }).tap();
-    await expect(page.getByRole('region', { name: 'Egenskaper' })).toHaveAttribute(
-      'data-snap',
-      'peek',
-    );
     await tapButton(page, 'Ångra');
     expect((await desk())!.placement.size).toEqual({ x: 1.4, y: 0.7, z: 0.75 });
     await expect(width).toHaveValue('1,4');

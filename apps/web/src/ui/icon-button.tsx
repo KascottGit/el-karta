@@ -32,6 +32,7 @@ export function IconButton({
 export function FloatingButtons({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
+      data-slot="floating-buttons"
       className={cn(
         'pointer-events-none absolute z-10 flex flex-col gap-2 *:pointer-events-auto',
         className,
