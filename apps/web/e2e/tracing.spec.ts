@@ -8,7 +8,7 @@ import {
   TRUE_METRES_PER_PIXEL,
   unscaledImageToPage,
 } from './background';
-import { openNewProjectEditor } from './editor';
+import { floorSwitcher, openNewProjectEditor, switchFloor } from './editor';
 
 interface TracedFloor {
   walls: Record<string, { id: string; a: Pt; b: Pt }>;
@@ -112,21 +112,22 @@ test('tracing a floor from a plan image: everything is kept after a reload', asy
   expect(new Set(traced.openings.map((o) => o.wallId)).size).toBe(2);
 
   // Floors are added on the project page; the editor's floor switcher then appears.
-  await page.getByRole('link', { name: '← Till projektet' }).click();
+  await page.getByRole('link', { name: 'Till projektet' }).click();
   await page.getByRole('button', { name: 'Lägg till våning' }).click();
   await expect(page.getByRole('link', { name: /Plan 2/ })).toBeVisible();
   await page.getByRole('link', { name: /Plan 1/ }).click();
   await expect(page).toHaveURL(floorUrl);
-  const floorSwitcher = page.getByLabel('Våning', { exact: true });
-  await floorSwitcher.selectOption({ label: 'Plan 2' });
+  await switchFloor(page, 'Plan 2');
   await expect(page.getByRole('heading', { name: 'Plan 2', exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(floorUrl);
 
   await waitUntilSaved(page);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Plan 2', exact: true })).toBeVisible();
-  await expect(floorSwitcher.locator('option')).toHaveText(['Plan 2', 'Plan 1']);
-  await floorSwitcher.selectOption({ label: 'Plan 1' });
+  await floorSwitcher(page).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText(['Plan 2', 'Plan 1']);
+  await page.keyboard.press('Escape');
+  await switchFloor(page, 'Plan 1');
   await expect(page.getByRole('heading', { name: 'Plan 1', exact: true })).toBeVisible();
 
   await expect.poll(async () => (await readBackground(page)).image?.status).toBe('ready');

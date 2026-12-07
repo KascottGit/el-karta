@@ -9,7 +9,7 @@ import {
   type Pt,
 } from './app-modules';
 import { fixture } from './background';
-import { openNewProjectEditor } from './editor';
+import { openNewProjectEditor, viewModeItem } from './editor';
 import { itemOnPage, view3dCanvas } from './view3d';
 
 interface Seeded {
@@ -169,7 +169,7 @@ test.describe('on a phone', () => {
     await expect(viewer).toBeHidden();
 
     // In 3D: with nothing selected the panel asks for a target; a tap on the same wall lists the photo.
-    await tapButton(page, '3D');
+    await viewModeItem(page, '3D').tap();
     await expect(view3dCanvas(page)).toBeVisible();
     await page.keyboard.press('Escape');
     expect(await readSelection(page)).toEqual([]);
@@ -259,12 +259,12 @@ test.describe('analysing a photo on a phone', () => {
 
     // In 3D: every one of them is drawn.
     await page.keyboard.press('Escape');
-    await tapButton(page, '3D');
+    await viewModeItem(page, '3D').tap();
     for (const d of devices)
       expect(
         await itemOnPage(page, { floorId: seeded.floorId, collection: 'devices', id: d.id }),
       ).toBeTruthy();
-    await tapButton(page, '2D');
+    await viewModeItem(page, '2D').tap();
 
     // Undo takes all three back in one step, and their suggestions are pending again.
     await tapButton(page, 'Ångra');

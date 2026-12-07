@@ -1,16 +1,43 @@
 import { CircleCheck, CloudAlert, CloudUpload, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { Popover } from 'radix-ui';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
-import { modelStore, useModelStore } from '@/model/store';
+import { hasUnsavedChanges, modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
-import { hasUnsavedChanges } from '@/model/store';
+import { IconButton } from '@/ui/icon-button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
+import { toast } from '@/ui/sonner';
+import { cn } from '@/ui/utils';
 import type { Autosave } from './autosave';
 import { useAutosave } from './autosave-context';
 import { conflictMessage } from './conflict-text';
 import { describeConflict, dismissConflicts } from './conflicts';
+import { saveStateOf, toastsFor, type SaveCounts, type SaveState } from './save-state';
 
-/** Saved / saving / not saved, with a retry, and the list of changes that could not be saved. Renders nothing without autosave. */
+const ICON = {
+  saving: LoaderCircle,
+  failed: CloudAlert,
+  conflict: TriangleAlert,
+  unsaved: CloudUpload,
+  saved: CircleCheck,
+} as const;
+
+const TONE: Record<SaveState, string> = {
+  saving: 'text-muted-foreground',
+  failed: 'text-destructive',
+  conflict: 'text-amber-600 dark:text-amber-400',
+  unsaved: 'text-muted-foreground',
+  saved: 'text-muted-foreground',
+};
+
+const FAILED_TOAST = 'save-failed';
+const CONFLICT_TOAST = 'save-conflicts';
+
+/**
+ * The save state as one fixed-size icon button, so the bar around it never changes size (ADR 0012).
+ * Tapping it shows the full text, Retry and the changes that could not be saved; a failure or a new
+ * conflict also shows a toast once. Renders nothing without autosave.
+ */
 export function SaveStatus() {
   const autosave = useAutosave();
   return autosave ? <AutosaveStatusView autosave={autosave} /> : null;
@@ -18,45 +45,92 @@ export function SaveStatus() {
 
 function AutosaveStatusView({ autosave }: { autosave: Autosave }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   const saving = useModelStore((s) => s.saving);
   const unsaved = useModelStore(hasUnsavedChanges);
+  const conflicts = useModelStore((s) => s.conflicts.length);
   const failed = useStore(autosave.status, (s) => s.failures > 0);
 
-  const state = saving ? 'saving' : failed && unsaved ? 'failed' : unsaved ? 'unsaved' : 'saved';
-  const Icon = {
-    saving: LoaderCircle,
-    failed: CloudAlert,
-    unsaved: CloudUpload,
-    saved: CircleCheck,
-  }[state];
+  const state = saveStateOf({ saving, failed, unsaved, conflicts });
+  const label =
+    state === 'conflict' ? t('save.conflicts.button', { count: conflicts }) : t(`save.${state}`);
+  const Icon = ICON[state];
+
+  useSaveToasts(autosave, setOpen);
 
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span
-        role="status"
-        className={
-          state === 'failed'
-            ? 'flex items-center gap-1 text-destructive'
-            : 'flex items-center gap-1 text-muted-foreground'
-        }
-      >
-        <Icon aria-hidden className={state === 'saving' ? 'size-4 animate-spin' : 'size-4'} />
-        {t(`save.${state}`)}
+    <Popover open={open} onOpenChange={setOpen}>
+      <span role="status" className="sr-only">
+        {label}
       </span>
-      {state === 'failed' && (
-        <Button variant="outline" size="sm" onClick={autosave.retry}>
-          {t('save.retry')}
-        </Button>
-      )}
-      <Conflicts autosave={autosave} />
-      {state === 'failed' && (
-        <span className="basis-full text-xs text-muted-foreground">{t('save.failedHint')}</span>
-      )}
-    </div>
+      <PopoverTrigger asChild>
+        <IconButton aria-label={label} className={TONE[state]}>
+          <Icon aria-hidden className={state === 'saving' ? 'animate-spin' : undefined} />
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] space-y-3 p-4 text-sm">
+        <p className={cn('flex items-center gap-2 font-medium', TONE[state])}>
+          <Icon aria-hidden className={cn('size-4', state === 'saving' && 'animate-spin')} />
+          {label}
+        </p>
+        {state === 'failed' && (
+          <>
+            <p className="text-muted-foreground">{t('save.failedHint')}</p>
+            <Button variant="outline" size="sm" onClick={autosave.retry}>
+              {t('save.retry')}
+            </Button>
+          </>
+        )}
+        <ConflictList autosave={autosave} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
-function Conflicts({ autosave }: { autosave: Autosave }) {
+/** One toast when saving starts failing (with Retry) and one per batch of new conflicts. */
+function useSaveToasts(autosave: Autosave, setDetailsOpen: (open: boolean) => void) {
+  const { t } = useTranslation();
+  useEffect(() => {
+    const counts = (): SaveCounts => ({
+      failures: autosave.status.getState().failures,
+      conflicts: modelStore.getState().conflicts.length,
+    });
+    let last = counts();
+    const update = () => {
+      const next = counts();
+      for (const shown of toastsFor(last, next)) {
+        if (shown.kind === 'failed') {
+          toast.error(t('save.failed'), {
+            id: FAILED_TOAST,
+            description: t('save.failedHint'),
+            action: { label: t('save.retry'), onClick: autosave.retry },
+          });
+        } else if (shown.kind === 'recovered') {
+          toast.dismiss(FAILED_TOAST);
+        } else {
+          toast.warning(t('save.conflicts.button', { count: shown.added }), {
+            id: CONFLICT_TOAST,
+            action: {
+              label: t('save.conflicts.show'),
+              onClick: () => {
+                setDetailsOpen(true);
+              },
+            },
+          });
+        }
+      }
+      last = next;
+    };
+    const offStatus = autosave.status.subscribe(update);
+    const offModel = modelStore.subscribe(update);
+    return () => {
+      offStatus();
+      offModel();
+    };
+  }, [autosave, t, setDetailsOpen]);
+}
+
+function ConflictList({ autosave }: { autosave: Autosave }) {
   const { t } = useTranslation();
   const conflicts = useModelStore((s) => s.conflicts);
   const descriptions = useStore(autosave.status, (s) => s.conflictDescriptions);
@@ -68,56 +142,41 @@ function Conflicts({ autosave }: { autosave: Autosave }) {
   );
 
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <Button variant="destructive" size="sm">
-          <TriangleAlert aria-hidden />
-          {t('save.conflicts.button', { count: conflicts.length })}
-        </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={4}
-          collisionPadding={16}
-          className="z-50 w-[min(24rem,calc(100vw-2rem))] space-y-3 rounded-lg border bg-popover p-4 text-sm text-popover-foreground shadow-md"
-        >
-          <h2 className="font-semibold">{t('save.conflicts.title')}</h2>
-          <p className="text-muted-foreground">{t('save.conflicts.explanation')}</p>
-          <ul className="max-h-[50dvh] divide-y overflow-y-auto rounded-md border">
-            {items.map((item) => (
-              <li key={item.changeId} className="flex items-start gap-2 p-2">
-                <div className="flex-1">
-                  <p>{conflictMessage(t, item)}</p>
-                  {item.floorName !== undefined && (
-                    <p className="text-xs text-muted-foreground">
-                      {t('save.conflicts.onFloor', { floor: item.floorName })}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    dismissConflicts(modelStore, [item.changeId]);
-                  }}
-                >
-                  {t('save.conflicts.dismiss')}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              dismissConflicts(modelStore);
-            }}
-          >
-            {t('save.conflicts.dismissAll')}
-          </Button>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+    <section className="space-y-3">
+      <h2 className="font-semibold">{t('save.conflicts.title')}</h2>
+      <p className="text-muted-foreground">{t('save.conflicts.explanation')}</p>
+      <ul className="max-h-[50dvh] divide-y overflow-y-auto rounded-md border">
+        {items.map((item) => (
+          <li key={item.changeId} className="flex items-start gap-2 p-2">
+            <div className="flex-1">
+              <p>{conflictMessage(t, item)}</p>
+              {item.floorName !== undefined && (
+                <p className="text-xs text-muted-foreground">
+                  {t('save.conflicts.onFloor', { floor: item.floorName })}
+                </p>
+              )}
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                dismissConflicts(modelStore, [item.changeId]);
+              }}
+            >
+              {t('save.conflicts.dismiss')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          dismissConflicts(modelStore);
+        }}
+      >
+        {t('save.conflicts.dismissAll')}
+      </Button>
+    </section>
   );
 }

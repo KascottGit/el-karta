@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, viewModeItem } from './editor';
 import { deviceAt, type Device, type Wall } from './devices-fixtures';
 import { fingerDrag } from './input';
 import { itemOnPage, view3dCanvas } from './view3d';
@@ -178,7 +178,7 @@ test.describe('on a phone', () => {
     await height.fill('1,2');
     await height.press('Enter');
     expect((await readDevices(page))[outlet!.id]?.placement).toMatchObject({ height: 1.2 });
-    await tapButton(page, '3D');
+    await viewModeItem(page, '3D').tap();
     await expect(view3dCanvas(page)).toBeVisible();
     const floorId = await page.evaluate(async (url) => {
       const { editorStore } = (await import(/* @vite-ignore */ url)) as {
