@@ -6,6 +6,7 @@ import { clearOfOverlays } from './layout';
 import {
   firstOnPage,
   itemOnPage,
+  view3dBox,
   view3dBuilds,
   view3dCanvas,
   view3dHighlighted,
@@ -303,7 +304,7 @@ test('the fitted view follows a resize until the camera is moved', async ({ page
   await expect.poll(() => visible(left)).not.toBeNull();
   await expect.poll(() => visible(right)).not.toBeNull();
 
-  const box = (await view3dCanvas(page).boundingBox())!;
+  const box = await view3dBox(page);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   for (let i = 0; i < 40; i++) await page.mouse.wheel(0, -200);
   await expect.poll(() => visible(left)).toBeNull();

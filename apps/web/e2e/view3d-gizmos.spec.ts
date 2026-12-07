@@ -2,7 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, type Pt } from './app-modules';
 import { finger, mouse, touch, type Input } from './input';
 import { clearOfOverlays } from './layout';
-import { gizmoHandleOnPage, view3dCanvas, type HandleName, type View3dItem } from './view3d';
+import {
+  gizmoHandleOnPage,
+  view3dBox,
+  view3dCanvas,
+  type HandleName,
+  type View3dItem,
+} from './view3d';
 
 interface Wall {
   id: string;
@@ -244,8 +250,7 @@ test('a window and a wall are moved and resized with gizmos in 3D with the mouse
   page,
 }) => {
   await page.goto('/dev/synthetic/small?view=3d');
-  await expect(view3dCanvas(page)).toBeVisible();
-  const box = (await view3dCanvas(page).boundingBox())!;
+  const box = await view3dBox(page);
   // Clear of the floor menu at the top left and the side panel at the top right.
   const free = await clearOfOverlays(page);
   const clear: Clear = (p) =>
@@ -274,8 +279,7 @@ test('a window and a wall are moved and resized with gizmos in 3D with the mouse
 
 test('"Lossa hörn" detaches a wall’s corner sphere in 3D', async ({ page }) => {
   await page.goto('/dev/synthetic/small?view=3d');
-  await expect(view3dCanvas(page)).toBeVisible();
-  const box = (await view3dCanvas(page).boundingBox())!;
+  const box = await view3dBox(page);
   const free = await clearOfOverlays(page);
   const clear: Clear = (p) =>
     free(p) &&
@@ -314,8 +318,7 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await page.goto('/dev/synthetic/small?view=3d');
-    await expect(view3dCanvas(page)).toBeVisible();
-    const box = (await view3dCanvas(page).boundingBox())!;
+    const box = await view3dBox(page);
     // Below the floor menu and above the bottom sheet that opens for the selection.
     const free = await clearOfOverlays(page);
     const clear: Clear = (p) =>

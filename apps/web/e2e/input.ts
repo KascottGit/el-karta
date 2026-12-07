@@ -12,7 +12,10 @@ export const touch = (
     touchPoints: points.map((p, id) => ({ ...p, id })),
   });
 
-/** One finger from `from` to `to` in ten steps. */
+/**
+ * One finger from `from` to `to` in ten steps, held still at `to` before it lifts. Lifted while
+ * moving, the drag would end in a fling, and Chrome drops the click of a tap that stops a fling.
+ */
 export async function fingerDrag(cdp: CDPSession, from: Pt, to: Pt) {
   await touch(cdp, 'touchStart', [from]);
   for (let i = 1; i <= 10; i++) {
@@ -20,6 +23,8 @@ export async function fingerDrag(cdp: CDPSession, from: Pt, to: Pt) {
       { x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 },
     ]);
   }
+  await new Promise((done) => setTimeout(done, 100));
+  await touch(cdp, 'touchMove', [to]);
   await touch(cdp, 'touchEnd', []);
 }
 

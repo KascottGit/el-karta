@@ -35,6 +35,26 @@ async function settled<T>(read: () => Promise<T | null>): Promise<T> {
   return latest.value;
 }
 
+/**
+ * The 3D canvas's box in page pixels once it fills its container. Right after the view mounts the
+ * canvas can still have the default 300×150 size until three.js has measured the container.
+ */
+export async function view3dBox(page: Page) {
+  await expect(view3dCanvas(page)).toBeVisible();
+  return settled(async () => {
+    const [canvas, container] = await Promise.all([
+      view3dCanvas(page).boundingBox(),
+      page.getByTestId('view3d-canvas').boundingBox(),
+    ]);
+    const fills =
+      canvas &&
+      container &&
+      Math.abs(canvas.width - container.width) < 1 &&
+      Math.abs(canvas.height - container.height) < 1;
+    return fills ? canvas : null;
+  });
+}
+
 /** Where an item is drawn in the 3D view, in page pixels; waits until the view has drawn it. */
 export async function itemOnPage(page: Page, item: View3dItem): Promise<{ x: number; y: number }> {
   await expect(view3dCanvas(page)).toBeVisible();
