@@ -1,6 +1,6 @@
 import type { Pt, Snap } from '@el-karta/core';
 import { Circle, Line, Rect, RegularPolygon } from 'react-konva';
-import { canvasColors } from '../canvas/theme';
+import { useCanvasColors } from '@/ui/theme/tokens';
 
 const MARKER_PX = 6;
 
@@ -11,11 +11,12 @@ const flat = (points: readonly Pt[]) => points.flatMap((p) => [p.x, p.y]);
  * a cross where two lines meet, and a dashed guide along an angle step. Nothing for a free point.
  */
 export function SnapMarker({ snap, scale }: { snap: Snap; scale: number }) {
+  const c = useCanvasColors();
   if (snap.kind === 'none') return null;
   const r = MARKER_PX / scale;
   const { x, y } = snap.point;
   const common = {
-    stroke: canvasColors.snap,
+    stroke: c.snap,
     strokeWidth: 2,
     strokeScaleEnabled: false,
     listening: false,

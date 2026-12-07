@@ -10,10 +10,12 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { modelStore } from '@/model/store';
+import { useResolvedTheme } from '@/ui/theme/theme-store';
 import { Button } from '@/ui/button';
 import { editorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { backgroundUi, type UploadStep } from './background-store';
+import { MIN_DARK_BRIGHTNESS, planDimmingStore, useDarkBrightness } from './dimming-store';
 import { DecimalField } from '../fields/decimal-field';
 import { readyImageSize, reloadImage, useBackgroundImage } from './images';
 import type { PdfFile } from './pdf';
@@ -168,6 +170,7 @@ function BackgroundSettings({
   const opacityId = useId();
   const image = useBackgroundImage(attachmentId);
   const opacity = useStore(backgroundUi, (s) => s.opacity);
+  const dark = useResolvedTheme() === 'dark';
 
   const place = (next: Pick<BackgroundPlacement, 'offset' | 'rotation'>) => {
     const floor = modelStore.getState().model?.floors[ctx.floorId];
@@ -221,6 +224,7 @@ function BackgroundSettings({
           }}
         />
       </div>
+      {dark && <DarkBrightness />}
 
       <div className="flex flex-col gap-2">
         <ScaleInfo scale={scale} />
@@ -288,6 +292,32 @@ function BackgroundSettings({
           {t('background.remove')}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** How bright the plan is drawn in dark mode; a setting of this device, not of the project. */
+function DarkBrightness() {
+  const { t } = useTranslation();
+  const id = useId();
+  const percent = Math.round(useDarkBrightness() * 100);
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id} className="text-sm font-medium">
+        {t('background.darkBrightness', { percent })}
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={MIN_DARK_BRIGHTNESS * 100}
+        max={100}
+        step={5}
+        value={percent}
+        className="w-full accent-primary"
+        onChange={(e) => {
+          planDimmingStore.getState().setDarkBrightness(Number(e.target.value) / 100);
+        }}
+      />
     </div>
   );
 }

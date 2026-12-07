@@ -8,7 +8,6 @@ import { useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
-import { issueColors } from '@/features/floorplan/canvas/theme';
 import { editorStore, useEditorStore } from '@/features/floorplan/editor-store';
 import { SUGGESTIONS_TOOL } from '@/features/suggestions/tool';
 import { formatDecimal } from '@/features/floorplan/fields/numbers';
@@ -18,6 +17,7 @@ import { PhotoThumbnail, PhotoViewer } from './photo-viewer';
 import { reanalysePhoto, uploadPhoto, usePhotos } from './photos-api';
 import { chooseRoom, usePhotosStore, type PhotoAnalysis, type PhotoUpload } from './photos-store';
 import { photoRegion, photoTarget, targetRoom, type PhotoTarget } from './target';
+import { cn } from '@/ui/utils';
 
 const UPLOAD_ACCEPT = 'image/*';
 
@@ -34,8 +34,7 @@ function UploadStatus({ upload }: { upload: PhotoUpload }) {
   return (
     <p
       role="status"
-      className="text-sm empty:hidden"
-      style={upload.step === 'failed' ? { color: issueColors.error } : undefined}
+      className={cn('text-sm empty:hidden', upload.step === 'failed' && 'text-destructive')}
     >
       {text}
     </p>
@@ -66,8 +65,7 @@ function AnalysisStatus({
     <div className="flex flex-col gap-2 empty:hidden">
       <p
         role="status"
-        className="text-sm empty:hidden"
-        style={analysis.step === 'failed' ? { color: issueColors.error } : undefined}
+        className={cn('text-sm empty:hidden', analysis.step === 'failed' && 'text-destructive')}
       >
         {text}
       </p>
@@ -253,11 +251,7 @@ export function PhotosPanel({ ctx }: { ctx: CanvasContext }) {
           analysis.step === 'idle' ? undefined : photos.data?.find((p) => p.id === analysis.photoId)
         }
       />
-      {photos.isError && (
-        <p className="text-sm" style={{ color: issueColors.error }}>
-          {t('common.loadFailed')}
-        </p>
-      )}
+      {photos.isError && <p className="text-sm text-destructive">{t('common.loadFailed')}</p>}
       {groups.map((group) => {
         const title = groupTitle(t, data, group.wallId, selectedWallId);
         return (

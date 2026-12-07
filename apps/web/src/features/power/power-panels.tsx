@@ -6,7 +6,6 @@ import { modelStore, useModelStore } from '@/model/store';
 import { Label } from '@/ui/label';
 import { useEditorStore } from '@/features/floorplan/editor-store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
-import { issueColors } from '@/features/floorplan/canvas/theme';
 import { CommitInput } from '@/features/floorplan/fields/commit-input';
 import { DecimalField } from '@/features/floorplan/fields/decimal-field';
 import { sharedValue } from '@/features/floorplan/fields/numbers';
@@ -96,7 +95,7 @@ export function PowerToolPanel() {
       />
       <p className="hidden text-xs text-muted-foreground md:block">{t('power.hint')}</p>
       <p className="text-xs text-muted-foreground md:hidden">{t('power.touchHint')}</p>
-      <p role="status" className="text-sm empty:hidden" style={{ color: issueColors.error }}>
+      <p role="status" className="text-sm text-destructive empty:hidden">
         {missed && t(onWall ? 'power.notOnWall' : 'power.notInRoom')}
       </p>
     </section>

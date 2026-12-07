@@ -4,7 +4,6 @@ import { RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/ui/button';
-import { issueColors } from '@/features/floorplan/canvas/theme';
 import { deletePhoto, reanalysePhoto, usePhotoUrl } from './photos-api';
 import { usePhotosStore, viewPhoto } from './photos-store';
 
@@ -93,7 +92,7 @@ export function PhotoViewer({ photo }: { photo: Attachment }) {
           className="max-h-[calc(100dvh-7rem)] w-auto max-w-full object-contain"
         />
         {failed && (
-          <p role="alert" className="text-sm" style={{ color: issueColors.error }}>
+          <p role="alert" className="text-sm text-destructive">
             {t('photos.deleteFailed')}
           </p>
         )}

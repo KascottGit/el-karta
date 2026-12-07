@@ -11,9 +11,10 @@ import { ScreenLabel } from '@/features/floorplan/canvas/screen-label';
 import { suggestionStyle } from '@/features/floorplan/canvas/theme';
 import { useRenderWindow } from '@/features/floorplan/canvas/use-render-window';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors, withAlpha, type CanvasColors } from '@/ui/theme/tokens';
 import { isPending, suggestionKinds } from './actions';
 import { createGhostBuilder, ghostBounds, type Ghost } from './ghosts';
-import { ghostColor, withAlpha } from './ghost-style';
+import { ghostColor } from './ghost-style';
 import { useFloorSuggestions } from './hooks';
 import { onFloor, publishGhosts, useSuggestions } from './suggestions-store';
 
@@ -23,8 +24,6 @@ const AREA_FILL_ALPHA = 0.12;
 const MIN_LINE_PX = 3;
 /** How far an opening's end ticks reach past its wall's faces. */
 const OVERHANG_PX = 4;
-// The canvas background, as the model's openings cut their walls (`openings/opening-shape.tsx`).
-const GAP = '#ffffff';
 
 const ORDER: Readonly<Record<Ghost['shape']['role'], number>> = {
   area: 0,
@@ -54,6 +53,7 @@ export function SuggestionsLayer({ ctx }: { ctx: CanvasContext }) {
     [ghosts, view],
   );
   const selected = useSuggestions((s) => onFloor(s.selected, ctx.floorId));
+  const colors = useCanvasColors();
 
   return useMemo(
     () => (
@@ -63,11 +63,12 @@ export function SuggestionsLayer({ ctx }: { ctx: CanvasContext }) {
             key={ghost.suggestion.id}
             ghost={ghost}
             selected={ghost.suggestion.id === selected}
+            colors={colors}
           />
         ))}
       </>
     ),
-    [visible, selected],
+    [visible, selected, colors],
   );
 }
 
@@ -85,7 +86,7 @@ function stroke(context: Konva.Context, a: Pt, b: Pt, width: number, color: stri
  * at its ends and a dashed centre line, so it reads as a door or window rather than more wall.
  */
 const drawLine =
-  (shape: Extract<Ghost['shape'], { type: 'line' }>, color: string) =>
+  (shape: Extract<Ghost['shape'], { type: 'line' }>, color: string, gap: string) =>
   (context: Konva.Context, node: Konva.Shape) => {
     const px = 1 / node.getAbsoluteScale().x;
     const dash = suggestionStyle.dash.map((d) => d * px);
@@ -97,7 +98,8 @@ const drawLine =
     }
     const normal = scale(leftNormal(sub(shape.b, shape.a)), shape.thickness / 2 + OVERHANG_PX * px);
     context.setLineDash([]);
-    stroke(context, shape.a, shape.b, shape.thickness + 2 * px, GAP);
+    // The canvas background, as the model's openings cut their walls (`openings/opening-shape.tsx`).
+    stroke(context, shape.a, shape.b, shape.thickness + 2 * px, gap);
     for (const end of [shape.a, shape.b]) {
       stroke(context, add(end, normal), sub(end, normal), 2 * px, color);
     }
@@ -108,16 +110,19 @@ const drawLine =
 const GhostNode = memo(function GhostNode({
   ghost,
   selected,
+  colors,
 }: {
   ghost: Ghost;
   selected: boolean;
+  colors: CanvasColors;
 }) {
   const { shape, suggestion, severity } = ghost;
-  const color = ghostColor(suggestion.confidence, severity, selected);
+  const color = ghostColor(colors, suggestion.confidence, severity, selected);
+  const gap = colors.canvas.background;
   const opacity = selected ? 1 : suggestionStyle.opacity;
   const sceneFunc = useMemo(
-    () => (shape.type === 'line' ? drawLine(shape, color) : null),
-    [shape, color],
+    () => (shape.type === 'line' ? drawLine(shape, color, gap) : null),
+    [shape, color, gap],
   );
   const points = useMemo(
     () => (shape.type === 'area' ? shape.polygon.flatMap((p) => [p.x, p.y]) : []),
@@ -132,12 +137,12 @@ const GhostNode = memo(function GhostNode({
       shape.type === 'marker'
         ? [
             {
-              style: markerStyle(shape.shape, color, selected ? 'selected' : 'plain'),
+              style: markerStyle(colors, shape.shape, color, selected ? 'selected' : 'plain'),
               at: [shape.at],
             },
           ]
         : null,
-    [shape, color, selected],
+    [shape, color, selected, colors],
   );
 
   if (markers) {

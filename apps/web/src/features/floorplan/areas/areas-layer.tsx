@@ -3,13 +3,13 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors, type CanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import { createCuller } from '../canvas/culling';
 import type { CanvasContext } from '../canvas/extension';
 import { selectable } from '../canvas/hit';
 import { ScreenLabel } from '../canvas/screen-label';
 import { selectedIds } from '../canvas/selection';
-import { canvasColors, issueColors } from '../canvas/theme';
 import { useRenderWindow } from '../canvas/use-render-window';
 import { worstSeverity } from '../validation/severity';
 import { areaIssues } from './area-issues';
@@ -43,6 +43,7 @@ export function AreasLayer({ ctx }: { ctx: CanvasContext }) {
   );
   const selectedRooms = useMemo(() => selectedIds(selection, 'rooms'), [selection]);
   const selectedZones = useMemo(() => selectedIds(selection, 'zones'), [selection]);
+  const colors = useCanvasColors();
 
   // Memoized, so that the urgent render after a render window change, which still sees the old
   // window, reuses the elements instead of creating them again (see `useRenderWindow`).
@@ -55,6 +56,7 @@ export function AreasLayer({ ctx }: { ctx: CanvasContext }) {
             room={room}
             selected={selectedRooms.has(room.id)}
             severity={worstSeverity(issues.get(room.id))}
+            colors={colors}
           />
         ))}
         {visibleZones.map((zone) => (
@@ -63,11 +65,12 @@ export function AreasLayer({ ctx }: { ctx: CanvasContext }) {
             zone={zone}
             selected={selectedZones.has(zone.id)}
             severity={worstSeverity(issues.get(zone.id))}
+            colors={colors}
           />
         ))}
       </>
     ),
-    [visibleRooms, visibleZones, selectedRooms, selectedZones, issues],
+    [visibleRooms, visibleZones, selectedRooms, selectedZones, issues, colors],
   );
 }
 
@@ -75,11 +78,14 @@ const RoomShape = memo(function RoomShape({
   room,
   selected,
   severity,
+  colors: c,
 }: {
   room: Room;
   selected: boolean;
   severity: IssueSeverity | null;
+  colors: CanvasColors;
 }) {
+  const areaColor = areaColors(c);
   const points = useMemo(() => flat(room.polygon), [room.polygon]);
   const label = useMemo(() => labelPlacement(room.polygon), [room.polygon]);
   return (
@@ -88,19 +94,13 @@ const RoomShape = memo(function RoomShape({
         {...selectable('rooms', room.id)}
         points={points}
         closed
-        fill={selected ? areaColors.roomSelected : areaColors.room}
-        stroke={
-          severity
-            ? issueColors[severity]
-            : selected
-              ? canvasColors.selected
-              : areaColors.roomStroke
-        }
+        fill={selected ? areaColor.roomSelected : areaColor.room}
+        stroke={severity ? c.issue[severity] : selected ? c.selection.stroke : areaColor.roomStroke}
         strokeWidth={severity ? 2 : 1}
         strokeScaleEnabled={false}
         perfectDrawEnabled={false}
       />
-      <ScreenLabel text={room.name} at={label.at} maxWidth={label.width} />
+      <ScreenLabel text={room.name} at={label.at} maxWidth={label.width} fill={c.canvas.label} />
     </>
   );
 });
@@ -118,11 +118,14 @@ const ZoneShape = memo(function ZoneShape({
   zone,
   selected,
   severity,
+  colors: c,
 }: {
   zone: Zone;
   selected: boolean;
   severity: IssueSeverity | null;
+  colors: CanvasColors;
 }) {
+  const areaColor = areaColors(c);
   const points = useMemo(() => flat(zone.polygon), [zone.polygon]);
   const hitFunc = useMemo(() => outlineHit(points), [points]);
   const label = useMemo(() => labelPlacement(zone.polygon), [zone.polygon]);
@@ -132,14 +135,8 @@ const ZoneShape = memo(function ZoneShape({
         {...selectable('zones', zone.id)}
         points={points}
         closed
-        fill={areaColors.zone}
-        stroke={
-          severity
-            ? issueColors[severity]
-            : selected
-              ? canvasColors.selected
-              : areaColors.zoneStroke
-        }
+        fill={areaColor.zone}
+        stroke={severity ? c.issue[severity] : selected ? c.selection.stroke : areaColor.zoneStroke}
         strokeWidth={selected || severity ? 2 : 1}
         dash={[6, 4]}
         strokeScaleEnabled={false}
@@ -153,7 +150,7 @@ const ZoneShape = memo(function ZoneShape({
         maxWidth={label.width}
         // Below the centre, so it does not cover the name of a room with the same outline.
         offsetYPx={ZONE_LABEL_OFFSET_PX}
-        fill={areaColors.zoneStroke}
+        fill={areaColor.zoneStroke}
       />
     </>
   );

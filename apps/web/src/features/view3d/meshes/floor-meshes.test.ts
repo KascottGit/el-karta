@@ -1,8 +1,9 @@
 import { applyEdit, generateProject, putSpaceItem, type Model } from '@el-karta/core';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
-import { issueColors } from '@/features/floorplan/canvas/theme';
+import { canvasColorsFor } from '@/ui/theme/tokens';
 import { buildCounts, floorMeshes } from './floor-meshes';
+import { paintInstances } from './devices';
 import { highlightGeometry } from './highlight';
 
 const buildsOf = (model: Model) => {
@@ -60,7 +61,9 @@ describe('floorMeshes', () => {
     const meshes = floorMeshes(broken.floors[floor.id]!);
     const group = meshes.devices.find((g) => g.ids.includes(device.id))!;
     const i = group.ids.indexOf(device.id);
-    const expected = new Color(issueColors.warning).toArray();
+    expect(group.tints[i]).toBe('warning');
+    paintInstances(group, canvasColorsFor('light'));
+    const expected = new Color(canvasColorsFor('light').issue.warning).toArray();
     const actual = [...group.colors.slice(i * 3, i * 3 + 3)];
     actual.forEach((v, k) => {
       expect(v).toBeCloseTo(expected[k]!, 5);

@@ -3,9 +3,7 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { selectable } from '../canvas/hit';
-import { issueColors } from '../canvas/theme';
-
-const OUTLINE = '#ffffff';
+import { useCanvasColors } from '@/ui/theme/tokens';
 
 const triangle = (radiusPx: number) => (context: Konva.Context, shape: Konva.Shape) => {
   const r = radiusPx / shape.getAbsoluteScale().x;
@@ -38,6 +36,7 @@ export const IssueMarker = memo(function IssueMarker({
   severity: IssueSeverity;
   radiusPx: number;
 }) {
+  const c = useCanvasColors();
   const sceneFunc = useMemo(() => triangle(radiusPx), [radiusPx]);
   return (
     <Shape
@@ -45,8 +44,8 @@ export const IssueMarker = memo(function IssueMarker({
       x={at.x}
       y={at.y}
       sceneFunc={sceneFunc}
-      fill={issueColors[severity]}
-      stroke={OUTLINE}
+      fill={c.issue[severity]}
+      stroke={c.canvas.halo}
       strokeWidth={1.5}
       strokeScaleEnabled={false}
       perfectDrawEnabled={false}

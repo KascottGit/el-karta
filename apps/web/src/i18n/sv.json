@@ -374,6 +374,7 @@
     "imageFailed": "Bilden gick inte att visa.",
     "retry": "Försök igen",
     "opacity": "Synlighet {{percent}} %",
+    "darkBrightness": "Ljusstyrka i mörkt läge {{percent}} %",
     "placeHint": "Flytta och vrid bilden med handtagen på ritytan eller med fälten nedan. Väggar och annat du ritat flyttas inte.",
     "x": "Läge x",
     "y": "Läge y",

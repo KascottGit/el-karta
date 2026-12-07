@@ -3,12 +3,12 @@ import { Fragment, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Arrow, Circle, Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors, type CanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
 import { ScreenLabel } from '../canvas/screen-label';
 import { selectedIds } from '../canvas/selection';
-import { canvasColors } from '../canvas/theme';
 import { wallColors } from './colors';
 import { formatDecimal } from '../fields/numbers';
 import { cornerHandle } from './corner-handle';
@@ -47,6 +47,7 @@ const flat = (points: readonly Pt[]) => points.flatMap((p) => [p.x, p.y]);
 
 function Draft() {
   const { t } = useTranslation();
+  const colors = wallColors(useCanvasColors());
   const drawing = useEditorStore((s) => s.drawing);
   const thickness = useWallsStore((s) => s.thickness);
   const points = useMemo(
@@ -78,14 +79,14 @@ function Draft() {
           key={i}
           points={outline}
           closed
-          fill={wallColors.draft}
+          fill={colors.draft}
           listening={false}
           perfectDrawEnabled={false}
         />
       ))}
       <Line
         points={flat(points)}
-        stroke={wallColors.draftLine}
+        stroke={colors.draftLine}
         strokeWidth={1}
         strokeScaleEnabled={false}
         listening={false}
@@ -96,7 +97,7 @@ function Draft() {
           at={scaled(add(a, b), 0.5)}
           maxWidth={length}
           minWidthPx={120}
-          fill={wallColors.draftLine}
+          fill={colors.draftLine}
         />
       )}
     </>
@@ -104,6 +105,7 @@ function Draft() {
 }
 
 function DragPreview({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
   const drag = useWallsStore((s) => (s.drag?.floorId === ctx.floorId ? s.drag : null));
   const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
   if (!drag || !walls) return null;
@@ -118,7 +120,7 @@ function DragPreview({ ctx }: { ctx: CanvasContext }) {
       wall={wall}
       capA={moved.has(endKey(wall.id, 'a')) ? corner : joints.has(endKey(wall.id, 'a'))}
       capB={moved.has(endKey(wall.id, 'b')) ? corner : joints.has(endKey(wall.id, 'b'))}
-      color={canvasColors.selected}
+      color={c.selection.stroke}
       listening={false}
     />
   ));
@@ -137,6 +139,7 @@ function WallSnapMarker() {
  * by a corner under it.
  */
 function CornerHandles({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
   const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
   const selection = useEditorStore((s) => s.selection);
   const scale = useEditorStore((s) => s.viewport.scale);
@@ -163,27 +166,29 @@ function CornerHandles({ ctx }: { ctx: CanvasContext }) {
       x={at.x}
       y={at.y}
       radius={HANDLE_PX / scale}
-      fill={wallColors.handle}
-      stroke={canvasColors.selected}
+      fill={wallColors(c).handle}
+      stroke={c.selection.stroke}
       strokeWidth={2}
       strokeScaleEnabled={false}
     />
   ));
 }
 
-const gripStyle = {
-  closed: true,
-  fill: wallColors.handle,
-  stroke: canvasColors.selected,
-  strokeWidth: 2,
-  strokeScaleEnabled: false,
-} as const;
+const gripStyle = (c: CanvasColors) =>
+  ({
+    closed: true,
+    fill: wallColors(c).handle,
+    stroke: c.selection.stroke,
+    strokeWidth: 2,
+    strokeScaleEnabled: false,
+  }) as const;
 
 /**
  * The stack outside each face of the selected wall (`faceHandles`): the thickness grip on the face
  * and the double arrow that moves the wall along its normal.
  */
 function FaceStacks({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
   const walls = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.walls);
   const selection = useEditorStore((s) => s.selection);
   const scale = useEditorStore((s) => s.viewport.scale);
@@ -208,8 +213,8 @@ function FaceStacks({ ctx }: { ctx: CanvasContext }) {
         pointerAtBeginning
         pointerLength={7 / scale}
         pointerWidth={9 / scale}
-        fill={canvasColors.selected}
-        stroke={canvasColors.selected}
+        fill={c.selection.stroke}
+        stroke={c.selection.stroke}
         strokeWidth={2.5}
         strokeScaleEnabled={false}
         hitStrokeWidth={HANDLE_PX * 2}
@@ -219,7 +224,7 @@ function FaceStacks({ ctx }: { ctx: CanvasContext }) {
       <Line
         {...handle(thicknessHandle, { wallId, face })}
         points={flat(grip)}
-        {...gripStyle}
+        {...gripStyle(c)}
         hitStrokeWidth={GRIP_HIT_PX}
       />
     </Fragment>
@@ -232,6 +237,7 @@ function FaceStacks({ ctx }: { ctx: CanvasContext }) {
  */
 function ThicknessFeedback({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
+  const c = useCanvasColors();
   const drag = useWallsStore((s) =>
     s.drag?.kind === 'thickness' && s.drag.floorId === ctx.floorId ? s.drag : null,
   );
@@ -242,7 +248,7 @@ function ThicknessFeedback({ ctx }: { ctx: CanvasContext }) {
   if (!stack) return null;
   const target = drag.snap?.target;
   const marker = {
-    stroke: canvasColors.snap,
+    stroke: c.snap,
     strokeWidth: 2,
     strokeScaleEnabled: false,
     listening: false,
@@ -256,13 +262,13 @@ function ThicknessFeedback({ ctx }: { ctx: CanvasContext }) {
           scale={scale}
         />
       )}
-      <Line points={flat(stack.grip)} {...gripStyle} listening={false} />
+      <Line points={flat(stack.grip)} {...gripStyle(c)} listening={false} />
       <ScreenLabel
         text={t('walls.thicknessLabel', { cm: formatDecimal(drag.thickness * 100, 1) })}
         at={stack.arrow[1]}
         maxWidth={0}
         minWidthPx={80}
-        fill={canvasColors.selected}
+        fill={c.selection.stroke}
       />
     </>
   );

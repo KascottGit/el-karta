@@ -1,11 +1,10 @@
 import type { Pt } from '@el-karta/core';
-import { canvasColors } from '@/features/floorplan/canvas/theme';
+import type { CanvasColors } from '@/ui/theme/tokens';
 import type { MarkerShape } from './appearance';
 import type { MarkerStyle } from './marker-sprites';
 
 export const MARKER_PX = 7;
 export const SELECTED_MARKER_PX = 9;
-const OUTLINE = '#ffffff';
 export const OUTLINE_PX = 1.5;
 export const SELECTED_OUTLINE_PX = 2.5;
 export const FOOTPRINT_ALPHA = 0.25;
@@ -17,16 +16,17 @@ export interface MarkerGroup {
 }
 
 export const markerStyle = (
+  c: CanvasColors,
   shape: MarkerShape,
   fill: string,
   look: 'plain' | 'selected',
 ): MarkerStyle =>
   look === 'plain'
-    ? { shape, fill, stroke: OUTLINE, radiusPx: MARKER_PX, lineWidthPx: OUTLINE_PX }
+    ? { shape, fill, stroke: c.device.markerStroke, radiusPx: MARKER_PX, lineWidthPx: OUTLINE_PX }
     : {
         shape,
         fill,
-        stroke: canvasColors.selected,
+        stroke: c.selection.stroke,
         radiusPx: SELECTED_MARKER_PX,
         lineWidthPx: SELECTED_OUTLINE_PX,
       };

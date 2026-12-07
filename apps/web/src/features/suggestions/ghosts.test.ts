@@ -4,7 +4,7 @@ import { suggestionKinds } from './actions';
 import { loadDemo } from './fixtures';
 import { createGhostBuilder, ghostAt, ghostBounds, type Ghost } from './ghosts';
 import { confidenceTier, ghostColor } from './ghost-style';
-import { suggestionStyle, issueColors, canvasColors } from '@/features/floorplan/canvas/theme';
+import { canvasColorsFor } from '@/ui/theme/tokens';
 
 const pt = (x: number, y: number): Pt => ({ x, y });
 
@@ -137,8 +137,11 @@ describe('ghost colours', () => {
   });
 
   it('show selection over issues over confidence', () => {
-    expect(ghostColor(0.9, null, false)).toBe(suggestionStyle.stroke.high);
-    expect(ghostColor(0.9, 'warning', false)).toBe(issueColors.warning);
-    expect(ghostColor(0.9, 'error', true)).toBe(canvasColors.selected);
+    for (const theme of ['light', 'dark'] as const) {
+      const c = canvasColorsFor(theme);
+      expect(ghostColor(c, 0.9, null, false)).toBe(c.suggestion.high);
+      expect(ghostColor(c, 0.9, 'warning', false)).toBe(c.issue.warning);
+      expect(ghostColor(c, 0.9, 'error', true)).toBe(c.selection.stroke);
+    }
   });
 });

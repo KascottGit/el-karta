@@ -2,6 +2,7 @@ import type { Id } from '@el-karta/core';
 import type Konva from 'konva';
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { cn } from '@/ui/utils';
 import { editorStore } from '../editor-store';
 import { useViewMode } from '../view-mode';
@@ -31,6 +32,7 @@ export function EditorWorkspace({
 }) {
   const { t } = useTranslation();
   const [mode] = useViewMode();
+  const canvasBackground = useCanvasColors().canvas.background;
   const registry = useMemo(() => resolveExtensions(extensions), [extensions]);
   const stageRef = useRef<Konva.Stage>(null);
   const ctx = useMemo<CanvasContext>(
@@ -62,9 +64,10 @@ export function EditorWorkspace({
           // Split shows only 3D on phones, which have no room for both.
           <div
             className={cn(
-              'relative min-h-0 min-w-0 flex-1 overflow-hidden bg-white',
+              'relative min-h-0 min-w-0 flex-1 overflow-hidden',
               mode === 'split' && 'hidden md:block',
             )}
+            style={{ background: canvasBackground }}
           >
             <FloorCanvas ctx={ctx} registry={registry} stageRef={stageRef} />
           </div>

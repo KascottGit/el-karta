@@ -3,7 +3,7 @@ import Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { fitText } from './fit-text';
-import { canvasColors, canvasFont } from './theme';
+import { canvasFont } from './theme';
 
 const MIN_WIDTH_PX = 40;
 const MAX_CACHED = 4000;
@@ -58,7 +58,7 @@ export const ScreenLabel = memo(function ScreenLabel({
   minWidthPx = 0,
   offsetYPx = 0,
   fontSize = 12,
-  fill = canvasColors.label,
+  fill,
 }: {
   text: string;
   at: Pt;
@@ -66,7 +66,8 @@ export const ScreenLabel = memo(function ScreenLabel({
   minWidthPx?: number;
   offsetYPx?: number;
   fontSize?: number;
-  fill?: string;
+  /** Usually `canvas.label` from `useCanvasColors()`. */
+  fill: string;
 }) {
   const sceneFunc = useMemo(() => {
     const font = `${fontSize}px ${canvasFont}`;

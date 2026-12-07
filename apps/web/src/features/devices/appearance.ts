@@ -1,28 +1,38 @@
-import type { Device } from '@el-karta/core';
+import type { Device, IssueSeverity } from '@el-karta/core';
+import type { CanvasColors } from '@/ui/theme/tokens';
 
 export type MarkerShape = 'circle' | 'square' | 'diamond' | 'triangle';
+
+/** A device colour token (`device.*` in `ui/theme/tokens.ts`), resolved per theme when drawn. */
+export type DeviceTone = Exclude<keyof CanvasColors['device'], 'markerStroke'>;
+
+/** What a device is drawn in: its own tone, or the worst severity of its issues. */
+export type DeviceTint = DeviceTone | IssueSeverity;
+
+export const tintColor = (c: CanvasColors, tint: DeviceTint): string =>
+  tint === 'error' || tint === 'warning' ? c.issue[tint] : c.device[tint];
 
 /** How a device is drawn in 2D and 3D until its domain brings its own icons. */
 export interface DeviceAppearance {
   shape: MarkerShape;
-  color: string;
+  tone: DeviceTone;
 }
 
-const FALLBACK: DeviceAppearance = { shape: 'circle', color: '#64748b' };
+const FALLBACK: DeviceAppearance = { shape: 'circle', tone: 'fallback' };
 
 const byDomain: Readonly<Record<string, DeviceAppearance>> = {
-  power: { shape: 'circle', color: '#ea580c' },
-  furnishing: { shape: 'square', color: '#a16207' },
+  power: { shape: 'circle', tone: 'power' },
+  furnishing: { shape: 'square', tone: 'furnishing' },
 };
 
 /** Keyed `domain:type`; overrides the domain's appearance. */
 const byType: Readonly<Record<string, DeviceAppearance>> = {
-  'power:main_panel': { shape: 'square', color: '#b91c1c' },
-  'power:sub_panel': { shape: 'square', color: '#dc2626' },
-  'power:outlet': { shape: 'circle', color: '#ea580c' },
-  'power:switch': { shape: 'diamond', color: '#0891b2' },
-  'power:ceiling_light': { shape: 'triangle', color: '#ca8a04' },
-  'power:wall_light': { shape: 'triangle', color: '#d97706' },
+  'power:main_panel': { shape: 'square', tone: 'mainPanel' },
+  'power:sub_panel': { shape: 'square', tone: 'subPanel' },
+  'power:outlet': { shape: 'circle', tone: 'outlet' },
+  'power:switch': { shape: 'diamond', tone: 'switch' },
+  'power:ceiling_light': { shape: 'triangle', tone: 'ceilingLight' },
+  'power:wall_light': { shape: 'triangle', tone: 'wallLight' },
 };
 
 export function deviceAppearance(device: Pick<Device, 'domain' | 'type'>): DeviceAppearance {

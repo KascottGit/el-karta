@@ -3,12 +3,12 @@ import type { Id, Wall } from '@el-karta/core';
 import { memo, useMemo } from 'react';
 import { Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import { createCuller } from '../canvas/culling';
 import type { CanvasContext } from '../canvas/extension';
 import { handle, nodeProps, selectable } from '../canvas/hit';
 import { selectedIds } from '../canvas/selection';
-import { canvasColors } from '../canvas/theme';
 import { useRenderWindow } from '../canvas/use-render-window';
 import { IssueMarker } from '../validation/issue-marker';
 import { wallColors } from './colors';
@@ -44,6 +44,7 @@ export function WallsLayer({ ctx }: { ctx: CanvasContext }) {
     [culled, moving],
   );
   const selected = useMemo(() => selectedIds(selection, 'walls'), [selection]);
+  const c = useCanvasColors();
 
   // Memoized like `AreasLayer`'s, for the urgent render after a render window change.
   return useMemo(
@@ -55,7 +56,7 @@ export function WallsLayer({ ctx }: { ctx: CanvasContext }) {
             wall={wall}
             capA={joints.has(endKey(wall.id, 'a'))}
             capB={joints.has(endKey(wall.id, 'b'))}
-            color={selected.has(wall.id) ? canvasColors.selected : wallColors.wall}
+            color={selected.has(wall.id) ? c.selection.stroke : wallColors(c).wall}
             movable={movable && selected.has(wall.id)}
           />
         ))}
@@ -75,7 +76,7 @@ export function WallsLayer({ ctx }: { ctx: CanvasContext }) {
         })}
       </>
     ),
-    [visible, joints, selected, issues, movable],
+    [visible, joints, selected, issues, movable, c],
   );
 }
 
