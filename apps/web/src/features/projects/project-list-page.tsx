@@ -12,6 +12,7 @@ import { Button } from '@/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
 import { Input } from '@/ui/input';
 import { PageHeader } from './page-header';
+import { useReturnFocus } from './use-return-focus';
 import { ProjectKindIcon } from './project-kind';
 import { useCreateProject, useProjects } from './queries';
 
@@ -22,6 +23,7 @@ export function ProjectListPage() {
   const { t } = useTranslation();
   const projects = useProjects();
   const [creating, setCreating] = useState(false);
+  const { ref: newButtonRef, returnFocus } = useReturnFocus<HTMLButtonElement>();
   const empty = projects.data?.length === 0;
 
   return (
@@ -31,6 +33,7 @@ export function ProjectListPage() {
         actions={
           !creating && (
             <Button
+              ref={newButtonRef}
               className="h-11 px-4"
               onClick={() => {
                 setCreating(true);
@@ -45,6 +48,7 @@ export function ProjectListPage() {
       {creating && (
         <NewProject
           onCancel={() => {
+            returnFocus();
             setCreating(false);
           }}
         />

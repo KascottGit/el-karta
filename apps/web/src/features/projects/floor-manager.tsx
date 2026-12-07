@@ -11,7 +11,7 @@ import {
   type Model,
 } from '@el-karta/core';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useModelStore } from '@/model/store';
@@ -21,6 +21,7 @@ import { buildingsInOrder } from './buildings';
 import { InlineRename } from './inline-rename';
 import { useCreateFloor, useDeleteFloor } from './queries';
 import { RowMenu } from './row-menu';
+import { useReturnFocus } from './use-return-focus';
 
 const list = 'divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10';
 const addButton = 'h-11 px-4';
@@ -75,6 +76,8 @@ function BuildingFloors({
   const { t } = useTranslation();
   const apply = useModelStore((s) => s.apply);
   const [renaming, setRenaming] = useState(false);
+  const menu = useReturnFocus<HTMLButtonElement>();
+  const addFloor = useRef<HTMLButtonElement>(null);
   const create = useCreateFloor();
   const headingId = useId();
   const bottomUp = floorsInOrder(model, building.id);
@@ -110,6 +113,7 @@ function BuildingFloors({
                 apply(updateBuilding(building.id, { name }));
               }}
               onDone={() => {
+                menu.returnFocus();
                 setRenaming(false);
               }}
             />
@@ -119,6 +123,7 @@ function BuildingFloors({
                 {building.name}
               </h3>
               <RowMenu
+                triggerRef={menu.ref}
                 label={t('project.actions', { name: building.name })}
                 items={[
                   {
@@ -160,6 +165,9 @@ function BuildingFloors({
                 onMove={(by) => {
                   move(floor, by);
                 }}
+                onDeleted={() => {
+                  addFloor.current?.focus();
+                }}
               />
             ))
             .reverse()}
@@ -167,6 +175,7 @@ function BuildingFloors({
       )}
       {create.isError && <p className="text-sm text-destructive">{t('project.addFloorFailed')}</p>}
       <Button
+        ref={addFloor}
         variant="outline"
         className={addButton}
         onClick={onAddFloor}
@@ -185,18 +194,25 @@ function FloorRow({
   canMoveDown,
   canDelete,
   onMove,
+  onDeleted,
 }: {
   floor: FloorRecord;
   canMoveUp: boolean;
   canMoveDown: boolean;
   canDelete: boolean;
   onMove: (by: 1 | -1) => void;
+  onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const apply = useModelStore((s) => s.apply);
   const [mode, setMode] = useState<'view' | 'rename' | 'confirmDelete'>('view');
   const remove = useDeleteFloor();
+  const menu = useReturnFocus<HTMLButtonElement>();
   const name = floor.name;
+  const backToRow = () => {
+    menu.returnFocus();
+    setMode('view');
+  };
 
   if (mode === 'rename') {
     return (
@@ -207,9 +223,7 @@ function FloorRow({
           onSave={(next) => {
             apply(updateFloor(floor.id, { name: next }));
           }}
-          onDone={() => {
-            setMode('view');
-          }}
+          onDone={backToRow}
         />
       </li>
     );
@@ -227,13 +241,7 @@ function FloorRow({
           <p className="text-sm text-destructive">{t('project.deleteFloorFailed')}</p>
         )}
         <div className="flex justify-end gap-2">
-          <Button
-            variant="ghost"
-            className={addButton}
-            onClick={() => {
-              setMode('view');
-            }}
-          >
+          <Button variant="ghost" className={addButton} autoFocus onClick={backToRow}>
             {t('common.cancel')}
           </Button>
           <Button
@@ -241,7 +249,8 @@ function FloorRow({
             className={addButton}
             disabled={remove.isPending}
             onClick={() => {
-              remove.mutate(floor.id);
+              // Not mutate's onSuccess: the row unmounts once the floor is gone, which drops it.
+              remove.mutateAsync(floor.id).then(onDeleted, () => undefined);
             }}
           >
             {t('project.confirmDelete')}
@@ -263,11 +272,12 @@ function FloorRow({
             {t('project.deviceCount', { count: Object.keys(floor.data.devices).length })}
           </span>
         </span>
-        <span className={cn(buttonVariants({ variant: 'secondary' }), 'h-9 px-3')}>
+        <span aria-hidden className={cn(buttonVariants({ variant: 'secondary' }), 'h-9 px-3')}>
           {t('project.open')}
         </span>
       </Link>
       <RowMenu
+        triggerRef={menu.ref}
         label={t('project.actions', { name })}
         items={[
           {

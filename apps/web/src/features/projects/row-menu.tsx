@@ -1,5 +1,6 @@
 import { EllipsisVertical, type LucideIcon } from 'lucide-react';
-import { Fragment, useRef } from 'react';
+import type { Ref } from 'react';
+import { Fragment, useId, useRef } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,12 +24,22 @@ export interface RowMenuItem {
 }
 
 /** A row's secondary actions behind one "⋮" button, so the row itself stays one tap target. */
-export function RowMenu({ label, items }: { label: string; items: readonly RowMenuItem[] }) {
+export function RowMenu({
+  label,
+  items,
+  triggerRef,
+}: {
+  label: string;
+  items: readonly RowMenuItem[];
+  /** The trigger, for the row to give the focus back to when its form closes. */
+  triggerRef?: Ref<HTMLButtonElement>;
+}) {
   const keepFocus = useRef(false);
+  const noteId = useId();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton aria-label={label} className="text-muted-foreground">
+        <IconButton ref={triggerRef} aria-label={label} className="text-muted-foreground">
           <EllipsisVertical aria-hidden />
         </IconButton>
       </DropdownMenuTrigger>
@@ -40,27 +51,31 @@ export function RowMenu({ label, items }: { label: string; items: readonly RowMe
           keepFocus.current = false;
         }}
       >
-        {items.map((item) => (
-          <Fragment key={item.label}>
-            {item.destructive && <DropdownMenuSeparator />}
-            <DropdownMenuItem
-              disabled={item.disabled}
-              className={cn(item.destructive && 'text-destructive')}
-              onSelect={() => {
-                keepFocus.current = item.replacesRow === true;
-                item.onSelect();
-              }}
-            >
-              <item.icon aria-hidden />
-              {item.label}
-            </DropdownMenuItem>
-            {item.disabled && item.disabledNote && (
-              <p className="max-w-60 px-3 pb-2 text-xs text-muted-foreground">
-                {item.disabledNote}
-              </p>
-            )}
-          </Fragment>
-        ))}
+        {items.map((item, index) => {
+          const note = item.disabled && item.disabledNote ? `${noteId}-${index}` : undefined;
+          return (
+            <Fragment key={item.label}>
+              {item.destructive && <DropdownMenuSeparator />}
+              <DropdownMenuItem
+                disabled={item.disabled}
+                aria-describedby={note}
+                className={cn(item.destructive && 'text-destructive')}
+                onSelect={() => {
+                  keepFocus.current = item.replacesRow === true;
+                  item.onSelect();
+                }}
+              >
+                <item.icon aria-hidden />
+                {item.label}
+              </DropdownMenuItem>
+              {note && (
+                <p id={note} className="max-w-60 px-3 pb-2 text-xs text-muted-foreground">
+                  {item.disabledNote}
+                </p>
+              )}
+            </Fragment>
+          );
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
   );

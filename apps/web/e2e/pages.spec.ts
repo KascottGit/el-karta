@@ -84,6 +84,7 @@ test.describe('on a phone', () => {
       await chooseTheme(page, choice);
       const submit = page.getByRole('button', { name: 'Skicka inloggningslänk' });
       await expectTouchFriendly(page, [submit, page.getByLabel('E-post')]);
+      await expect(page.getByText('ska utföras av en behörig elinstallatör')).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath(`sign-in-${theme}.png`) });
 
       await submit.tap();
@@ -103,11 +104,36 @@ test.describe('on a phone', () => {
     await header(page).getByRole('button', { name: 'Meny' }).tap();
     const menu = page.getByRole('menu');
     await expect(menu.getByText(`Inloggad som ${mock.email}`)).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Alla projekt' })).toBeVisible();
     const note = menu.getByText('ska utföras av en behörig elinstallatör');
     await note.scrollIntoViewIfNeeded();
     await expect(note).toBeInViewport();
     await menu.getByRole('menuitem', { name: 'Logga ut' }).tap();
     await expect(page).toHaveURL(/\/sign-in$/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Skicka inloggningslänk' })).toBeVisible();
+    await page.goto('/');
+    await expect(page).toHaveURL(/\/sign-in$/);
+  });
+
+  test('an unknown address shows a notice with a way back', async ({ page }) => {
+    await mockSupabase(page);
+    await page.goto('/no/such/page');
+    await expect(page.getByRole('heading', { name: 'Sidan finns inte' })).toBeVisible();
+    await page.getByRole('link', { name: 'Till startsidan' }).tap();
+    await expect(page.getByRole('heading', { name: 'Projekt', exact: true })).toBeVisible();
+  });
+
+  test('calls the mock does not know are answered 501, not with made-up data', async ({ page }) => {
+    await mockSupabase(page);
+    await page.goto('/');
+    const status = await page.evaluate(async () => {
+      const response = await fetch('http://127.0.0.1:54321/rest/v1/rpc/no_such_function', {
+        method: 'POST',
+      });
+      return response.status;
+    });
+    expect(status).toBe(501);
   });
 
   test('floors are renamed, reordered and deleted from their row menu, and the project shared', async ({
@@ -115,7 +141,11 @@ test.describe('on a phone', () => {
   }) => {
     await mockSupabase(page);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Nytt projekt' }).tap();
+    const newProject = page.getByRole('button', { name: 'Nytt projekt' });
+    await newProject.tap();
+    await page.getByRole('button', { name: 'Avbryt' }).tap();
+    await expect(newProject).toBeFocused();
+    await newProject.tap();
     await page.getByLabel('Namn').fill('Kontoret');
     await page.getByLabel('Typ av byggnad').selectOption('office');
     await page.getByRole('button', { name: 'Skapa projekt' }).tap();
@@ -126,6 +156,8 @@ test.describe('on a phone', () => {
     await expect(rows).toHaveCount(2);
     // Highest floor first.
     await expect(rows.nth(0)).toContainText('Plan 2');
+    // The "Öppna" pill is decoration: the link is named by the floor and its summary.
+    await expect(page.getByRole('link', { name: 'Plan 2 0 enheter', exact: true })).toBeVisible();
 
     const rowMenu = async (floor: string, item: string) => {
       await page.getByRole('button', { name: `Fler val för ${floor}` }).tap();
@@ -144,16 +176,21 @@ test.describe('on a phone', () => {
     await name.fill('Källare');
     await page.getByRole('button', { name: 'Spara', exact: true }).tap();
     await expect(page.getByRole('link', { name: /Källare/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Fler val för Källare' })).toBeFocused();
 
     await rowMenu('Källare', 'Ta bort');
-    await page
-      .getByRole('alertdialog', { name: 'Ta bort Källare' })
-      .getByRole('button', { name: 'Ta bort' })
-      .tap();
+    const confirm = page.getByRole('alertdialog', { name: 'Ta bort Källare' });
+    await expect(confirm.getByRole('button', { name: 'Avbryt' })).toBeFocused();
+    await confirm.getByRole('button', { name: 'Avbryt' }).tap();
+    await expect(page.getByRole('button', { name: 'Fler val för Källare' })).toBeFocused();
+    await rowMenu('Källare', 'Ta bort');
+    await confirm.getByRole('button', { name: 'Ta bort' }).tap();
     await expect(rows).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Lägg till våning' })).toBeFocused();
     await page.getByRole('button', { name: 'Fler val för Plan 1' }).tap();
-    await expect(page.getByRole('menuitem', { name: 'Ta bort' })).toBeDisabled();
-    await expect(page.getByText('Ett projekt måste ha minst en våning.')).toBeVisible();
+    const deleteItem = page.getByRole('menuitem', { name: 'Ta bort' });
+    await expect(deleteItem).toBeDisabled();
+    await expect(deleteItem).toHaveAccessibleDescription('Ett projekt måste ha minst en våning.');
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Lägg till byggnad' }).tap();

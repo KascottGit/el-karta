@@ -34,15 +34,15 @@ export function AppMenu() {
         className="max-h-(--radix-dropdown-menu-content-available-height) w-72 overflow-y-auto"
       >
         <ThemeRadioGroup />
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/">
-            <FolderOpen aria-hidden />
-            {t('menu.projects')}
-          </Link>
-        </DropdownMenuItem>
         {session && (
           <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/">
+                <FolderOpen aria-hidden />
+                {t('menu.projects')}
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="truncate">
               {t('menu.account', { email: session.user.email })}

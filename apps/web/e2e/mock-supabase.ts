@@ -2,11 +2,14 @@ import { randomUUID } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 
 /**
- * A stand-in for the Supabase HTTP API, for specs of the list pages where the local stack cannot
- * run: a signed-in session seeded into supabase-js's storage, and an in-memory `projects` and
- * `floors` table behind the PostgREST calls `SupabaseRepository` makes (select with `eq` filters
- * and `order`, insert, update, delete, `create_project`, `share_project`). No RLS, no realtime;
- * specs that test the database or sign-in by e-mail keep using the real stack.
+ * A stand-in for the Supabase HTTP API, only for UI-only specs (the list pages' layout and flows)
+ * that must run where the local stack cannot. It never replaces the local-stack specs: RLS,
+ * saving, sharing and sign-in by e-mail are tested only against the real stack.
+ *
+ * It seeds a signed-in session into supabase-js's storage once per test and answers the PostgREST
+ * calls `SupabaseRepository` makes from in-memory tables (select with `eq` filters and `order`,
+ * insert, update, delete, `create_project`, `share_project`), plus the auth calls for a magic link,
+ * the user and sign-out. Anything else replies 501 with what was not mocked.
  */
 
 type Row = Record<string, unknown>;
@@ -51,13 +54,14 @@ function sessionFor(email: string) {
   };
 }
 
+class NotMocked extends Error {}
+
 const CONTROL = new Set(['select', 'order', 'limit', 'offset', 'columns', 'on_conflict']);
 
 function matches(row: Row, params: URLSearchParams) {
   for (const [key, value] of params) {
     if (CONTROL.has(key)) continue;
-    if (!value.startsWith('eq.'))
-      throw new Error(`mock-supabase: unsupported filter ${key}=${value}`);
+    if (!value.startsWith('eq.')) throw new NotMocked(`filter ${key}=${value}`);
     if (String(row[key]) !== value.slice(3)) return false;
   }
   return true;
@@ -111,9 +115,12 @@ export async function mockSupabase(
 
   if (signedIn) {
     await page.addInitScript((value) => {
+      // Once per test, so a reload after signing out stays signed out.
+      if (sessionStorage.getItem('mock-supabase-seeded')) return;
+      sessionStorage.setItem('mock-supabase-seeded', '1');
       // supabase-js's default key for a project URL on 127.0.0.1 or localhost.
       for (const key of ['sb-127-auth-token', 'sb-localhost-auth-token']) {
-        if (localStorage.getItem(key) === null) localStorage.setItem(key, value);
+        localStorage.setItem(key, value);
       }
     }, JSON.stringify(session));
   }
@@ -163,7 +170,8 @@ export async function mockSupabase(
       }
       return reply(route, 200, null);
     }
-    if (name.startsWith('rpc/')) return reply(route, 200, null);
+    if (name === 'rpc/share_project') return reply(route, 200, null);
+    if (name.startsWith('rpc/')) throw new NotMocked(name);
 
     const table = (mock.tables[name] ??= []);
     const params = url.searchParams;
@@ -191,7 +199,7 @@ export async function mockSupabase(
         mock.tables[name] = table.filter((row) => !hits.includes(row));
         return answer(picked(hits, params.get('select')));
       default:
-        return reply(route, 405, { message: request.method() });
+        throw new NotMocked(`${request.method()} ${name}`);
     }
   };
 
@@ -201,12 +209,17 @@ export async function mockSupabase(
       const request = route.request();
       if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
       const url = new URL(request.url());
-      if (url.pathname.includes('/rest/v1/')) return rest(route, url);
-      if (url.pathname.endsWith('/auth/v1/user')) return reply(route, 200, user);
-      if (url.pathname.endsWith('/auth/v1/logout')) return reply(route, 204);
-      if (url.pathname.includes('/auth/v1/')) return reply(route, 200, {});
-      if (url.pathname.includes('/storage/v1/')) return reply(route, 200, []);
-      return reply(route, 404, { message: 'not mocked' });
+      const path = url.pathname;
+      try {
+        if (path.includes('/rest/v1/')) await rest(route, url);
+        else if (path.endsWith('/auth/v1/user')) await reply(route, 200, user);
+        else if (path.endsWith('/auth/v1/logout')) await reply(route, 204);
+        else if (path.endsWith('/auth/v1/otp')) await reply(route, 200, {});
+        else throw new NotMocked(`${request.method()} ${path}`);
+      } catch (error) {
+        if (!(error instanceof NotMocked)) throw error;
+        return reply(route, 501, { message: `mock-supabase does not mock ${error.message}` });
+      }
     },
   );
   return mock;
