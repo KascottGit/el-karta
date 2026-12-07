@@ -12,8 +12,17 @@ import {
   type Vec3,
 } from '@el-karta/core';
 import type { PointerKind } from '@/features/floorplan/canvas/gestures';
+import { glyphHit, touchReach } from '@/features/floorplan/canvas/handle-layout';
+import { TOUCH_RADIUS } from '@/features/floorplan/canvas/hit';
 import type { SelectionItem } from '@/features/floorplan/canvas/selection';
-import { GAP_PX, GRIP_PX } from '@/features/floorplan/walls/face-handles';
+import { FACE_GAP_PX } from '@/features/floorplan/walls/face-handles';
+import {
+  HANDLE_GLYPH,
+  HANDLE_LOOK,
+  type HandleAction,
+  WALL_HANDLE_MODES,
+  type WallHandleMode,
+} from '@/ui/theme/handles';
 import { openingHole } from '../geometry/wall-frame';
 import type { HandleName } from './handle-names';
 import { distanceToSegment } from './ray';
@@ -32,41 +41,64 @@ export interface GizmoTarget {
  */
 export type Constraint = { kind: 'axis'; dir: Vec3 } | { kind: 'level' };
 
-/** `plate`: a thickness grip lying on a wall face, as deep as the 2D grip (`GRIP_PX`). */
-export type HandleShape = 'arrow' | 'sphere' | 'cube' | 'plate';
-
 export interface GizmoHandle {
   name: HandleName;
   /** Floor-local plan coordinates, z from the floor's surface. */
   at: Vec3;
   constraint: Constraint;
-  shape: HandleShape;
+  /**
+   * What it does, which gives its look (`HANDLE_LOOK`): an arrow (`move`) starts at its point and
+   * points along its axis, a bar (`thickness`) lies across its axis on a face, the rest are
+   * centred on their point.
+   */
+  action: HandleAction;
   /**
    * Drawn this many screen pixels from `at` along `dir` (a unit vector in plan coordinates along
    * an axis constraint), recomputed per frame like the size, so it stays outside a wall at any
    * distance (M9c decision 2). Picking uses the drawn position.
    */
   outset?: { dir: Vec3; px: number };
+  /**
+   * Drawn at least `px` screen pixels from `from` along `dir` (a unit vector in plan coordinates
+   * from `from` towards `at`), so the handles of an opening small on screen stay apart, as in 2D.
+   */
+  spread?: { from: Vec3; dir: Vec3; px: number };
 }
 
-/**
- * Each shape's size on screen in CSS pixels, whatever the distance: an arrow's length, a plate's
- * width along the face and up it, else its width.
- */
-export const HANDLE_PX: Readonly<Record<HandleShape, number>> = {
-  arrow: 44,
-  sphere: 16,
-  cube: 14,
-  plate: GRIP_PX.length,
-};
+/** A handle's size on screen in CSS pixels, whatever the distance: its glyph's length. */
+export const handlePx = (action: HandleAction) => HANDLE_GLYPH[HANDLE_LOOK[action].glyph].length;
 
-/** A plate's width along the face it lies on, for a plate constrained to the face's normal. */
+/** A bar's direction along the face it lies on, for a bar constrained to the face's normal. */
 export const plateSpan = (normal: Vec3): Vec3 => ({ x: -normal.y, y: normal.x, z: 0 });
 
-/** How far from a handle a press still grabs it, in CSS pixels; a fingertip covers more than a cursor. */
-export const GRAB_PX: Readonly<Record<PointerKind, number>> = { mouse: 10, pen: 12, touch: 24 };
+/**
+ * How far beyond a handle's glyph a press still grabs it, in CSS pixels: a fingertip reaches as
+ * far as in 2D (`TOUCH_RADIUS`), so the touch area is at least `HANDLE_SIZE.touchHit` across.
+ */
+export const GRAB_PX: Readonly<Record<PointerKind, number>> = {
+  mouse: 0,
+  pen: 2,
+  touch: TOUCH_RADIUS,
+};
+
+/** Which of a wall's handles each mode shows (decision 11); the height tab goes with Flytta. */
+const WALL_MODE_HANDLES: Readonly<Record<WallHandleMode, readonly HandleName[]>> = {
+  move: ['move-left', 'move-right', 'height'],
+  thickness: ['face-left', 'face-right'],
+  corners: ['corner-a', 'corner-b'],
+};
+
+/** How a wall's gizmo is shown: its handle mode, and whether corners detach ("Lossa hörn"). */
+export interface WallGizmoOptions {
+  mode: WallHandleMode;
+  detach: boolean;
+}
+
+/** Without options a wall's gizmo lists every mode's handles (`gizmoHandles`), corners joined. */
+const DEFAULT_GIZMO_OPTIONS: WallGizmoOptions = { mode: 'move', detach: false };
 
 const UP: Vec3 = { x: 0, y: 0, z: 1 };
+const DOWN: Vec3 = { x: 0, y: 0, z: -1 };
 const flat = (p: Pt, z: number): Vec3 => ({ x: p.x, y: p.y, z });
 
 /** The single wall or opening a gizmo is shown for, or null for any other selection. */
@@ -78,7 +110,31 @@ export function gizmoTarget(selection: readonly SelectionItem[]): GizmoTarget | 
     : null;
 }
 
-function wallHandles(data: FloorData, id: Id): GizmoHandle[] {
+/**
+ * How close to an opening's centre its edge dots and height tabs are drawn at the least, in
+ * screen pixels: far enough that their touch areas stay clear of the slide arrow's (as in 2D).
+ */
+const EDGE_SPREAD_PX = glyphHit('slide').along + touchReach('slide') + touchReach('resize') + 1;
+const TAB_SPREAD_PX = touchReach('slide') + touchReach('height') + 1;
+/**
+ * The same for a wall, from the middle of the wall, as `faceHandles` and `cornerSpots` lay out
+ * the 2D handles: the inner end of a move arrow, the middle of a thickness bar (each before its
+ * outset), a corner along the wall, and the height tab clear of the move arrows.
+ */
+const ARROW_SPREAD_PX = touchReach('move') + 1 - FACE_GAP_PX;
+const BAR_OUTSET_PX = HANDLE_GLYPH.bar.width / 2;
+const BAR_SPREAD_PX = touchReach('thickness') + 1 - BAR_OUTSET_PX;
+const CORNER_SPREAD_PX = touchReach('resize') + 1;
+const HEIGHT_SPREAD_PX =
+  touchReach('move') +
+  1 +
+  HANDLE_GLYPH.arrow.length / 2 +
+  glyphHit('move').along +
+  touchReach('move') +
+  touchReach('height') +
+  1;
+
+function wallHandles(data: FloorData, id: Id, { mode, detach }: WallGizmoOptions): GizmoHandle[] {
   const wall = data.walls[id];
   if (!wall || wallLength(wall) < EPSILON) return [];
   const height = wall.height ?? data.height;
@@ -90,42 +146,66 @@ function wallHandles(data: FloorData, id: Id): GizmoHandle[] {
   const right = flat(sub(mid, scale(normal, wall.thickness / 2)), height / 2);
   const outLeft = flat(normal, 0);
   const outRight = flat(sub({ x: 0, y: 0 }, normal), 0);
-  // Arrows are listed before plates, so an arrow wins a tie at its inner tip.
-  const arrowOutset = GRIP_PX.depth + GAP_PX + HANDLE_PX.arrow / 2;
-  const plateOutset = GRIP_PX.depth / 2;
-  return [
+  const centre = flat(mid, height / 2);
+  const top = flat(mid, height);
+  const corner = detach ? 'detach' : 'resize';
+  const all: GizmoHandle[] = [
     {
       name: 'move-left',
       at: left,
       constraint: across,
-      shape: 'arrow',
-      outset: { dir: outLeft, px: arrowOutset },
+      action: 'move',
+      outset: { dir: outLeft, px: FACE_GAP_PX },
+      spread: { from: centre, dir: outLeft, px: ARROW_SPREAD_PX },
     },
     {
       name: 'move-right',
       at: right,
       constraint: across,
-      shape: 'arrow',
-      outset: { dir: outRight, px: arrowOutset },
+      action: 'move',
+      outset: { dir: outRight, px: FACE_GAP_PX },
+      spread: { from: centre, dir: outRight, px: ARROW_SPREAD_PX },
     },
     {
       name: 'face-left',
       at: left,
       constraint: across,
-      shape: 'plate',
-      outset: { dir: outLeft, px: plateOutset },
+      action: 'thickness',
+      outset: { dir: outLeft, px: BAR_OUTSET_PX },
+      spread: { from: centre, dir: outLeft, px: BAR_SPREAD_PX },
     },
     {
       name: 'face-right',
       at: right,
       constraint: across,
-      shape: 'plate',
-      outset: { dir: outRight, px: plateOutset },
+      action: 'thickness',
+      outset: { dir: outRight, px: BAR_OUTSET_PX },
+      spread: { from: centre, dir: outRight, px: BAR_SPREAD_PX },
     },
-    { name: 'corner-a', at: flat(wall.a, height), constraint: { kind: 'level' }, shape: 'sphere' },
-    { name: 'corner-b', at: flat(wall.b, height), constraint: { kind: 'level' }, shape: 'sphere' },
-    { name: 'height', at: flat(mid, height), constraint: { kind: 'axis', dir: UP }, shape: 'cube' },
+    {
+      name: 'corner-a',
+      at: flat(wall.a, height),
+      constraint: { kind: 'level' },
+      action: corner,
+      spread: { from: top, dir: flat(scale(dir, -1), 0), px: CORNER_SPREAD_PX },
+    },
+    {
+      name: 'corner-b',
+      at: flat(wall.b, height),
+      constraint: { kind: 'level' },
+      action: corner,
+      spread: { from: top, dir: flat(dir, 0), px: CORNER_SPREAD_PX },
+    },
+    {
+      name: 'height',
+      at: top,
+      constraint: { kind: 'axis', dir: UP },
+      action: 'height',
+      spread: { from: centre, dir: UP, px: HEIGHT_SPREAD_PX },
+    },
   ];
+  const shown = new Set(WALL_MODE_HANDLES[mode]);
+  return all.filter((h) => shown.has(h.name));
 }
 
 function openingHandles(data: FloorData, id: Id): GizmoHandle[] {
@@ -141,43 +221,82 @@ function openingHandles(data: FloorData, id: Id): GizmoHandle[] {
   const middle = (hole.bottom + hole.top) / 2;
   const slide: Constraint = { kind: 'axis', dir: flat(dir, 0) };
   const vertical: Constraint = { kind: 'axis', dir: UP };
+  const mid = flat(centre, middle);
+  const spread = (to: Vec3, px: number) => ({ from: mid, dir: to, px });
+  const back = flat(scale(dir, -1), 0);
   const handles: GizmoHandle[] = [
-    { name: 'slide', at: flat(centre, middle), constraint: slide, shape: 'arrow' },
-    { name: 'start', at: flat(along(hole.start), middle), constraint: slide, shape: 'cube' },
-    { name: 'end', at: flat(along(hole.end), middle), constraint: slide, shape: 'cube' },
-    { name: 'top', at: flat(centre, hole.top), constraint: vertical, shape: 'cube' },
+    { name: 'slide', at: mid, constraint: slide, action: 'slide' },
+    {
+      name: 'start',
+      at: flat(along(hole.start), middle),
+      constraint: slide,
+      action: 'resize',
+      spread: spread(back, EDGE_SPREAD_PX),
+    },
+    {
+      name: 'end',
+      at: flat(along(hole.end), middle),
+      constraint: slide,
+      action: 'resize',
+      spread: spread(flat(dir, 0), EDGE_SPREAD_PX),
+    },
+    {
+      name: 'top',
+      at: flat(centre, hole.top),
+      constraint: vertical,
+      action: 'height',
+      spread: spread(UP, TAB_SPREAD_PX),
+    },
   ];
   if (opening.kind === 'window')
     handles.push({
       name: 'sill',
       at: flat(centre, hole.bottom),
       constraint: vertical,
-      shape: 'cube',
+      action: 'height',
+      spread: spread(DOWN, TAB_SPREAD_PX),
     });
   return handles;
 }
 
-/** The handles of the target's gizmo on `data`, or none when the item is missing or has no size. */
-export const gizmoHandles = (data: FloorData, target: GizmoTarget): GizmoHandle[] =>
-  target.collection === 'walls' ? wallHandles(data, target.id) : openingHandles(data, target.id);
+/**
+ * The handles of the target's gizmo on `data`, or none when the item is missing or has no size; a
+ * wall shows those of its handle mode (all of them without `wall`).
+ */
+export const gizmoHandles = (
+  data: FloorData,
+  target: GizmoTarget,
+  wall?: WallGizmoOptions,
+): GizmoHandle[] =>
+  target.collection === 'walls'
+    ? wall
+      ? wallHandles(data, target.id, wall)
+      : WALL_HANDLE_MODES.flatMap((mode) =>
+          wallHandles(data, target.id, { ...DEFAULT_GIZMO_OPTIONS, mode }),
+        )
+    : openingHandles(data, target.id);
 
 /**
- * A handle as drawn on screen, in CSS pixels: its centre, and the segment a press near grabs it,
- * an arrow's shaft, a plate's width along its face, or else just the centre.
+ * A handle as drawn on screen, in CSS pixels: its glyph's centre, and the capsule a press grabs
+ * it in, `radius` around the segment from `from` to `to` (an arrow's shaft, a bar's length along
+ * its face, or just the centre).
  */
 export interface ScreenHandle {
   name: HandleName;
-  shape: HandleShape;
+  action: HandleAction;
   at: Pt;
   from: Pt;
   to: Pt;
+  radius: number;
 }
 
+/** Arrows count as this much farther away than they are, so a dot on one wins (see `handleNear`). */
+const ARROW_PENALTY = HANDLE_GLYPH.dot.width / 2;
+
 /**
- * The handle nearest `p` on screen within `reach` pixels of its shape, or null. An arrow counts as
- * half a cube farther away than it is: an opening's edge handles sit on its slide arrow's shaft
- * when the opening is narrow on screen, and a wall's face plate sits just inside its move arrow's
- * tip, and a press on either must not grab the arrow.
+ * The handle nearest `p` on screen whose capsule `p` is within `reach` pixels of, or null. An
+ * arrow counts as half a dot farther away than it is: an opening's edge handles sit on its slide
+ * arrow's shaft when the opening is narrow on screen, and a press there must not grab the arrow.
  */
 export function handleNear(
   handles: readonly ScreenHandle[],
@@ -187,8 +306,9 @@ export function handleNear(
   let best: HandleName | null = null;
   let bestScore = Infinity;
   for (const h of handles) {
-    const d = distanceToSegment(p, h.from, h.to);
-    const score = h.shape === 'arrow' ? d + HANDLE_PX.cube / 2 : d;
+    const d = distanceToSegment(p, h.from, h.to) - h.radius;
+    const glyph = HANDLE_LOOK[h.action].glyph;
+    const score = glyph === 'arrow' || glyph === 'double-arrow' ? d + ARROW_PENALTY : d;
     if (d <= reach && score < bestScore) {
       best = h.name;
       bestScore = score;

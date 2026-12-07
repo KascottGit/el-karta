@@ -6,31 +6,29 @@ import {
   scale as scaled,
   sub,
   wallLength,
-  type Opening,
   type Wall,
 } from '@el-karta/core';
-import { Line } from 'react-konva';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useModelStore } from '@/model/store';
+import { HANDLE_GLYPH } from '@/ui/theme/handles';
 import { useCanvasColors } from '@/ui/theme/tokens';
 import { DEFAULT_TOOL, useEditorStore, type EditorState } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
+import { HandleGlyph, HandleLabel } from '../canvas/handle-shapes';
+import { metresText } from '../fields/summary';
 import { useWallsStore } from '../walls/walls-store';
-import { openingEdgeHandle } from './opening-handle';
+import { openingEdgeHandle, openingHandles, openingSlide } from './opening-handle';
 import { OpeningShape } from './opening-shape';
 import { useOpeningsStore } from './openings-store';
-import type { OpeningEdge } from './resize';
 
 const NO_WALLS: readonly Wall[] = [];
-/** How far an edge handle reaches past each face of the wall. */
-const ARM_PX = 7;
-const EDGE_PX = 4;
-const EDGES: readonly OpeningEdge[] = ['start', 'end'];
 
 /**
  * Where the active opening tool would place an opening, an opening being dragged, and the openings
  * of walls whose corner is being dragged, on those walls as they would be after the drop; and the
- * edge handles of a selected opening.
+ * handles of a selected opening.
  */
 export function OpeningsOverlay({ ctx }: { ctx: CanvasContext }) {
   const colors = useCanvasColors();
@@ -85,7 +83,7 @@ export function OpeningsOverlay({ ctx }: { ctx: CanvasContext }) {
           listening={false}
         />
       )}
-      <EdgeHandles ctx={ctx} />
+      <OpeningHandles ctx={ctx} />
     </>
   );
 }
@@ -98,42 +96,63 @@ const resizableId = (s: EditorState) => {
     : null;
 };
 
-/** A bar across the wall at each edge of the only selected opening, dragged to change its width. */
-function EdgeHandles({ ctx }: { ctx: CanvasContext }) {
+/**
+ * The slide arrow and edge dots of the only selected opening (`openingHandles`). While one is
+ * dragged they follow the dragged opening, that one pressed and the others faded, with the width
+ * (an edge) or the distance along the wall (the slide) beside it.
+ */
+function OpeningHandles({ ctx }: { ctx: CanvasContext }) {
+  const { t } = useTranslation();
   const c = useCanvasColors();
   const id = useEditorStore(resizableId);
   const scale = useEditorStore((s) => s.viewport.scale);
-  const opening = useModelStore((s) =>
+  const committed = useModelStore((s) =>
     id ? s.model?.floors[ctx.floorId]?.data.openings[id] : undefined,
   );
+  const drag = useOpeningsStore((s) =>
+    s.drag?.floorId === ctx.floorId && s.drag.id === id ? s.drag : null,
+  );
+  const opening = drag?.opening ?? committed;
   const wall = useModelStore((s) =>
     opening ? s.model?.floors[ctx.floorId]?.data.walls[opening.wallId] : undefined,
   );
-  const dragging = useOpeningsStore((s) => s.drag !== null);
   const wallDragging = useWallsStore((s) => s.drag !== null);
-  if (!opening || !wall || dragging || wallDragging || wallLength(wall) < EPSILON) return null;
-  return EDGES.map((edge) => (
-    <Line
-      key={edge}
-      {...handle(openingEdgeHandle, { id: opening.id, edge })}
-      points={edgeBar(wall, opening, edge, wall.thickness / 2 + ARM_PX / scale)}
-      stroke={c.selection.stroke}
-      strokeWidth={EDGE_PX}
-      lineCap="round"
-      strokeScaleEnabled={false}
-      hitStrokeWidth={EDGE_PX * 3}
-    />
-  ));
-}
-
-function edgeBar(wall: Wall, opening: Opening, edge: OpeningEdge, half: number): number[] {
-  const dir = normalize(sub(wall.b, wall.a));
-  const at = add(
-    wall.a,
-    scaled(dir, edge === 'start' ? opening.offset : opening.offset + opening.width),
+  const handles = useMemo(
+    () => (opening && wall ? openingHandles(wall, opening, (px) => px / scale) : []),
+    [opening, wall, scale],
   );
-  const n = scaled(leftNormal(dir), half);
-  const from = sub(at, n);
-  const to = add(at, n);
-  return [from.x, from.y, to.x, to.y];
+  if (!opening || !wall || wallDragging || wallLength(wall) < EPSILON) return null;
+  const dragged = drag && handles.find((h) => h.part === drag.part);
+  const across = leftNormal(normalize(sub(wall.b, wall.a)));
+  return (
+    <>
+      {handles.map(({ part, spot }) => (
+        <HandleGlyph
+          key={part}
+          spot={spot}
+          colors={c}
+          state={drag ? (part === drag.part ? 'pressed' : 'faded') : 'idle'}
+          hit={
+            drag
+              ? undefined
+              : part === 'slide'
+                ? handle(openingSlide, { id: opening.id })
+                : handle(openingEdgeHandle, { id: opening.id, edge: part })
+          }
+        />
+      ))}
+      {dragged && (
+        <HandleLabel
+          at={
+            dragged.part === 'slide'
+              ? add(dragged.spot.at, scaled(across, HANDLE_GLYPH['double-arrow'].width / 2 / scale))
+              : dragged.spot.at
+          }
+          dir={dragged.part === 'slide' ? across : dragged.spot.dir}
+          text={metresText(t, dragged.part === 'slide' ? opening.offset : opening.width)}
+          colors={c}
+        />
+      )}
+    </>
+  );
 }

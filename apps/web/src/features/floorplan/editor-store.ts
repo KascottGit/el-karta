@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { SelectionItem } from './canvas/selection';
 import {
+  DEFAULT_SCALE,
   fitRect,
   nextRenderWindow,
   type RenderWindow,
@@ -55,7 +56,7 @@ export interface EditorState {
   setDrawing: (drawing: Drawing | null) => void;
 }
 
-const INITIAL_VIEWPORT: Viewport = { x: 0, y: 0, scale: 40 };
+const INITIAL_VIEWPORT: Viewport = { x: 0, y: 0, scale: DEFAULT_SCALE };
 const NO_SIZE: Size = { width: 0, height: 0 };
 
 export function createEditorStore() {

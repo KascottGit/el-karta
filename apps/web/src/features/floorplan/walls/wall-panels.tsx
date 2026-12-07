@@ -1,10 +1,19 @@
 import { wallLength, type Wall } from '@el-karta/core';
-import { BrickWall } from 'lucide-react';
+import {
+  BrickWall,
+  MoveHorizontal,
+  RulerDimensionLine,
+  Spline,
+  type LucideIcon,
+} from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { PanelSection } from '@/ui/panel-section';
+import { WALL_HANDLE_MODES, type WallHandleMode } from '@/ui/theme/handles';
+import { SegmentedControl, SegmentedItem } from '@/ui/toggle-group';
+import { useIsDesktop } from '@/ui/use-media-query';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { CheckboxField } from '../fields/checkbox-field';
@@ -91,6 +100,54 @@ function WallToggle({
   );
 }
 
+const MODE_ICONS: Readonly<Record<WallHandleMode, LucideIcon>> = {
+  move: MoveHorizontal,
+  thickness: RulerDimensionLine,
+  corners: Spline,
+};
+
+/**
+ * Which handles the selected wall shows (decision 11): Flytta, Tjocklek or Hörn. `compact` is the
+ * icon-only version for the header row, which is all a phone's sheet shows at `peek`.
+ */
+function HandleModeControl({ compact }: { compact: boolean }) {
+  const { t } = useTranslation();
+  const mode = useWallsStore((s) => s.mode);
+  return (
+    <SegmentedControl
+      type="single"
+      value={mode}
+      aria-label={t('walls.handleMode.label')}
+      className={compact ? 'mr-1 h-12' : 'grid h-12 w-full grid-cols-3'}
+      onValueChange={(value) => {
+        const next = WALL_HANDLE_MODES.find((m) => m === value);
+        if (next) wallsStore.setState({ mode: next });
+      }}
+    >
+      {WALL_HANDLE_MODES.map((m) => {
+        const Icon = MODE_ICONS[m];
+        const label = t(`walls.handleMode.${m}`);
+        return compact ? (
+          <SegmentedItem
+            key={m}
+            value={m}
+            title={label}
+            className="flex min-w-11 items-center justify-center px-0"
+          >
+            <Icon aria-hidden className="size-5" />
+            <span className="sr-only">{label}</span>
+          </SegmentedItem>
+        ) : (
+          <SegmentedItem key={m} value={m} className="flex items-center justify-center gap-1.5">
+            <Icon aria-hidden className="size-4" />
+            {label}
+          </SegmentedItem>
+        );
+      })}
+    </SegmentedControl>
+  );
+}
+
 /** Length, thickness, height, validation issues, delete and deselect for the selected walls. */
 export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
@@ -108,6 +165,7 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
     [floor, walls],
   );
   const single = walls.length === 1 ? walls[0] : undefined;
+  const desktop = useIsDesktop();
   if (!floor || walls.length === 0) return null;
   const thickness = sharedValue(walls.map((w) => w.thickness));
   const height = sharedValue(walls.map((w) => w.height));
@@ -124,13 +182,19 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
       summary={wallSummary(t, walls, floor.data.height)}
       hint={joined ? { id: 'walls.detach', text: t('walls.detachHint') } : undefined}
       actions={
-        <SelectionActions
-          floorId={ctx.floorId}
-          items={walls.map((w) => ({ collection: 'walls', id: w.id }))}
-          deleteLabel={single ? t('walls.delete') : t('walls.deleteMany', { count: walls.length })}
-        />
+        <>
+          {single && !desktop && <HandleModeControl compact />}
+          <SelectionActions
+            floorId={ctx.floorId}
+            items={walls.map((w) => ({ collection: 'walls', id: w.id }))}
+            deleteLabel={
+              single ? t('walls.delete') : t('walls.deleteMany', { count: walls.length })
+            }
+          />
+        </>
       }
     >
+      {single && desktop && <HandleModeControl compact={false} />}
       <FieldGrid>
         {single && (
           <DecimalField

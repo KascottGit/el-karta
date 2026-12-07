@@ -1,8 +1,10 @@
 import type { Pt } from '@el-karta/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { modelStore } from '@/model/store';
+import type { CanvasPointer } from '../canvas/extension';
 import { editorStore } from '../editor-store';
 import { setSnapping } from '../snapping/snapping';
+import type { Face } from './face-handles';
 import { wallMoveHandle } from './move-wall-handle';
 import { MOVE_WALL_TOOL, moveWallTool, wallsMovable } from './move-wall-tool';
 import { pointer, projectWith, pt, testCtx, wall } from './test-fixtures';
@@ -17,12 +19,18 @@ let floorId = '';
 const wallsNow = () => modelStore.getState().model!.floors[floorId]!.data.walls;
 const payload = { wallId: 'top' };
 
-/** Drags the top wall's handle from `from` through `to`. */
-function drag(from: Pt, to: Pt[], end = true) {
+/** Drags the top wall's handle from `from` through `to`, the press made as `start` says. */
+function drag(
+  from: Pt,
+  to: Pt[],
+  end = true,
+  start: Partial<CanvasPointer> = {},
+  on: { wallId: string; face?: Face } = payload,
+) {
   const ctx = testCtx(floorId);
-  wallMoveHandle.onDragStart!(payload, pointer(from), pointer(from), ctx);
-  for (const p of to) wallMoveHandle.onDrag(payload, pointer(p), ctx);
-  if (end) wallMoveHandle.onDragEnd!(payload, pointer(to.at(-1)!), ctx);
+  wallMoveHandle.onDragStart!(on, pointer(from, start), pointer(from, start), ctx);
+  for (const p of to) wallMoveHandle.onDrag(on, pointer(p), ctx);
+  if (end) wallMoveHandle.onDragEnd!(on, pointer(to.at(-1)!), ctx);
 }
 
 beforeEach(() => {
@@ -83,6 +91,52 @@ describe('wall move handle', () => {
     drag(pt(2, 0), [pt(2, 2.996)]);
     drag(pt(2, 0), [pt(2, 1), pt(2, 0)]);
     expect(modelStore.getState().past).toHaveLength(0);
+  });
+});
+
+describe('wall move handle in any handle mode (decision 11)', () => {
+  // 100 px/m in the test context: 5 cm from the joined end is within a corner dot's size.
+  const nearEnd = pt(3.95, 0.05);
+
+  it('drags the corner when a mouse presses near an end, and its neighbour follows', () => {
+    drag(nearEnd, [pt(3.95, 0.55)], false);
+    expect(wallsStore.getState().drag?.kind).toBe('corner');
+    wallMoveHandle.onDragEnd!(payload, pointer(pt(3.95, 0.55)), testCtx(floorId));
+    expect(wallsNow()['top']).toEqual({ ...top, b: pt(4, 0.5) });
+    expect(wallsNow()['side']).toEqual({ ...side, a: pt(4, 0.5) });
+    expect(modelStore.getState().past).toHaveLength(1);
+  });
+
+  it('moves the wall when a finger presses near an end without a modifier', () => {
+    drag(nearEnd, [pt(3.95, 0.55)], true, { kind: 'touch' });
+    expect(wallsNow()['top']).toEqual({ ...top, a: pt(0, 0.5), b: pt(4, 0.5) });
+  });
+
+  it('detaches the end with Ctrl/Cmd held at the start, whatever the pointer', () => {
+    drag(nearEnd, [pt(3.95, 0.55)], true, { kind: 'touch', modKey: true });
+    expect(wallsNow()['top']).toEqual({ ...top, b: pt(4, 0.5) });
+    expect(wallsNow()['side']).toEqual(side);
+  });
+
+  it('changes the thickness on both faces with Shift on a move arrow', () => {
+    // The left face is at y = -0.1; its arrow is grabbed 30 cm out and dragged 10 cm further.
+    drag(pt(2, -0.4), [pt(2, -0.5)], true, { shiftKey: true }, { wallId: 'top', face: 'left' });
+    const moved = wallsNow()['top']!;
+    expect(moved.thickness).toBeCloseTo(0.4, 9);
+    expect([moved.a, moved.b]).toEqual([top.a, top.b]);
+    expect(modelStore.getState().past).toHaveLength(1);
+  });
+
+  it('moves the wall with Shift on its body', () => {
+    drag(pt(2, 0), [pt(2, 0.5)], true, { shiftKey: true });
+    expect(wallsNow()['top']).toEqual({ ...top, a: pt(0, 0.5), b: pt(4, 0.5) });
+  });
+
+  it('cancels whichever drag it started', () => {
+    drag(nearEnd, [pt(3.95, 0.55)], false);
+    wallMoveHandle.onDragCancel!(payload, testCtx(floorId));
+    expect(wallsStore.getState().drag).toBeNull();
+    expect(wallsNow()['top']).toEqual(top);
   });
 });
 

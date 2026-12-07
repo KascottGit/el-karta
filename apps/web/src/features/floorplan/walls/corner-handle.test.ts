@@ -13,10 +13,12 @@ let floorId = '';
 
 const wallsNow = () => modelStore.getState().model!.floors[floorId]!.data.walls;
 
+/** Drags the top wall's end `b` from where it is now. */
 function drag(to: { x: number; y: number }[], end = true) {
   const ctx = testCtx(floorId);
   const payload = { wallId: 'top', end: 'b' as const };
-  cornerHandle.onDragStart!(payload, pointer(pt(4, 0)), pointer(pt(4, 0)), ctx);
+  const from = wallsNow()['top']!.b;
+  cornerHandle.onDragStart!(payload, pointer(from), pointer(from), ctx);
   for (const p of to) cornerHandle.onDrag(payload, pointer(p), ctx);
   if (end) cornerHandle.onDragEnd!(payload, pointer(to.at(-1)!), ctx);
 }
@@ -64,6 +66,16 @@ describe('corner handle', () => {
     expect(wallsNow()['top']?.b.y).toBeCloseTo(0, 9);
   });
 
+  it('keeps the corner where it was grabbed from, so a dot pushed off a short wall does not jump', () => {
+    const ctx = testCtx(floorId);
+    const payload = { wallId: 'top', end: 'b' as const };
+    const grabbed = pt(4.2, 0);
+    cornerHandle.onDragStart!(payload, pointer(grabbed), pointer(grabbed), ctx);
+    cornerHandle.onDrag(payload, pointer(pt(5.2, 1)), ctx);
+    expect(wallsStore.getState().drag?.preview[0]?.b).toEqual(pt(5, 1));
+    cornerHandle.onDragCancel!(payload, ctx);
+  });
+
   it('ignores a drop that would leave a wall without length', () => {
     drag([pt(0.004, 0.003)]);
     expect(modelStore.getState().past).toHaveLength(0);
@@ -81,11 +93,13 @@ describe('detached corner handle', () => {
     editorStore.getState().openFloor(floorId, [{ collection: 'walls', id: 'side' }]);
   });
 
+  /** Drags the side wall's end `a` from where it is now. */
   function detachDrag(to: { x: number; y: number }, modKey = false) {
     const ctx = testCtx(floorId);
     const payload = { wallId: 'side', end: 'a' as const };
-    const start = pointer(pt(4, 0), { modKey });
-    cornerHandle.onDragStart!(payload, start, pointer(pt(4, 0)), ctx);
+    const from = wallsNow()['side']!.a;
+    const start = pointer(from, { modKey });
+    cornerHandle.onDragStart!(payload, start, pointer(from), ctx);
     cornerHandle.onDrag(payload, pointer(to), ctx);
     cornerHandle.onDragEnd!(payload, pointer(to), ctx);
   }

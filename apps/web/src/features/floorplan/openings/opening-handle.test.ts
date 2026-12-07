@@ -4,7 +4,8 @@ import { modelStore } from '@/model/store';
 import { editorStore } from '../editor-store';
 import { setSnapping } from '../snapping/snapping';
 import { pointer, projectWith, pt, testCtx, wall } from '../walls/test-fixtures';
-import { openingEdgeHandle, openingSlide } from './opening-handle';
+import { touchGap } from '../canvas/handle-layout';
+import { openingEdgeHandle, openingHandles, openingSlide } from './opening-handle';
 import { doorTool } from './opening-tools';
 import { openingsStore } from './openings-store';
 import type { OpeningEdge } from './resize';
@@ -87,5 +88,42 @@ describe('opening slide handle', () => {
     openingSlide.onDragStart!({ id: door.id }, pointer(pt(1, 0)), pointer(pt(1, 0)), ctx);
     openingSlide.onDragEnd!({ id: door.id }, pointer(pt(1.3333, 0)), ctx);
     expect(openings()[0]!.offset).toBe(0.88);
+  });
+});
+
+describe('openingHandles', () => {
+  const w = wall(pt(0, 0), pt(4, 0), 0.12, 'w');
+  const opening = (offset: number, width: number) =>
+    ({
+      id: 'o',
+      wallId: 'w',
+      kind: 'window',
+      offset,
+      width,
+      height: 1.2,
+      provenance: { status: 'manual' },
+    }) as const;
+
+  it('puts the edge dots on the edges and the slide arrow outside the left face when there is room', () => {
+    const toWorld = (px: number) => px / 400;
+    const [slide, start, end] = openingHandles(w, opening(1, 1.2), toWorld);
+    expect(start).toMatchObject({ part: 'start', spot: { action: 'resize', at: pt(1, 0) } });
+    expect(end!.spot.at.x).toBeCloseTo(2.2);
+    expect(slide!.part).toBe('slide');
+    expect(slide!.spot).toMatchObject({ action: 'slide', dir: { x: 1, y: 0 } });
+    expect(slide!.spot.at.x).toBeCloseTo(1.6);
+    // Left of +x is -y; just outside the face (6 cm) by the gap and half the arrow's width.
+    expect(slide!.spot.at.y).toBeCloseTo(-0.06 - toWorld(6 + 9));
+  });
+
+  it.each([40, 100, 400])('keeps a narrow opening’s touch areas apart at %d px/m', (pxPerM) => {
+    const handles = openingHandles(w, opening(1, 0.6), (px) => px / pxPerM);
+    for (const [i, a] of handles.entries())
+      for (const b of handles.slice(i + 1))
+        expect(touchGap(a.spot, b.spot, pxPerM)).toBeGreaterThan(0);
+  });
+
+  it('has no handles on a wall without length', () => {
+    expect(openingHandles(wall(pt(1, 1), pt(1, 1)), opening(0, 1), (px) => px)).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
 import { openSynthetic, selectTool } from './editor';
 import { finger, mouse, type Input } from './input';
+import { openingHandleSpots } from './walls-view';
 
 interface OpeningSnapshot {
   id: string;
@@ -202,7 +203,9 @@ async function widenWindow(page: Page, input: Input, area: (canvas: Area) => Are
 
   await input.tap(toPage(centre));
   expect(await readSelection(page)).toEqual([{ collection: 'openings', id: window.id }]);
-  await input.drag(toPage(edge), toPage(to));
+  // From the edge dot as drawn, which a narrow window on screen pushes out past its edge.
+  const dot = (await openingHandleSpots(page, window.id))[side];
+  await input.drag(toPage(dot), toPage({ x: dot.x + to.x - edge.x, y: dot.y + to.y - edge.y }));
   const widened = (await readFloor(page)).openings.find((o) => o.id === window.id)!;
   // The other edge stays where it was.
   if (side === 'end') expect(widened.offset).toBeCloseTo(window.offset, 6);

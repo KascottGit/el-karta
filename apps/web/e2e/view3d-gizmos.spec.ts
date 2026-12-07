@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, type Pt } from './app-modules';
 import { finger, mouse, touch, type Input } from './input';
 import { clearOfOverlays } from './layout';
+import { setWallHandleMode, type WallHandleMode } from './walls-view';
 import {
   gizmoHandleOnPage,
   view3dBox,
@@ -25,7 +26,8 @@ interface Opening {
 }
 
 const WINDOW_HANDLES: HandleName[] = ['slide', 'start', 'end', 'top', 'sill'];
-const WALL_HANDLES: HandleName[] = ['move-left', 'move-right', 'corner-a', 'corner-b', 'height'];
+/** A selected wall's handles in Flytta mode, its default. */
+const WALL_HANDLES: HandleName[] = ['move-left', 'move-right', 'height'];
 
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const length = (w: Wall) => dist(w.a, w.b);
@@ -63,7 +65,7 @@ async function handlesIn(page: Page, names: readonly HandleName[], clear: Clear)
 
 /**
  * Taps the first of `items` that is drawn in the clear part of the view and whose gizmo then shows
- * all of `handles` there too, and returns it.
+ * all of `handles` there too (a wall's after switching to `mode`), and returns it.
  */
 async function selectWithGizmo(
   page: Page,
@@ -71,6 +73,7 @@ async function selectWithGizmo(
   items: readonly View3dItem[],
   handles: readonly HandleName[],
   clear: Clear,
+  mode?: WallHandleMode,
 ) {
   const box = (await view3dCanvas(page).boundingBox())!;
   for (const item of items) {
@@ -81,6 +84,7 @@ async function selectWithGizmo(
     if (!tap || !clear(tap)) continue;
     await input.tap(tap);
     if (JSON.stringify(await readSelection(page)) !== JSON.stringify([selected(item)])) continue;
+    if (mode) await setWallHandleMode(page, mode);
     const shown = await expect
       .poll(async () => (await handlesIn(page, handles, clear)) !== null, { timeout: 2000 })
       .toBe(true)
@@ -95,11 +99,20 @@ async function selectWithGizmo(
 
 const selected = (item: View3dItem) => ({ collection: item.collection, id: item.id });
 
-/** Drags a handle `px` pixels along its axis on screen; a negative `px` drags it the other way. */
-async function dragHandle(page: Page, input: Input, name: HandleName, px: number) {
+/**
+ * Drags a handle `px` pixels along its axis on screen; a negative `px` drags it the other way.
+ * `during` runs while the handle is held at the end of the drag, before it is let go.
+ */
+async function dragHandle(
+  page: Page,
+  input: Input,
+  name: HandleName,
+  px: number,
+  during?: () => Promise<void>,
+) {
   const handle = await gizmoHandleOnPage(page, name);
   const axis = handle.axis!;
-  await input.drag(handle, { x: handle.x + axis.x * px, y: handle.y + axis.y * px });
+  await input.drag(handle, { x: handle.x + axis.x * px, y: handle.y + axis.y * px }, during);
 }
 
 const widthText = (width: number) => String(Number(width.toFixed(3))).replace('.', ',');
@@ -193,12 +206,12 @@ async function moveWallThenOrbit(page: Page, input: Input, clear: Clear) {
     [0.2, 0.3, 0.4].map((fy) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy })),
   );
   const from = spots.find((s) => clear(s) && handles.every((h) => dist(h, s) > 80))!;
-  const corner = await gizmoHandleOnPage(page, 'corner-a');
+  const tab = await gizmoHandleOnPage(page, 'height');
   await input.drag(from, { x: from.x + 60, y: from.y + 10 });
   await expect
     .poll(async () => {
-      const now = await gizmoHandleOnPage(page, 'corner-a');
-      return dist(now, corner);
+      const now = await gizmoHandleOnPage(page, 'height');
+      return dist(now, tab);
     })
     .toBeGreaterThan(5);
   expect((await readFloor(page)).walls).toEqual(walls);
@@ -214,8 +227,9 @@ function faceOffset(wall: Wall, moved: Wall, side: 1 | -1) {
 }
 
 /**
- * Selects a room wall in 3D and drags its left face plate outwards: the thickness grows in the
- * panel, the right face stays, and undo restores it in one step.
+ * Selects a room wall in 3D, switches to Tjocklek and drags its left thickness bar outwards: the
+ * thickness grows in the panel, the right face stays, and undo restores it in one step. The
+ * measurement shows beside the bar while it is dragged.
  */
 async function thickenWall(page: Page, input: Input, clear: Clear) {
   const { floorId, walls } = await readFloor(page);
@@ -228,14 +242,23 @@ async function thickenWall(page: Page, input: Input, clear: Clear) {
     )
     .filter((w) => length(w) > 2)
     .map((w) => ({ floorId, collection: 'walls' as const, id: w.id }));
-  const item = await selectWithGizmo(page, input, candidates, ['face-left', 'move-left'], clear);
+  const item = await selectWithGizmo(
+    page,
+    input,
+    candidates,
+    ['face-left', 'face-right'],
+    clear,
+    'thickness',
+  );
   const wall = walls[item.id]!;
   const field = page.getByLabel('Tjocklek', { exact: true });
   await expect(field).toHaveValue(widthText(wall.thickness));
+  expect(await page.evaluate(() => window.__view3d?.gizmoHandle('move-left') ?? null)).toBeNull();
 
-  // The plate is grabbed, not the move arrow just outside it: the wall's centre line moves by
-  // half the change only.
-  await dragHandle(page, input, 'face-left', 30);
+  // One face moves: the wall's centre line moves by half the change only.
+  await dragHandle(page, input, 'face-left', 30, async () => {
+    await expect(page.getByTestId('gizmo-label')).toContainText(/\d+(,\d)? cm/);
+  });
   const moved = (await readFloor(page)).walls[item.id]!;
   expect(moved.thickness - wall.thickness).toBeGreaterThan(0.02);
   expect(faceOffset(wall, moved, -1)).toBeCloseTo(-wall.thickness / 2, 6);
@@ -295,7 +318,14 @@ test('"Lossa hörn" detaches a wall’s corner sphere in 3D', async ({ page }) =
   const candidates = all
     .filter((w) => length(w) > 2 && threeWay(w))
     .map((w) => ({ floorId, collection: 'walls' as const, id: w.id }));
-  const item = await selectWithGizmo(page, input, candidates, ['corner-a', 'corner-b'], clear);
+  const item = await selectWithGizmo(
+    page,
+    input,
+    candidates,
+    ['corner-a', 'corner-b'],
+    clear,
+    'corners',
+  );
   const wall = walls[item.id]!;
   const end = threeWay(wall)!;
   const others = endsAt(all, wall[end], wall.id);

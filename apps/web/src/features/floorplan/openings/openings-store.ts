@@ -2,11 +2,16 @@ import type { Id, Opening } from '@el-karta/core';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { MessageKey } from '../canvas/extension';
+import type { OpeningEdge } from './resize';
 
-/** An opening being slid along its wall, drawn from `opening` instead of the model meanwhile. */
+/** What a drag on an opening moves: the whole opening along its wall, or one edge. */
+export type OpeningPart = 'slide' | OpeningEdge;
+
+/** An opening being slid along its wall or resized from an edge, drawn from `opening` instead of the model meanwhile. */
 export interface OpeningDrag {
   floorId: Id;
   id: Id;
+  part: OpeningPart;
   /** Metres from the opening's near edge to the point grabbed. */
   grab: number;
   opening: Opening;

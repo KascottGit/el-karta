@@ -1,8 +1,5 @@
-import { DoubleSide, LineBasicMaterial, MeshBasicMaterial, MeshLambertMaterial } from 'three';
+import { DoubleSide, MeshBasicMaterial, MeshLambertMaterial } from 'three';
 import { canvasColorsFor, type CanvasColors } from '@/ui/theme/tokens';
-
-const gizmoMaterial = () =>
-  new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
 
 interface Materials {
   wall: MeshLambertMaterial;
@@ -14,10 +11,6 @@ interface Materials {
     readonly passage: MeshBasicMaterial;
   };
   highlight: MeshBasicMaterial;
-  gizmo: MeshBasicMaterial;
-  gizmoActive: MeshBasicMaterial;
-  gizmoPlate: MeshBasicMaterial;
-  gizmoOutline: LineBasicMaterial;
 }
 
 let shared: Materials | undefined;
@@ -31,11 +24,6 @@ function paint(m: Materials, c: CanvasColors) {
   m.opening.door.color.set(c.scene.door);
   m.opening.window.color.set(c.scene.glass);
   m.highlight.color.set(c.selection.stroke);
-  m.gizmo.color.set(c.selection.stroke);
-  m.gizmoActive.color.set(c.snap);
-  // A face plate has the selection outline, like the 2D thickness grip.
-  m.gizmoPlate.color.set(c.handle.resize);
-  m.gizmoOutline.color.set(c.selection.stroke);
 }
 
 /**
@@ -68,15 +56,6 @@ export function materials(): Materials {
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
-      }),
-      // Drawn over everything, so a handle inside a wall or behind another can still be grabbed.
-      gizmo: gizmoMaterial(),
-      gizmoActive: gizmoMaterial(),
-      gizmoPlate: gizmoMaterial(),
-      gizmoOutline: new LineBasicMaterial({
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
       }),
     };
     paint(shared, painted);

@@ -23,7 +23,8 @@ export interface RenderWindow {
 
 export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 5000;
-const DEFAULT_SCALE = 40;
+/** Pixels per metre before a floor is fitted to the view. */
+export const DEFAULT_SCALE = 40;
 const WINDOW_MARGIN = 0.5;
 const WINDOW_MAX_ZOOM_CHANGE = 1.5;
 

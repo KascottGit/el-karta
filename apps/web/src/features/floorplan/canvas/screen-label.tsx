@@ -44,10 +44,15 @@ function baselineOffset(context: Konva.Context, font: string): number {
   return offset;
 }
 
+/** Padding around the text of a label with a `background`, in pixels. */
+const PILL_PAD = { x: 7, y: 4 } as const;
+
 /**
  * Text of constant screen size centred on a world point, cut with an ellipsis to `maxWidth` metres
- * (but at least `minWidthPx` pixels) and hidden when that is too narrow to read. `offsetYPx` moves
- * it down by that many pixels.
+ * (but at least `minWidthPx` pixels) and hidden when that is too narrow to read. `offsetXPx` and
+ * `offsetYPx` move it by that many pixels; `align` says which end of the text is at the point.
+ * With a `background` it is drawn on a rounded pill of that colour, as the measurement next to a
+ * dragged handle is.
  *
  * It reads the zoom when it is drawn, so it is exact at every zoom and zooming never re-renders it.
  */
@@ -56,21 +61,30 @@ export const ScreenLabel = memo(function ScreenLabel({
   at,
   maxWidth,
   minWidthPx = 0,
+  offsetXPx = 0,
   offsetYPx = 0,
   fontSize = 12,
+  align = 'center',
   fill,
+  background,
+  name,
 }: {
   text: string;
   at: Pt;
   maxWidth: number;
   minWidthPx?: number;
+  offsetXPx?: number;
   offsetYPx?: number;
   fontSize?: number;
+  align?: 'left' | 'center' | 'right';
   /** Usually `canvas.label` from `useCanvasColors()`. */
   fill: string;
+  background?: string;
+  /** The Konva node's name; the node also carries `text`, so tests can read what is shown. */
+  name?: string;
 }) {
   const sceneFunc = useMemo(() => {
-    const font = `${fontSize}px ${canvasFont}`;
+    const font = `${background ? '600 ' : ''}${fontSize}px ${canvasFont}`;
     return (context: Konva.Context, shape: Konva.Shape) => {
       const scale = shape.getAbsoluteScale().x;
       const widthPx = Math.max(maxWidth * scale, minWidthPx);
@@ -79,14 +93,33 @@ export const ScreenLabel = memo(function ScreenLabel({
       const shown = fitText(text, widthPx, (s) => measure(context, font, s));
       if (!shown) return;
       context.scale(1 / scale, 1 / scale);
+      const pad = background ? PILL_PAD.x : 0;
+      const width = measure(context, font, shown);
+      const left = align === 'left' ? pad : align === 'right' ? -width - pad : -width / 2;
+      const x = offsetXPx + left;
+      if (background) {
+        const height = fontSize + 2 * PILL_PAD.y;
+        context.beginPath();
+        context.roundRect(x - pad, offsetYPx - height / 2, width + 2 * pad, height, height / 2);
+        context.setAttr('fillStyle', background);
+        context.fill();
+      }
       context.setAttr('textBaseline', 'alphabetic');
-      context.setAttr('textAlign', 'center');
+      context.setAttr('textAlign', 'left');
       context.setAttr('fillStyle', fill);
-      context.fillText(shown, 0, offsetYPx + baselineOffset(context, font));
+      context.fillText(shown, x, offsetYPx + baselineOffset(context, font));
     };
-  }, [text, maxWidth, minWidthPx, offsetYPx, fontSize, fill]);
+  }, [text, maxWidth, minWidthPx, offsetXPx, offsetYPx, fontSize, align, fill, background]);
   if (!text) return null;
   return (
-    <Shape x={at.x} y={at.y} sceneFunc={sceneFunc} listening={false} perfectDrawEnabled={false} />
+    <Shape
+      {...(name && { name })}
+      text={text}
+      x={at.x}
+      y={at.y}
+      sceneFunc={sceneFunc}
+      listening={false}
+      perfectDrawEnabled={false}
+    />
   );
 });

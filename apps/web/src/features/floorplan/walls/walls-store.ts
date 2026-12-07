@@ -1,7 +1,8 @@
 import type { Id, Pt, Snap, Wall } from '@el-karta/core';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
-import { editorStore } from '../editor-store';
+import type { WallHandleMode } from '@/ui/theme/handles';
+import { editorStore, type EditorState } from '../editor-store';
 import type { EndRef } from './corner';
 import type { Face } from './face-handles';
 import type { FaceSnap } from './face-snap';
@@ -23,6 +24,8 @@ export interface CornerDrag extends DragBase {
   kind: 'corner';
   /** Where the corner was when the drag started. */
   origin: Pt;
+  /** From the corner to where it was grabbed; a handle pushed off a short wall's end is not on it. */
+  grab: Pt;
   ends: readonly EndRef[];
 }
 
@@ -68,6 +71,11 @@ export interface WallsState {
   detach: boolean;
   /** "Symmetrisk tjocklek": a face grip changes the thickness on both sides. Kept for the session. */
   symmetric: boolean;
+  /**
+   * Which handles a single selected wall shows, in 2D and 3D (decision 11). Back to `move`
+   * whenever the selection or the floor changes.
+   */
+  mode: WallHandleMode;
 }
 
 export const wallsStore = createStore<WallsState>()(() => ({
@@ -77,15 +85,27 @@ export const wallsStore = createStore<WallsState>()(() => ({
   drag: null,
   detach: false,
   symmetric: false,
+  mode: 'move',
 }));
 
 editorStore.subscribe((now, before) => {
-  if (
-    wallsStore.getState().detach &&
-    (now.selection !== before.selection || now.floorId !== before.floorId)
-  )
-    wallsStore.setState({ detach: false });
+  const { detach, mode } = wallsStore.getState();
+  if ((detach || mode !== 'move') && !sameSelection(now, before))
+    wallsStore.setState({ detach: false, mode: 'move' });
 });
+
+/** A new selection array with the same items (such as after an undo) keeps the mode. */
+function sameSelection(now: EditorState, before: EditorState) {
+  return (
+    now.floorId === before.floorId &&
+    (now.selection === before.selection ||
+      (now.selection.length === before.selection.length &&
+        now.selection.every((s, i) => {
+          const was = before.selection[i];
+          return s.collection === was?.collection && s.id === was.id;
+        })))
+  );
+}
 
 export const useWallsStore = <T>(selector: (state: WallsState) => T): T =>
   useStore(wallsStore, selector);

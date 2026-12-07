@@ -1,8 +1,12 @@
-import { dot, EPSILON, scale, sub, type Id } from '@el-karta/core';
+import { dot, EPSILON, scale, sub, type Id, type Wall } from '@el-karta/core';
 import { modelStore } from '@/model/store';
 import type { CanvasContext, CanvasPointer, Handle } from '../canvas/extension';
 import { snapPointer } from '../snapping/snapping';
 import { putWalls } from './corner';
+import { cancelCornerDrag, dragCorner, endCornerDrag, startCornerDrag } from './corner-handle';
+import { endNear, type Face } from './face-handles';
+import { cancelFaceDrag, dragFace, endFaceDrag, startFaceDrag } from './thickness-handle';
+import type { WallEnd } from './wall-outline';
 import { applyWallMove, planWallMove } from './move-wall';
 import { wallsStore } from './walls-store';
 
@@ -60,17 +64,53 @@ export function endWallMove(p: CanvasPointer, ctx: CanvasContext) {
     modelStore.getState().apply(putWalls(ctx.floorId, t.moved));
 }
 
-/** A selected wall's body and the double arrow across its middle: dragging either moves the wall. */
-export const wallMoveHandle: Handle<{ wallId: Id }> = {
+/**
+ * How a press on a selected wall's body or move arrow starts, whatever its handle mode (decision
+ * 11): near an end with a mouse or pen, or with Ctrl/Cmd held, it drags that end (detached with
+ * Ctrl/Cmd); Shift on a move arrow changes the thickness on both faces; anything else moves the
+ * wall.
+ */
+export function wallPressAction(
+  wall: Wall,
+  face: Face | undefined,
+  start: CanvasPointer,
+  pxToWorld: (px: number) => number,
+): { kind: 'corner'; end: WallEnd } | { kind: 'thickness'; face: Face } | { kind: 'move' } {
+  const end = start.kind !== 'touch' || start.modKey ? endNear(wall, start.world, pxToWorld) : null;
+  if (end) return { kind: 'corner', end };
+  if (face && start.shiftKey) return { kind: 'thickness', face };
+  return { kind: 'move' };
+}
+
+/**
+ * A selected wall's body and the arrow outside each face (`face`): see `wallPressAction`. The
+ * drag that started goes on as that kind of drag.
+ */
+export const wallMoveHandle: Handle<{ wallId: Id; face?: Face }> = {
   name: 'wall-move',
-  onDragStart: ({ wallId }, start, _p, ctx) => {
-    startWallMove(wallId, start, ctx);
+  onDragStart: ({ wallId, face }, start, _p, ctx) => {
+    const wall = wallsOf(ctx.floorId)?.[wallId];
+    if (!wall) return;
+    const action = wallPressAction(wall, face, start, (px) => ctx.pxToWorld(px));
+    if (action.kind === 'corner') startCornerDrag(wallId, action.end, start, ctx);
+    else if (action.kind === 'thickness') startFaceDrag(wallId, action.face, start, ctx);
+    else startWallMove(wallId, start, ctx);
   },
   onDrag: (_payload, p, ctx) => {
-    dragWallMove(p, ctx);
+    const kind = wallsStore.getState().drag?.kind;
+    if (kind === 'corner') dragCorner(p, ctx);
+    else if (kind === 'thickness') dragFace(p, ctx);
+    else dragWallMove(p, ctx);
   },
   onDragEnd: (_payload, p, ctx) => {
-    endWallMove(p, ctx);
+    const kind = wallsStore.getState().drag?.kind;
+    if (kind === 'corner') endCornerDrag(p, ctx);
+    else if (kind === 'thickness') endFaceDrag(p, ctx);
+    else endWallMove(p, ctx);
   },
-  onDragCancel: cancelWallMove,
+  onDragCancel: () => {
+    cancelCornerDrag();
+    cancelFaceDrag();
+    cancelWallMove();
+  },
 };
