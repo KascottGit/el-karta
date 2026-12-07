@@ -109,7 +109,9 @@ Done (review fixes included): bottom toolbar on phones (Välj, Väggar, Öppning
 - **Acceptance:** e2e (390×844 touch): every tool reachable in ≤ 2 taps; selecting a wall opens the sheet at peek and the wall stays visible above it; dragging the sheet never resizes the canvas (`expectStableViewport`); existing e2e suites pass with the updated helpers. Desktop layout unchanged except the toolbar.
 - **Out of scope:** panel contents (T6).
 
-### T6 – Panel contents and hints
+### T6 – Panel contents and hints — done
+
+Done (review fixes included): all 15 panels on `PanelSection` (icon, title, summary, header delete/Avmarkera); shared `Field`, `FieldGrid`, `SelectField`, `TextField`, switch-row `CheckboxField`, `DecimalField` with the unit inside; one `deleteItems` in `canvas/commands.ts` used by panels and the toolbar; notice/status panels ordered ≥ 95 so the selected item's header is at peek; one-line hints via `PanelSection`'s `hint` (desktop keys as an `md:` suffix or a `title` on the matching switch); `fields.inherited` placeholder for wall and ceiling heights. 1204 unit tests and all synthetic e2e pass; `photos.spec` (region names changed) needs a run on the full stack.
 
 - **Depends on:** T3
 - **Touches:** every `*-panel(s).tsx` in `features/**`, `ui/panel-section.tsx`, `ui/hint.tsx`, `i18n/sv.json` (hint texts shortened)
