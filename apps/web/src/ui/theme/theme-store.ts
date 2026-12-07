@@ -37,8 +37,12 @@ export const themeStore = createStore<ThemeState>()(
 export const resolveTheme = (choice: ThemeChoice, systemDark: boolean): ThemeName =>
   choice === 'system' ? (systemDark ? 'dark' : 'light') : choice;
 
+let darkQuery: MediaQueryList | null | undefined;
+
+/** Created once: every canvas layer reads the theme, and each subscription and snapshot asks. */
 const media = () =>
-  typeof window !== 'undefined' && 'matchMedia' in window ? window.matchMedia(DARK_QUERY) : null;
+  (darkQuery ??=
+    typeof window !== 'undefined' && 'matchMedia' in window ? window.matchMedia(DARK_QUERY) : null);
 
 function subscribeSystem(onChange: () => void) {
   const m = media();

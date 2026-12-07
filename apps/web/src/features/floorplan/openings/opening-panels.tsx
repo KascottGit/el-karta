@@ -6,7 +6,6 @@ import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { editorStore, useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
-import { issueColors } from '../canvas/theme';
 import { DecimalField } from '../fields/decimal-field';
 import { positive, sharedValue } from '../fields/numbers';
 import { IssueList } from '../validation/issue-list';
@@ -31,7 +30,7 @@ export function OpeningToolPanel() {
       <h2 className="text-sm font-semibold">{title}</h2>
       <p className="hidden text-xs text-muted-foreground md:block">{t('openings.hint')}</p>
       <p className="text-xs text-muted-foreground md:hidden">{t('openings.touchHint')}</p>
-      <p role="status" className="text-sm empty:hidden" style={{ color: issueColors.error }}>
+      <p role="status" className="text-sm text-destructive empty:hidden">
         {notice && t(notice)}
       </p>
     </section>

@@ -1,9 +1,9 @@
 import type { Id } from '@el-karta/core';
 import { Canvas } from '@react-three/fiber';
 import { useTranslation } from 'react-i18next';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { CAMERA_FOV } from './camera';
 import { View3dControls } from './view3d-controls';
-import { view3dBackground } from './materials';
 import { Scene } from './scene';
 
 /**
@@ -19,11 +19,12 @@ export function View3d({
   onOpenFloor: (floorId: Id) => void;
 }) {
   const { t } = useTranslation();
+  const background = useCanvasColors().scene.background;
   return (
     <div
       data-testid="view3d-canvas"
       className="absolute inset-0 touch-none overflow-hidden select-none"
-      style={{ background: view3dBackground }}
+      style={{ background }}
       onContextMenu={(e) => {
         e.preventDefault();
       }}

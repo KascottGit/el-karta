@@ -4,17 +4,15 @@ import type Konva from 'konva';
 import { Line, Shape } from 'react-konva';
 import { useStore } from 'zustand';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors, type CanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
 import type { Rect } from '../canvas/rect';
 import { ScreenLabel } from '../canvas/screen-label';
-import { canvasColors } from '../canvas/theme';
 import { useRenderWindow } from '../canvas/use-render-window';
 import { GRID_TOOL, gridLineHandle, gridUiStore } from './interaction';
 import { useGridGeometry } from './use-grid-geometry';
-
-const gridColors = { line: '#94a3b8', label: '#334155', bubble: '#ffffff' } as const;
 
 /** How far lines reach past the floor's content before their label bubbles. */
 const OVERHANG_PX = 24;
@@ -30,6 +28,7 @@ export function GridLayer({ ctx }: { ctx: CanvasContext }) {
   const { scale } = useRenderWindow();
   const editable = useEditorStore((s) => s.tool === GRID_TOOL);
   const dragged = useStore(gridUiStore, (s) => s.drag && `${s.drag.axis}${s.drag.index}`);
+  const colors = useCanvasColors().grid;
   const lines = useMemo(
     () => (grid ? AXES.map((axis) => ({ axis, lines: sortLines(gridLines(grid, axis)) })) : []),
     [grid],
@@ -46,6 +45,7 @@ export function GridLayer({ ctx }: { ctx: CanvasContext }) {
         scale={scale}
         editable={editable}
         faded={dragged === `${axis}${index}`}
+        colors={colors}
       />
     )),
   );
@@ -56,6 +56,7 @@ export function GridLineDraft({ ctx }: { ctx: CanvasContext }) {
   const { extent } = useGridGeometry(ctx.floorId);
   const { scale } = useRenderWindow();
   const drag = useStore(gridUiStore, (s) => s.drag);
+  const c = useCanvasColors();
   const label = useModelStore((s) => {
     const grid = s.model?.floors[ctx.floorId]?.data.grid;
     return drag && grid && sortLines(gridLines(grid, drag.axis))[drag.index]?.label;
@@ -70,7 +71,8 @@ export function GridLineDraft({ ctx }: { ctx: CanvasContext }) {
       extent={extent}
       scale={scale}
       editable={false}
-      color={canvasColors.selected}
+      color={c.selection.stroke}
+      colors={c.grid}
     />
   );
 }
@@ -84,6 +86,7 @@ const GridLineShape = memo(function GridLineShape({
   editable,
   faded = false,
   color,
+  colors,
 }: {
   axis: GridAxis;
   index: number;
@@ -93,6 +96,7 @@ const GridLineShape = memo(function GridLineShape({
   editable: boolean;
   faded?: boolean;
   color?: string;
+  colors: CanvasColors['grid'];
 }) {
   const over = OVERHANG_PX / scale;
   const radiusPx = Math.max(BUBBLE_RADIUS_PX, 4 + 3.5 * line.label.length);
@@ -106,7 +110,7 @@ const GridLineShape = memo(function GridLineShape({
     <>
       <Line
         points={[start.x, start.y, end.x, end.y]}
-        stroke={color ?? gridColors.line}
+        stroke={color ?? colors.line}
         strokeWidth={1}
         dash={DASH_PX}
         strokeScaleEnabled={false}
@@ -121,6 +125,7 @@ const GridLineShape = memo(function GridLineShape({
           radiusPx={radiusPx}
           label={line.label}
           color={color}
+          colors={colors}
           faded={faded}
           handleProps={editable ? handle(gridLineHandle, { axis, index, from: line.pos }) : null}
         />
@@ -142,6 +147,7 @@ function Bubble({
   radiusPx,
   label,
   color,
+  colors,
   faded,
   handleProps,
 }: {
@@ -149,6 +155,7 @@ function Bubble({
   radiusPx: number;
   label: string;
   color: string | undefined;
+  colors: CanvasColors['grid'];
   faded: boolean;
   handleProps: ReturnType<typeof handle> | null;
 }) {
@@ -161,8 +168,8 @@ function Bubble({
         x={center.x}
         y={center.y}
         sceneFunc={sceneFunc}
-        fill={gridColors.bubble}
-        stroke={color ?? gridColors.line}
+        fill={colors.bubble}
+        stroke={color ?? colors.line}
         strokeWidth={handleProps ? 2 : 1}
         strokeScaleEnabled={false}
         opacity={faded ? 0.4 : 1}
@@ -174,7 +181,7 @@ function Bubble({
         maxWidth={0}
         minWidthPx={Math.max(LABEL_WIDTH_PX, 2 * radiusPx)}
         fontSize={11}
-        fill={color ?? gridColors.label}
+        fill={color ?? colors.label}
       />
     </>
   );

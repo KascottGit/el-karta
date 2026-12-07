@@ -19,6 +19,8 @@ export const colorTokens = {
     /** Halo behind handles and labels so they read on any plan. */
     halo: pair('#ffffff', '#0a0a0a'),
     noticeBackground: pair('rgba(255, 255, 255, 0.95)', 'rgba(23, 23, 23, 0.95)'),
+    /** The dev-only test handle (`?test-handle`). */
+    devHandle: pair('#f97316', '#fb923c'),
   },
   selection: {
     stroke: pair('#2563eb', '#60a5fa'),
@@ -52,7 +54,12 @@ export const colorTokens = {
     bubble: pair('#ffffff', '#18181b'),
   },
   background: {
-    handle: pair('#ea580c', '#fb923c'),
+    /** The scale measurement's line, ends and label. */
+    measure: pair('#ea580c', '#fb923c'),
+    /** See-through, so the plan under a measurement end stays visible while placing it. */
+    measureEnd: pair('rgba(255, 255, 255, 0.3)', 'rgba(24, 24, 27, 0.3)'),
+    /** Drawn over the plan image at `1 - brightness` to dim it in dark mode (never inverted). */
+    dim: pair('#000000', '#000000'),
   },
   handle: {
     move: pair('#2563eb', '#60a5fa'),
@@ -84,6 +91,18 @@ export const colorTokens = {
     groundLight: pair('#94a3b8', '#27272a'),
   },
 } as const;
+
+/**
+ * The fill of hit-only shapes. Konva draws them in their own hit colour, never on screen, but a
+ * shape needs some fill to be hit at all.
+ */
+export const HIT_FILL = '#000000';
+
+/** `#rrggbb` with an alpha, for translucent fills. */
+export function withAlpha(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${String((n >> 16) & 255)}, ${String((n >> 8) & 255)}, ${String(n & 255)}, ${String(alpha)})`;
+}
 
 type Resolve<T> = T extends Pair ? string : { readonly [K in keyof T]: Resolve<T[K]> };
 export type CanvasColors = Resolve<typeof colorTokens>;

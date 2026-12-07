@@ -1,8 +1,7 @@
 import type { Device, FloorRecord, Id, Issue } from '@el-karta/core';
-import { issueColors } from '@/features/floorplan/canvas/theme';
 import { floorIssues } from '@/features/floorplan/validation/floor-issues';
 import { worstSeverity } from '@/features/floorplan/validation/severity';
-import { deviceAppearance } from './appearance';
+import { deviceAppearance, type DeviceTint } from './appearance';
 
 /** Validator codes about a device: its placement and the room and zone it refers to. */
 export const DEVICE_ISSUE_CODES = [
@@ -47,11 +46,8 @@ export function deviceIssues(floor: FloorRecord): ReadonlyMap<Id, readonly Devic
   return byDevice;
 }
 
-/** A device's colour on the plan: its worst issue's, or its appearance's. */
-export const deviceColor = (
+/** What a device is drawn in, on the plan and in 3D: its worst issue's colour, or its own. */
+export const deviceTint = (
   issues: ReadonlyMap<Id, readonly DeviceIssue[]>,
   device: Pick<Device, 'id' | 'domain' | 'type'>,
-): string => {
-  const severity = worstSeverity(issues.get(device.id));
-  return severity ? issueColors[severity] : deviceAppearance(device).color;
-};
+): DeviceTint => worstSeverity(issues.get(device.id)) ?? deviceAppearance(device).tone;

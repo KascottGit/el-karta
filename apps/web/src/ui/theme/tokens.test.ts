@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from './contrast';
 import { HANDLE_LOOK } from './handles';
-import { canvasColorsFor } from './tokens';
+import { canvasColorsFor, withAlpha } from './tokens';
 import { resolveTheme } from './theme-store';
 
 const THEMES = ['light', 'dark'] as const;
@@ -38,6 +38,50 @@ describe('theme', () => {
     ]) {
       expect(contrastRatio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it.each(THEMES)('keeps every device type and suggestion tier readable in %s (3:1)', (theme) => {
+    const c = canvasColorsFor(theme);
+    const bg = c.canvas.background;
+    // In light mode a few marks keep their pre-M9e colours below 3:1 (ceiling lights, warnings,
+    // zone outlines, grid lines); they are drawn with an outline or dash, and dark mode is held to it.
+    const lightExceptions = new Set([
+      c.device.ceilingLight,
+      c.issue.warning,
+      c.area.zoneStroke,
+      c.grid.line,
+    ]);
+    const tones = Object.entries(c.device).filter(([k]) => k !== 'markerStroke');
+    for (const fg of [
+      ...tones.map(([, v]) => v),
+      ...Object.values(c.suggestion),
+      c.issue.warning,
+      c.area.zoneStroke,
+      c.grid.label,
+      c.background.measure,
+    ]) {
+      if (theme === 'light' && lightExceptions.has(fg)) continue;
+      expect(contrastRatio(fg, bg), `${fg} on ${bg}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it.each(THEMES)('keeps suggestions apart from selection and issues in %s', (theme) => {
+    const c = canvasColorsFor(theme);
+    const marks = [...Object.values(c.suggestion), c.selection.stroke, ...Object.values(c.issue)];
+    expect(new Set(marks).size).toBe(marks.length);
+  });
+
+  it('resolves each theme once, with its own canvas, wall and scene colours', () => {
+    const light = canvasColorsFor('light');
+    const dark = canvasColorsFor('dark');
+    expect(dark.canvas.background).not.toBe(light.canvas.background);
+    expect(dark.scene.background).not.toBe(light.scene.background);
+    expect(dark.wall.fill).not.toBe(light.wall.fill);
+    expect(canvasColorsFor('dark')).toBe(dark);
+  });
+
+  it('adds an alpha to a hex colour', () => {
+    expect(withAlpha('#2563eb', 0.25)).toBe('rgba(37, 99, 235, 0.25)');
   });
 
   it.each(THEMES)('tells handle actions apart in %s', (theme) => {

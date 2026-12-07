@@ -3,7 +3,7 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Line, Shape } from 'react-konva';
 import { selectable } from '@/features/floorplan/canvas/hit';
-import { canvasColors } from '@/features/floorplan/canvas/theme';
+import { withAlpha } from '@/ui/theme/tokens';
 import { markerSprite } from './marker-sprites';
 import { FOOTPRINT_ALPHA, OUTLINE_PX, SELECTED_OUTLINE_PX, type MarkerGroup } from './marker-style';
 
@@ -30,7 +30,10 @@ export const Markers = memo(function Markers({ groups }: { groups: readonly Mark
   return <Shape sceneFunc={sceneFunc} listening={false} perfectDrawEnabled={false} />;
 });
 
-/** A device drawn at its own size: its footprint, selectable unless `id` is left out. */
+/**
+ * A device drawn at its own size: its footprint, selectable unless `id` is left out. `color` is
+ * the selection colour when selected.
+ */
 export const Footprint = memo(function Footprint({
   id,
   corners,
@@ -48,19 +51,11 @@ export const Footprint = memo(function Footprint({
       {...(id === undefined ? { listening: false } : selectable('devices', id))}
       points={points}
       closed
-      fill={withAlpha(selected ? canvasColors.selected : color, FOOTPRINT_ALPHA)}
-      stroke={selected ? canvasColors.selected : color}
+      fill={withAlpha(color, FOOTPRINT_ALPHA)}
+      stroke={color}
       strokeWidth={selected ? SELECTED_OUTLINE_PX : OUTLINE_PX}
       strokeScaleEnabled={false}
       perfectDrawEnabled={false}
     />
   );
 });
-
-/** `#rrggbb` with an alpha channel, so a footprint's fill is translucent but its outline is not. */
-function withAlpha(hex: string, alpha: number): string {
-  const a = Math.round(alpha * 255)
-    .toString(16)
-    .padStart(2, '0');
-  return `${hex}${a}`;
-}

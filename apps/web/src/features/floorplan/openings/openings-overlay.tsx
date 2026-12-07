@@ -11,10 +11,10 @@ import {
 } from '@el-karta/core';
 import { Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { DEFAULT_TOOL, useEditorStore, type EditorState } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
-import { canvasColors } from '../canvas/theme';
 import { useWallsStore } from '../walls/walls-store';
 import { openingEdgeHandle } from './opening-handle';
 import { OpeningShape } from './opening-shape';
@@ -33,6 +33,7 @@ const EDGES: readonly OpeningEdge[] = ['start', 'end'];
  * edge handles of a selected opening.
  */
 export function OpeningsOverlay({ ctx }: { ctx: CanvasContext }) {
+  const colors = useCanvasColors();
   const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const preview = useOpeningsStore((s) =>
     s.preview?.floorId === ctx.floorId ? s.preview.opening : null,
@@ -62,14 +63,27 @@ export function OpeningsOverlay({ ctx }: { ctx: CanvasContext }) {
           wall={wall}
           opening={opening}
           look="plain"
+          colors={colors}
           listening={false}
         />
       ))}
       {previewWall && (
-        <OpeningShape wall={previewWall} opening={preview} look="preview" listening={false} />
+        <OpeningShape
+          wall={previewWall}
+          opening={preview}
+          look="preview"
+          colors={colors}
+          listening={false}
+        />
       )}
       {draggedWall && (
-        <OpeningShape wall={draggedWall} opening={dragged} look="selected" listening={false} />
+        <OpeningShape
+          wall={draggedWall}
+          opening={dragged}
+          look="selected"
+          colors={colors}
+          listening={false}
+        />
       )}
       <EdgeHandles ctx={ctx} />
     </>
@@ -86,6 +100,7 @@ const resizableId = (s: EditorState) => {
 
 /** A bar across the wall at each edge of the only selected opening, dragged to change its width. */
 function EdgeHandles({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
   const id = useEditorStore(resizableId);
   const scale = useEditorStore((s) => s.viewport.scale);
   const opening = useModelStore((s) =>
@@ -102,7 +117,7 @@ function EdgeHandles({ ctx }: { ctx: CanvasContext }) {
       key={edge}
       {...handle(openingEdgeHandle, { id: opening.id, edge })}
       points={edgeBar(wall, opening, edge, wall.thickness / 2 + ARM_PX / scale)}
-      stroke={canvasColors.selected}
+      stroke={c.selection.stroke}
       strokeWidth={EDGE_PX}
       lineCap="round"
       strokeScaleEnabled={false}

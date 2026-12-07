@@ -3,15 +3,16 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { HIT_FILL, useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '@/features/floorplan/editor-store';
 import { createCuller } from '@/features/floorplan/canvas/culling';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { selectable } from '@/features/floorplan/canvas/hit';
 import { selectedIds } from '@/features/floorplan/canvas/selection';
 import { useRenderWindow } from '@/features/floorplan/canvas/use-render-window';
-import { deviceAppearance, type MarkerShape } from './appearance';
+import { deviceAppearance, tintColor, type MarkerShape } from './appearance';
 import { useDraggedDevice, withoutDragged } from './device-drag';
-import { deviceColor, deviceIssues, type DeviceIssue } from './device-issues';
+import { deviceIssues, deviceTint, type DeviceIssue } from './device-issues';
 import { deviceMarks, markBounds, type DeviceMark } from './device-marks';
 import { Footprint, Markers } from './device-shapes';
 import { markerStyle, SELECTED_MARKER_PX, type MarkerGroup } from './marker-style';
@@ -20,8 +21,6 @@ import { markerSubpath } from './marker-path';
 const cullMarks = createCuller(markBounds);
 const NO_MARKS: readonly DeviceMark[] = [];
 const NO_ISSUES: ReadonlyMap<Id, readonly DeviceIssue[]> = new Map();
-// Any colour: hit shapes are drawn in their hit colour, never on screen.
-const HIT_FILL = '#000000';
 
 /**
  * Every device with a position as a small marker of constant screen size, and devices drawn at
@@ -44,7 +43,11 @@ export function DevicesLayer({ ctx }: { ctx: CanvasContext }) {
   const visible = useMemo(() => withoutDragged(culled, dragged), [culled, dragged]);
   const selected = useMemo(() => selectedIds(selection, 'devices'), [selection]);
 
-  const colorOf = useMemo(() => (mark: DeviceMark) => deviceColor(issues, mark.device), [issues]);
+  const c = useCanvasColors();
+  const colorOf = useMemo(
+    () => (mark: DeviceMark) => tintColor(c, deviceTint(issues, mark.device)),
+    [issues, c],
+  );
 
   const groups = useMemo(() => {
     const byKey = new Map<string, MarkerGroup>();
@@ -54,7 +57,7 @@ export function DevicesLayer({ ctx }: { ctx: CanvasContext }) {
       const key = `${look}|${shape}|${fill}`;
       const group = byKey.get(key);
       if (group) group.at.push(mark.at);
-      else byKey.set(key, { style: markerStyle(shape, fill, look), at: [mark.at] });
+      else byKey.set(key, { style: markerStyle(c, shape, fill, look), at: [mark.at] });
     };
     const chosen: DeviceMark[] = [];
     for (const mark of visible) {
@@ -65,7 +68,7 @@ export function DevicesLayer({ ctx }: { ctx: CanvasContext }) {
     // Selected markers come last, so they are drawn on top.
     for (const mark of chosen) add(mark, 'selected');
     return [...byKey.values()];
-  }, [visible, selected, colorOf]);
+  }, [visible, selected, colorOf, c]);
 
   // Memoized like `WallsLayer`'s, for the urgent render after a render window change.
   return useMemo(
@@ -77,7 +80,7 @@ export function DevicesLayer({ ctx }: { ctx: CanvasContext }) {
               key={mark.device.id}
               id={mark.device.id}
               corners={mark.footprint}
-              color={colorOf(mark)}
+              color={selected.has(mark.device.id) ? c.selection.stroke : colorOf(mark)}
               selected={selected.has(mark.device.id)}
             />
           ) : null,
@@ -95,7 +98,7 @@ export function DevicesLayer({ ctx }: { ctx: CanvasContext }) {
         )}
       </>
     ),
-    [visible, selected, colorOf, groups],
+    [visible, selected, colorOf, groups, c],
   );
 }
 

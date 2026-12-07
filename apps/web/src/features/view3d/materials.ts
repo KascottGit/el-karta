@@ -1,87 +1,91 @@
-import type { Opening } from '@el-karta/core';
-import {
-  DoubleSide,
-  LineBasicMaterial,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  type Material,
-} from 'three';
-import { canvasColors } from '@/features/floorplan/canvas/theme';
-import { wallColors } from '@/features/floorplan/walls/colors';
+import { DoubleSide, LineBasicMaterial, MeshBasicMaterial, MeshLambertMaterial } from 'three';
+import { canvasColorsFor, type CanvasColors } from '@/ui/theme/tokens';
 
-const colors = {
-  wall: '#f8fafc',
-  slab: '#cbd5e1',
-  door: '#b08968',
-  glass: '#7dd3fc',
-  background: '#f1f5f9',
-} as const;
+const gizmoMaterial = () =>
+  new MeshBasicMaterial({ transparent: true, depthTest: false, depthWrite: false });
 
-export const view3dBackground = colors.background;
+interface Materials {
+  wall: MeshLambertMaterial;
+  slab: MeshLambertMaterial;
+  device: MeshLambertMaterial;
+  opening: {
+    readonly door: MeshLambertMaterial;
+    readonly window: MeshLambertMaterial;
+    readonly passage: MeshBasicMaterial;
+  };
+  highlight: MeshBasicMaterial;
+  gizmo: MeshBasicMaterial;
+  gizmoActive: MeshBasicMaterial;
+  gizmoPlate: MeshBasicMaterial;
+  gizmoOutline: LineBasicMaterial;
+}
 
-const gizmoMaterial = (color: string) =>
-  new MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false });
+let shared: Materials | undefined;
+let painted: CanvasColors = canvasColorsFor('light');
 
-let shared:
-  | {
-      wall: MeshLambertMaterial;
-      slab: MeshLambertMaterial;
-      device: MeshLambertMaterial;
-      opening: Readonly<Record<Opening['kind'], Material>>;
-      highlight: MeshBasicMaterial;
-      gizmo: MeshBasicMaterial;
-      gizmoActive: MeshBasicMaterial;
-      gizmoPlate: MeshBasicMaterial;
-      gizmoOutline: LineBasicMaterial;
-    }
-  | undefined;
+function paint(m: Materials, c: CanvasColors) {
+  m.wall.color.set(c.scene.wall);
+  m.slab.color.set(c.scene.slab);
+  // Multiplied by each instance's own colour.
+  m.device.color.set(c.scene.device);
+  m.opening.door.color.set(c.scene.door);
+  m.opening.window.color.set(c.scene.glass);
+  m.highlight.color.set(c.selection.stroke);
+  m.gizmo.color.set(c.selection.stroke);
+  m.gizmoActive.color.set(c.snap);
+  // A face plate has the selection outline, like the 2D thickness grip.
+  m.gizmoPlate.color.set(c.handle.resize);
+  m.gizmoOutline.color.set(c.selection.stroke);
+}
 
-/** Materials shared by every floor; created once and never disposed. */
-export function materials() {
-  shared ??= {
-    wall: new MeshLambertMaterial({ color: colors.wall }),
-    // Pushed back, so the bottoms of walls standing on the slab win the depth test.
-    slab: new MeshLambertMaterial({
-      color: colors.slab,
-      side: DoubleSide,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
-    }),
-    // White, so each instance shows its own colour.
-    device: new MeshLambertMaterial({ color: '#ffffff' }),
-    opening: {
-      door: new MeshLambertMaterial({ color: colors.door }),
-      window: new MeshLambertMaterial({
-        color: colors.glass,
+/**
+ * Materials shared by every floor; created once and never disposed. A theme change recolours them
+ * in place (`paintMaterials`), so no mesh is rebuilt.
+ */
+export function materials(): Materials {
+  if (!shared) {
+    shared = {
+      wall: new MeshLambertMaterial(),
+      // Pushed back, so the bottoms of walls standing on the slab win the depth test.
+      slab: new MeshLambertMaterial({
+        side: DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      }),
+      device: new MeshLambertMaterial(),
+      opening: {
+        door: new MeshLambertMaterial(),
+        window: new MeshLambertMaterial({ transparent: true, opacity: 0.35, depthWrite: false }),
+        // Not drawn, but raycast: three.js skips invisible materials when rendering and never when
+        // raycasting, so a tap in a passage's gap picks it.
+        passage: new MeshBasicMaterial({ visible: false }),
+      },
+      highlight: new MeshBasicMaterial({
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.55,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      }),
+      // Drawn over everything, so a handle inside a wall or behind another can still be grabbed.
+      gizmo: gizmoMaterial(),
+      gizmoActive: gizmoMaterial(),
+      gizmoPlate: gizmoMaterial(),
+      gizmoOutline: new LineBasicMaterial({
+        transparent: true,
+        depthTest: false,
         depthWrite: false,
       }),
-      // Not drawn, but raycast: three.js skips invisible materials when rendering and never when
-      // raycasting, so a tap in a passage's gap picks it.
-      passage: new MeshBasicMaterial({ visible: false }),
-    },
-    highlight: new MeshBasicMaterial({
-      color: canvasColors.selected,
-      transparent: true,
-      opacity: 0.55,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
-    }),
-    // Drawn over everything, so a handle inside a wall or behind another can still be grabbed.
-    gizmo: gizmoMaterial(canvasColors.selected),
-    gizmoActive: gizmoMaterial(canvasColors.snap),
-    // A face plate is white with the selection outline, like the 2D thickness grip.
-    gizmoPlate: gizmoMaterial(wallColors.handle),
-    gizmoOutline: new LineBasicMaterial({
-      color: canvasColors.selected,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-    }),
-  };
+    };
+    paint(shared, painted);
+  }
   return shared;
+}
+
+/** Recolours the shared materials for a theme. */
+export function paintMaterials(c: CanvasColors) {
+  painted = c;
+  if (shared) paint(shared, c);
 }

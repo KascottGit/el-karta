@@ -1,11 +1,11 @@
 import { distance, imageToWorld, type Pt } from '@el-karta/core';
 import { useTranslation } from 'react-i18next';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { Circle, Group, Line } from 'react-konva';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
 import { ScreenLabel } from '../canvas/screen-label';
-import { canvasColors } from '../canvas/theme';
 import { useBackgroundImage } from './images';
 import { formatDecimal } from '../fields/numbers';
 import { imageCenter, imageCorners } from './plan-file';
@@ -16,15 +16,12 @@ const MOVE_RADIUS_PX = 14;
 const ROTATE_RADIUS_PX = 10;
 const ROTATE_STALK_PX = 40;
 const END_RADIUS_PX = 8;
-const HANDLE_FILL = '#ffffff';
-// See-through, so the plan under a measurement end stays visible while placing it precisely.
-const END_FILL = 'rgba(255, 255, 255, 0.3)';
-const MEASURE_COLOR = '#ea580c';
 
 const flat = (points: readonly Pt[]) => points.flatMap((p) => [p.x, p.y]);
 
 /** The image outline with move and rotate handles while the background tool is active. */
 export function BackgroundHandles({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
   const active = useEditorStore((s) => s.tool === BACKGROUND_TOOL);
   const scale = useEditorStore((s) => s.viewport.scale);
   const { background, placement } = useShownBackground(ctx.floorId);
@@ -45,7 +42,7 @@ export function BackgroundHandles({ ctx }: { ctx: CanvasContext }) {
       <Line
         points={flat(imageCorners(placement, size))}
         closed
-        stroke={canvasColors.selected}
+        stroke={c.selection.stroke}
         strokeWidth={1}
         strokeScaleEnabled={false}
         // With an unscaled stroke, Konva strokes in screen pixels, so the dash is in pixels too.
@@ -54,7 +51,7 @@ export function BackgroundHandles({ ctx }: { ctx: CanvasContext }) {
       />
       <Line
         points={flat([topMiddle, knob])}
-        stroke={canvasColors.selected}
+        stroke={c.selection.stroke}
         strokeWidth={1}
         strokeScaleEnabled={false}
         listening={false}
@@ -64,28 +61,28 @@ export function BackgroundHandles({ ctx }: { ctx: CanvasContext }) {
         x={knob.x}
         y={knob.y}
         radius={ROTATE_RADIUS_PX / scale}
-        fill={HANDLE_FILL}
-        stroke={canvasColors.selected}
+        fill={c.handle.resize}
+        stroke={c.selection.stroke}
         strokeWidth={2}
         strokeScaleEnabled={false}
       />
       <Group {...handle(moveHandle, payload)} x={center.x} y={center.y}>
         <Circle
           radius={MOVE_RADIUS_PX / scale}
-          fill={HANDLE_FILL}
-          stroke={canvasColors.selected}
+          fill={c.handle.resize}
+          stroke={c.selection.stroke}
           strokeWidth={2}
           strokeScaleEnabled={false}
         />
         <Line
           points={[-6 / scale, 0, 6 / scale, 0]}
-          stroke={canvasColors.selected}
+          stroke={c.selection.stroke}
           strokeWidth={2}
           strokeScaleEnabled={false}
         />
         <Line
           points={[0, -6 / scale, 0, 6 / scale]}
-          stroke={canvasColors.selected}
+          stroke={c.selection.stroke}
           strokeWidth={2}
           strokeScaleEnabled={false}
         />
@@ -97,6 +94,7 @@ export function BackgroundHandles({ ctx }: { ctx: CanvasContext }) {
 /** The scale measurement: a line with draggable ends and its length at the current scale. */
 export function ScaleMeasurement() {
   const { t } = useTranslation();
+  const c = useCanvasColors();
   const active = useEditorStore((s) => s.tool === SCALE_TOOL);
   const drawing = useEditorStore((s) => s.drawing);
   const scale = useEditorStore((s) => s.viewport.scale);
@@ -111,7 +109,7 @@ export function ScaleMeasurement() {
       {b && (
         <Line
           points={flat(ends)}
-          stroke={MEASURE_COLOR}
+          stroke={c.background.measure}
           strokeWidth={2}
           strokeScaleEnabled={false}
           listening={false}
@@ -126,8 +124,8 @@ export function ScaleMeasurement() {
           x={p.x}
           y={p.y}
           radius={END_RADIUS_PX / scale}
-          fill={END_FILL}
-          stroke={MEASURE_COLOR}
+          fill={c.background.measureEnd}
+          stroke={c.background.measure}
           strokeWidth={2}
           strokeScaleEnabled={false}
           listening={drawing.points.length === 2}
@@ -140,7 +138,7 @@ export function ScaleMeasurement() {
           offsetYPx={-16}
           maxWidth={0}
           minWidthPx={120}
-          fill={MEASURE_COLOR}
+          fill={c.background.measure}
         />
       )}
     </Group>

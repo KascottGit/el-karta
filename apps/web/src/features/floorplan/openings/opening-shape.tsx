@@ -3,24 +3,39 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { handle, nodeProps, selectable } from '../canvas/hit';
-import { canvasColors, issueColors } from '../canvas/theme';
+import type { CanvasColors } from '@/ui/theme/tokens';
 import { wallColors } from '../walls/colors';
 import { openingSlide } from './opening-handle';
 import { openingSymbol, type OpeningSymbol } from './symbol';
 
 export type OpeningLook = 'plain' | 'selected' | 'preview';
 
-const looks: Readonly<Record<OpeningLook, { gap: string; edge: string; line: string }>> = {
-  // The gap is drawn over the wall in the canvas background colour, edge included, so it also
-  // covers the wall's one-pixel outline.
-  plain: { gap: '#ffffff', edge: '#ffffff', line: wallColors.wall },
-  selected: {
-    gap: canvasColors.selectedFill,
-    edge: canvasColors.selected,
-    line: canvasColors.selected,
-  },
-  preview: { gap: wallColors.draft, edge: wallColors.draftLine, line: wallColors.draftLine },
-};
+interface Look {
+  gap: string;
+  edge: string;
+  line: string;
+  overhang: string;
+}
+
+function lookOf(c: CanvasColors, look: OpeningLook): Look {
+  const walls = wallColors(c);
+  const overhang = c.issue.error;
+  switch (look) {
+    // The gap is drawn over the wall in the canvas background colour, edge included, so it also
+    // covers the wall's one-pixel outline.
+    case 'plain':
+      return { gap: c.canvas.background, edge: c.canvas.background, line: walls.wall, overhang };
+    case 'selected':
+      return {
+        gap: c.selection.fill,
+        edge: c.selection.stroke,
+        line: c.selection.stroke,
+        overhang,
+      };
+    case 'preview':
+      return { gap: walls.draft, edge: walls.draftLine, line: walls.draftLine, overhang };
+  }
+}
 
 function path(context: Konva.Context, points: readonly number[]) {
   context.moveTo(points[0] ?? 0, points[1] ?? 0);
@@ -39,9 +54,8 @@ const DETAIL_PX = 8;
 // One canvas node per opening, since the large project has thousands: the gap, leaf, swing and
 // panes are drawn by hand, in pixel widths, rather than as separate Konva lines.
 const drawSymbol =
-  (symbol: OpeningSymbol, look: OpeningLook) => (context: Konva.Context, shape: Konva.Shape) => {
+  (symbol: OpeningSymbol, colors: Look) => (context: Konva.Context, shape: Konva.Shape) => {
     const px = 1 / shape.getAbsoluteScale().x;
-    const colors = looks[look];
     if (symbol.gap) {
       context.beginPath();
       path(context, symbol.gap);
@@ -55,7 +69,7 @@ const drawSymbol =
       context.beginPath();
       path(context, symbol.overhang);
       context.closePath();
-      stroke(context, issueColors.error, 2 * px);
+      stroke(context, colors.overhang, 2 * px);
     }
     if (symbol.width < DETAIL_PX * px) return;
     if (symbol.arc) {
@@ -93,15 +107,19 @@ export const OpeningShape = memo(function OpeningShape({
   wall,
   opening,
   look,
+  colors,
   listening = true,
 }: {
   wall: Wall;
   opening: Opening;
   look: OpeningLook;
+  /** From `useCanvasColors()` in the parent, so thousands of openings need no hook each. */
+  colors: CanvasColors;
   listening?: boolean;
 }) {
   const symbol = useMemo(() => openingSymbol(wall, opening), [wall, opening]);
-  const draw = useMemo(() => symbol && drawSymbol(symbol, look), [symbol, look]);
+  const resolved = useMemo(() => lookOf(colors, look), [colors, look]);
+  const draw = useMemo(() => symbol && drawSymbol(symbol, resolved), [symbol, resolved]);
   const hit = useMemo(() => symbol && hitGap(symbol.gap), [symbol]);
   if (!draw || !hit) return null;
   return (
@@ -109,8 +127,8 @@ export const OpeningShape = memo(function OpeningShape({
       {...nodeProps(selectable('openings', opening.id), handle(openingSlide, { id: opening.id }))}
       sceneFunc={draw}
       hitFunc={hit}
-      fill={looks[look].gap}
-      stroke={looks[look].edge}
+      fill={resolved.gap}
+      stroke={resolved.edge}
       strokeWidth={1}
       strokeScaleEnabled={false}
       hitStrokeWidth={8}

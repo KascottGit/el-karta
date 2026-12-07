@@ -1,9 +1,12 @@
 import { OPENING_KINDS, type Id } from '@el-karta/core';
 import { InstancedBufferAttribute, InstancedMesh, Mesh, type Object3D } from 'three';
+import type { CanvasColors } from '@/ui/theme/tokens';
 import { materials } from '../materials';
-import { instanceTemplate, type DeviceInstances } from './devices';
+import { instanceTemplate, paintInstances, type DeviceInstances } from './devices';
 import type { FloorMeshes } from './floor-meshes';
 import { instancesTarget, mergedTarget } from './pick';
+
+const instancesOf = new WeakMap<Object3D, DeviceInstances>();
 
 function instancedMesh(floorId: Id, instances: DeviceInstances): InstancedMesh {
   const mesh = new InstancedMesh(
@@ -15,6 +18,7 @@ function instancedMesh(floorId: Id, instances: DeviceInstances): InstancedMesh {
   mesh.instanceColor = new InstancedBufferAttribute(instances.colors, 3);
   mesh.computeBoundingSphere();
   mesh.userData['pick'] = instancesTarget(floorId, instances);
+  instancesOf.set(mesh, instances);
   return mesh;
 }
 
@@ -35,4 +39,17 @@ export function floorObjects(meshes: FloorMeshes): Object3D[] {
   const slabs = new Mesh(meshes.slabs.geometry, slab);
   slabs.userData['pick'] = mergedTarget(meshes.floorId, 'rooms', meshes.slabs);
   return [walls, openings, slabs, ...meshes.devices.map((d) => instancedMesh(meshes.floorId, d))];
+}
+
+/**
+ * Colours the device instances of a floor's objects for a theme. Only their colour buffers change:
+ * the geometry and the mesh cache stay as they are.
+ */
+export function paintFloorObjects(objects: readonly Object3D[], c: CanvasColors) {
+  for (const o of objects) {
+    const instances = instancesOf.get(o);
+    if (!instances || !(o instanceof InstancedMesh) || !o.instanceColor) continue;
+    paintInstances(instances, c);
+    o.instanceColor.needsUpdate = true;
+  }
 }

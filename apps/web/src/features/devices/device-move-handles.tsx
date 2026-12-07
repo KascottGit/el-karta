@@ -3,6 +3,7 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Shape } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { HIT_FILL } from '@/ui/theme/tokens';
 import { useEditorStore } from '@/features/floorplan/editor-store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { handle, nodeProps, selectable } from '@/features/floorplan/canvas/hit';
@@ -12,8 +13,6 @@ import { deviceMove, isMovableMarker } from './device-move';
 
 /** Screen radius of a selected marker's move handle; a little more than the marker itself. */
 const GRIP_PX = 12;
-// Any colour: hit shapes are drawn in their hit colour, never on screen.
-const HIT_FILL = '#000000';
 
 /**
  * A move handle on each selected wall or ceiling device's marker, which still selects on tap. It

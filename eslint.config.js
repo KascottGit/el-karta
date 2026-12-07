@@ -6,6 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import { boundaries } from './tooling/eslint/boundaries.js';
+import { colorLiterals } from './tooling/eslint/colors.js';
 
 export default defineConfig(
   globalIgnores([
@@ -67,5 +68,6 @@ export default defineConfig(
     rules: { 'no-console': 'off' },
   },
   ...boundaries,
+  ...colorLiterals,
   prettier,
 );

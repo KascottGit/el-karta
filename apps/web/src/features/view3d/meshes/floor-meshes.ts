@@ -1,6 +1,5 @@
 import { OPENING_KINDS, type FloorData, type FloorRecord, type Id } from '@el-karta/core';
 import { deviceIssues } from '@/features/devices/device-issues';
-import { issueColors } from '@/features/floorplan/canvas/theme';
 import { worstSeverity } from '@/features/floorplan/validation/severity';
 import { buildFloorGeometry } from '../geometry/floor';
 import type { FloorGeometry } from '../geometry/types';
@@ -35,10 +34,10 @@ function build(floor: FloorRecord): FloorMeshes {
       (piece) => OPENING_KINDS.indexOf(piece.kind),
     ),
     slabs: mergeSlabs(geometry.slabs),
-    devices: deviceInstances(geometry.devices, (t) => {
-      const severity = worstSeverity(issues.get(t.deviceId));
-      return severity ? issueColors[severity] : t.color;
-    }),
+    devices: deviceInstances(
+      geometry.devices,
+      (t) => worstSeverity(issues.get(t.deviceId)) ?? t.tone,
+    ),
   };
 }
 

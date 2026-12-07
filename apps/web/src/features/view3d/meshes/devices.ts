@@ -10,7 +10,8 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three';
-import type { MarkerShape } from '@/features/devices/appearance';
+import { tintColor, type DeviceTint, type MarkerShape } from '@/features/devices/appearance';
+import type { CanvasColors } from '@/ui/theme/tokens';
 import type { DeviceTransform } from '../geometry/types';
 import { toThree } from './merged';
 
@@ -22,7 +23,9 @@ export interface DeviceInstances {
   ids: readonly Id[];
   /** Column-major 4×4 matrices, one per instance, in floor-local three.js coordinates. */
   matrices: Float32Array;
-  /** RGB per instance. */
+  /** What each instance is drawn in; `paintInstances` resolves it for a theme. */
+  tints: readonly DeviceTint[];
+  /** RGB per instance, as last painted (black until then). */
   colors: Float32Array;
 }
 
@@ -73,10 +76,10 @@ function instanceMatrix(t: DeviceTransform, out: Matrix4): Matrix4 {
   return out.compose(position, rotation, scale);
 }
 
-/** One group of instances per shape, coloured by `colorOf`. */
+/** One group of instances per shape, tinted by `tintOf`. */
 export function deviceInstances(
   transforms: readonly DeviceTransform[],
-  colorOf: (t: DeviceTransform) => string,
+  tintOf: (t: DeviceTransform) => DeviceTint,
 ): DeviceInstances[] {
   const byShape = new Map<InstanceShape, DeviceTransform[]>();
   for (const t of transforms) {
@@ -86,14 +89,25 @@ export function deviceInstances(
     else byShape.set(shape, [t]);
   }
   const m = new Matrix4();
-  const c = new Color();
   return [...byShape].map(([shape, list]) => {
     const matrices = new Float32Array(list.length * 16);
-    const colors = new Float32Array(list.length * 3);
     list.forEach((t, i) => {
       instanceMatrix(t, m).toArray(matrices, i * 16);
-      c.set(colorOf(t)).toArray(colors, i * 3);
     });
-    return { shape, ids: list.map((t) => t.deviceId), matrices, colors };
+    return {
+      shape,
+      ids: list.map((t) => t.deviceId),
+      matrices,
+      tints: list.map(tintOf),
+      colors: new Float32Array(list.length * 3),
+    };
+  });
+}
+
+/** Writes each instance's colour for a theme into `colors`, in place. */
+export function paintInstances(instances: DeviceInstances, c: CanvasColors) {
+  const color = new Color();
+  instances.tints.forEach((tint, i) => {
+    color.set(tintColor(c, tint)).toArray(instances.colors, i * 3);
   });
 }

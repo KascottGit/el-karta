@@ -2,10 +2,11 @@ import type { Device, FloorData } from '@el-karta/core';
 import { useMemo } from 'react';
 import { Group } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
-import { deviceAppearance } from './appearance';
+import { deviceAppearance, tintColor, type DeviceTint } from './appearance';
 import { useDraggedDevice } from './device-drag';
-import { deviceColor, deviceIssues } from './device-issues';
+import { deviceIssues, deviceTint } from './device-issues';
 import type { DevicePreview } from './device-tool';
 import { deviceMark } from './device-marks';
 import { Footprint, Markers } from './device-shapes';
@@ -13,19 +14,21 @@ import { markerStyle } from './marker-style';
 
 /**
  * A device that is not (or not yet) where the model has it, such as a drag preview or where a tool
- * would place one: its marker or footprint in `color`, outlined as selected when `selected`.
+ * would place one: its marker or footprint in `tint`, outlined as selected when `selected`.
  */
 export function DeviceGhost({
   data,
   device,
-  color = deviceAppearance(device).color,
+  tint = deviceAppearance(device).tone,
   selected,
 }: {
   data: FloorData;
   device: Device;
-  color?: string | undefined;
+  tint?: DeviceTint | undefined;
   selected: boolean;
 }) {
+  const c = useCanvasColors();
+  const color = tintColor(c, tint);
   const mark = useMemo(() => deviceMark(data, device), [data, device]);
   const groups = useMemo(
     () =>
@@ -33,6 +36,7 @@ export function DeviceGhost({
         ? [
             {
               style: markerStyle(
+                c,
                 deviceAppearance(device).shape,
                 color,
                 selected ? 'selected' : 'plain',
@@ -41,13 +45,13 @@ export function DeviceGhost({
             },
           ]
         : [],
-    [mark, device, color, selected],
+    [mark, device, color, selected, c],
   );
   if (!mark) return null;
   return mark.footprint ? (
     <Footprint
       corners={mark.footprint}
-      color={deviceAppearance(device).color}
+      color={selected ? c.selection.stroke : tintColor(c, deviceAppearance(device).tone)}
       selected={selected}
     />
   ) : (
@@ -82,10 +86,10 @@ export function DevicePreviewGhost({
 export function DraggedDevice({ ctx }: { ctx: CanvasContext }) {
   const floor = useModelStore((s) => s.model?.floors[ctx.floorId]);
   const device = useDraggedDevice(ctx.floorId);
-  const color = useMemo(
-    () => (floor && device ? deviceColor(deviceIssues(floor), device) : undefined),
+  const tint = useMemo(
+    () => (floor && device ? deviceTint(deviceIssues(floor), device) : undefined),
     [floor, device],
   );
   if (!floor || !device) return null;
-  return <DeviceGhost data={floor.data} device={device} color={color} selected />;
+  return <DeviceGhost data={floor.data} device={device} tint={tint} selected />;
 }

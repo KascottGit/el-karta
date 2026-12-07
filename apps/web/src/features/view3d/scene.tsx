@@ -20,12 +20,13 @@ import {
 } from '@/features/floorplan/canvas/gestures';
 import { editorStore, useEditorStore } from '@/features/floorplan/editor-store';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { fitCamera } from './camera';
 import { setView3dDevHook } from './dev-hook';
 import { visibleFloors, useView3dStore } from './floor-visibility';
 import { stackedBounds } from './geometry/bounds';
 import { floorBases } from './geometry/stacking';
-import { materials } from './materials';
+import { materials, paintMaterials } from './materials';
 import {
   buildCounts,
   disposeFloorMeshes,
@@ -33,7 +34,7 @@ import {
   type FloorMeshes,
 } from './meshes/floor-meshes';
 import { highlightGeometry } from './meshes/highlight';
-import { floorObjects } from './meshes/objects';
+import { floorObjects, paintFloorObjects } from './meshes/objects';
 import { GizmoController } from './gizmos/controller';
 import { Gizmo } from './gizmos/gizmo';
 import { usePreviewData } from './gizmos/preview-store';
@@ -101,6 +102,12 @@ const FloorObject = memo(function FloorObject({
   const objects = useMemo(() => (meshes ? floorObjects(meshes) : []), [meshes]);
   const group = useRef<Group>(null);
   const invalidate = useThree((s) => s.invalidate);
+  const colors = useCanvasColors();
+
+  useLayoutEffect(() => {
+    paintFloorObjects(objects, colors);
+    invalidate();
+  }, [objects, colors, invalidate]);
 
   useLayoutEffect(() => {
     if (!meshes || !group.current) return;
@@ -344,10 +351,21 @@ export function Scene({
   const [registry] = useState(() => new SceneRegistry());
   const controlsRef = useRef<Controls>(null);
   const fittedRef = useRef(false);
+  const colors = useCanvasColors();
+  const invalidate = useThree((s) => s.invalidate);
+
+  useLayoutEffect(() => {
+    paintMaterials(colors);
+    invalidate();
+  }, [colors, invalidate]);
 
   return (
     <>
-      <hemisphereLight args={['#ffffff', '#94a3b8', 2]} />
+      <hemisphereLight
+        color={colors.scene.skyLight}
+        groundColor={colors.scene.groundLight}
+        intensity={2}
+      />
       <directionalLight position={[40, 80, 60]} intensity={1.6} />
       {visible.map((floor) => (
         <FloorObject

@@ -1,7 +1,8 @@
 import type { IssueSeverity } from '@el-karta/core';
-import { canvasColors, issueColors, suggestionStyle } from '@/features/floorplan/canvas/theme';
+import { suggestionStyle } from '@/features/floorplan/canvas/theme';
+import type { CanvasColors } from '@/ui/theme/tokens';
 
-export type ConfidenceTier = keyof typeof suggestionStyle.stroke;
+export type ConfidenceTier = keyof CanvasColors['suggestion'];
 
 /** A suggestion without a confidence counts as low, so it never looks surer than it is. */
 export function confidenceTier(confidence: number | undefined): ConfidenceTier {
@@ -12,17 +13,12 @@ export function confidenceTier(confidence: number | undefined): ConfidenceTier {
 
 /** Selection first, then the worst issue, then the confidence. */
 export function ghostColor(
+  c: CanvasColors,
   confidence: number | undefined,
   severity: IssueSeverity | null,
   selected: boolean,
 ): string {
-  if (selected) return canvasColors.selected;
-  if (severity) return issueColors[severity];
-  return suggestionStyle.stroke[confidenceTier(confidence)];
-}
-
-/** `#rrggbb` with an alpha, for translucent fills. */
-export function withAlpha(hex: string, alpha: number): string {
-  const n = Number.parseInt(hex.slice(1), 16);
-  return `rgba(${String((n >> 16) & 255)}, ${String((n >> 8) & 255)}, ${String(n & 255)}, ${String(alpha)})`;
+  if (selected) return c.selection.stroke;
+  if (severity) return c.issue[severity];
+  return c.suggestion[confidenceTier(confidence)];
 }
