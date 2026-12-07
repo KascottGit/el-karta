@@ -12,18 +12,21 @@ import {
   type Grid,
   type GridAxis,
 } from '@el-karta/core';
-import { X } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { Grid3x3, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
+import { IconButton } from '@/ui/icon-button';
 import { Input } from '@/ui/input';
-import { Label } from '@/ui/label';
+import { PanelSection } from '@/ui/panel-section';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import type { Rect } from '../canvas/rect';
 import { CommitInput } from '../fields/commit-input';
+import { Field, inputClass } from '../fields/field';
+import { DeleteButton } from '../fields/panel-actions';
 import { formatDecimal, parseDecimal } from '../fields/numbers';
 import { coveringLines, DEFAULT_SPACING, nextLinePos } from './defaults';
 import { editGrid, gridUiStore } from './interaction';
@@ -47,30 +50,27 @@ export function GridPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const grid = useModelStore((s) => s.model?.floors[ctx.floorId]?.data.grid);
   const content = useContentBounds(ctx.floorId);
-  const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1">
-        <h2 id={titleId} className="text-sm font-semibold">
-          {t('grid.title')}
-        </h2>
-        <PointerCell grid={grid} />
-      </div>
+    <PanelSection
+      icon={Grid3x3}
+      title={t('grid.title')}
+      summary={<PointerCell grid={grid} />}
+      actions={
+        grid && (
+          <DeleteButton
+            label={t('grid.remove')}
+            onDelete={() => {
+              editGrid(ctx.floorId, () => null);
+            }}
+          />
+        )
+      }
+    >
       {AXES.map((axis) => (
         <AxisLines key={axis} ctx={ctx} axis={axis} grid={grid} content={content} />
       ))}
       <EvenGridForm key={ctx.floorId} ctx={ctx} hasGrid={grid !== undefined} content={content} />
-      {grid && (
-        <Button
-          variant="destructive"
-          onClick={() => {
-            editGrid(ctx.floorId, () => null);
-          }}
-        >
-          {t('grid.remove')}
-        </Button>
-      )}
-    </section>
+    </PanelSection>
   );
 }
 
@@ -78,13 +78,13 @@ function PointerCell({ grid }: { grid: Grid | undefined }) {
   const { t } = useTranslation();
   const cell = useStore(gridUiStore, (s) => (s.pointer && grid ? gridCell(grid, s.pointer) : null));
   const hasPointer = useStore(gridUiStore, (s) => s.pointer !== null);
-  if (!grid) return <p className="text-sm text-muted-foreground">{t('grid.empty')}</p>;
+  if (!grid) return t('grid.empty');
   return (
-    <p className="text-sm text-muted-foreground" aria-live="polite">
+    <span aria-live="polite">
       {hasPointer
         ? t('grid.pointerCell', { cell: cell ?? t('grid.outside') })
         : t('grid.pointerHint')}
-    </p>
+    </span>
   );
 }
 
@@ -132,9 +132,7 @@ function AxisLines({
                 }}
               />
               <span className="text-sm text-muted-foreground">{t('fields.metres')}</span>
-              <Button
-                size="icon"
-                variant="ghost"
+              <IconButton
                 aria-label={t('grid.removeLine', { label: line.label })}
                 title={t('grid.removeLine', { label: line.label })}
                 onClick={() => {
@@ -142,13 +140,14 @@ function AxisLines({
                 }}
               >
                 <X />
-              </Button>
+              </IconButton>
             </li>
           ))}
         </ul>
       )}
       <div className="flex flex-wrap gap-2">
         <Button
+          className="h-11"
           variant="outline"
           onClick={() => {
             const fallback = rangeOf(content, axis)?.[0] ?? 0;
@@ -159,6 +158,7 @@ function AxisLines({
         </Button>
         {!isAutoLabelled(axis, lines) && (
           <Button
+            className="h-11"
             variant="ghost"
             onClick={() => {
               edit((g) => relabelGrid(g, axis));
@@ -221,32 +221,32 @@ function EvenGridForm({
   const x = parseAxis(form.x);
   const y = parseAxis(form.y);
   const valid = x !== null && y !== null && x.count + y.count > 0;
-  const idPrefix = useId();
 
   const field = (axis: GridAxis, key: keyof AxisForm, label: string) => {
-    const id = `${idPrefix}-${axis}-${key}`;
     const invalid = (key === 'count' ? parseCount : parseDecimal)(form[axis][key]) === null;
     return (
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
-          {label}
-        </Label>
-        <Input
-          id={id}
-          inputMode={key === 'count' ? 'numeric' : 'decimal'}
-          value={form[axis][key]}
-          aria-invalid={invalid}
-          onChange={(e) => {
-            setForm((f) => ({ ...f, [axis]: { ...f[axis], [key]: e.target.value } }));
-          }}
-        />
-      </div>
+      <Field label={label}>
+        {(id) => (
+          <Input
+            id={id}
+            className={inputClass}
+            inputMode={key === 'count' ? 'numeric' : 'decimal'}
+            value={form[axis][key]}
+            aria-invalid={invalid}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, [axis]: { ...f[axis], [key]: e.target.value } }));
+            }}
+          />
+        )}
+      </Field>
     );
   };
 
   return (
     <details open={!hasGrid} className="flex flex-col gap-2">
-      <summary className="cursor-pointer text-sm font-medium">{t('grid.even.title')}</summary>
+      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+        {t('grid.even.title')}
+      </summary>
       <form
         className="mt-2 flex flex-col gap-3"
         onSubmit={(e) => {
@@ -270,11 +270,12 @@ function EvenGridForm({
           </fieldset>
         ))}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={!valid}>
+          <Button type="submit" className="h-11" disabled={!valid}>
             {hasGrid ? t('grid.even.replace') : t('grid.even.create')}
           </Button>
           <Button
             type="button"
+            className="h-11"
             variant="outline"
             disabled={!content}
             onClick={() => {
@@ -303,8 +304,10 @@ export function SelectionCellPanel({ ctx }: { ctx: CanvasContext }) {
   );
   const shown = cells.slice(0, MAX_CELLS_SHOWN).join(', ');
   return (
-    <p className="text-sm text-muted-foreground">
-      {t('grid.selectionCell', {
+    <PanelSection
+      icon={Grid3x3}
+      title={t('grid.title')}
+      summary={t('grid.selectionCell', {
         cell:
           cells.length === 0
             ? t('grid.outside')
@@ -312,6 +315,6 @@ export function SelectionCellPanel({ ctx }: { ctx: CanvasContext }) {
               ? `${shown} …`
               : shown,
       })}
-    </p>
+    />
   );
 }

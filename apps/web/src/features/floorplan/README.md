@@ -116,12 +116,11 @@ A drag that starts on a handle goes to that handle, whichever tool is active. It
 
 A `Panel` shows in the side panel while `visible(editor, model)` holds. The side panel always lies over the canvas: a bottom sheet on phones and a floating card at the top right from `md` up, so the canvas and the 3D view never resize when a panel opens. Keep other controls over the canvas clear of the panel and the floating buttons above. An `Action` is a one-shot command with `run(ctx)` and an optional `enabled(editor, model)`, listed under "Mer". Both edit the model with `apply(edit)` like everything else.
 
-Fields that edit the model use `fields/`; `CheckboxField` is the one checkbox for session switches (snapping, "Lossa hörn"):
+Every panel renders one `PanelSection` (`ui/panel-section.tsx`, ADR 0012), a region named by its title:
 
-- `DecimalField` covers numbers. It takes a decimal comma and has options for a `unit`, an `optional` empty value and a `mixed` placeholder.
-- `CommitInput` covers other text.
-
-Both commit once, on Enter or blur, and only when the text changed.
+- **Header row:** the kind's icon (the tool's icon where there is one), the title (the item's kind, such as "Vägg" or "Vägguttag", or the tool's "Nya väggar"), a one-line `summary` in muted tabular numbers built with `fields/summary.ts` (`joinSummary`, `metresText`, `centimetresText`, `sizeText`, `areaText`; e.g. `wallSummary` gives "2,60 m · 15 cm · 2,40 m hög"), and `actions`. A selection panel's actions are `SelectionActions` (`fields/panel-actions.tsx`): delete, which removes the panel's items with `deleteItems` (the Delete key's `deleteSelection`, keeping other selected items), and "Avmarkera", which clears the selection. A tool panel has no close button (the toolbar switches tools); it may put the tool's one existing destructive action (remove the grid, remove the plan image) in the header as a `DeleteButton`. On a phone the sheet opens at peek, which shows exactly the first panel's header row, so put everything a person needs without dragging the sheet up there.
+- **Hint:** at most one per panel, the `hint` prop, shown right under the header as a one-sentence `Hint` that can be dismissed for good. A tool's "how to use it" hint always goes there, in the tool's panel; a tool without a panel has none. Validation issues, notices about the last tap and errors are not hints: show them in the body.
+- **Fields:** 44 px tall, from `fields/`. `Field` puts a label over any control; `FieldGrid` puts related fields three to a row (a wall's length, thickness and height; an opening's width, height and sill). `DecimalField` covers numbers: it takes a decimal comma, shows its `unit` inside the box and has options for an `optional` empty value and a `mixed` placeholder. `TextField` (on `CommitInput`) covers names. `SelectField` is the one native select (16 px text on phones, so iOS does not zoom the page). `CheckboxField` is the one switch for session settings (snapping, "Lossa hörn"): a full-width row, label left, switch right. Number and text fields commit once, on Enter or blur, and only when the text changed. Buttons in a panel are `h-11`.
 
 ## Input
 

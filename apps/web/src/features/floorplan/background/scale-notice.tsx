@@ -1,6 +1,7 @@
-import { Ruler } from 'lucide-react';
+import { Ruler, TriangleAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/ui/button';
+import { IconButton } from '@/ui/icon-button';
+import { PanelSection } from '@/ui/panel-section';
 import { editorStore } from '../editor-store';
 import { SCALE_TOOL } from './tools';
 
@@ -11,22 +12,22 @@ import { SCALE_TOOL } from './tools';
 export function ScaleNotice() {
   const { t } = useTranslation();
   return (
-    <section
+    <PanelSection
       role="status"
-      aria-label={t('background.estimated.title')}
-      className="flex flex-wrap items-center justify-between gap-2"
-    >
-      <p className="text-sm font-medium">{t('background.estimated.title')}</p>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          editorStore.getState().setTool(SCALE_TOOL);
-        }}
-      >
-        <Ruler aria-hidden />
-        {t('background.measure')}
-      </Button>
-    </section>
+      icon={TriangleAlert}
+      title={t('background.estimated.title')}
+      actions={
+        <IconButton
+          variant="floating"
+          aria-label={t('background.measure')}
+          title={t('background.measure')}
+          onClick={() => {
+            editorStore.getState().setTool(SCALE_TOOL);
+          }}
+        >
+          <Ruler />
+        </IconButton>
+      }
+    />
   );
 }

@@ -153,7 +153,7 @@ test.describe('on a phone', () => {
     expect((await desk())!.placement.rotation).toBe(90);
 
     // Resize in the panel.
-    const panel = page.getByRole('region', { name: 'Möbel', exact: true });
+    const panel = page.getByRole('region', { name: 'Skrivbord', exact: true });
     await expect(panel).toContainText('Skrivbord');
     const width = panel.getByLabel('Bredd');
     await expect(width).toHaveValue('1,4');

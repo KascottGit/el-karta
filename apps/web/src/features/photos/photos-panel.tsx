@@ -2,16 +2,16 @@ import { wallLength, type FloorData, type Id } from '@el-karta/core';
 import type { Attachment } from '@el-karta/data-supabase';
 import { useQueryClient } from '@tanstack/react-query';
 import { Camera, ImagePlus } from 'lucide-react';
-import { useId, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
-import { Label } from '@/ui/label';
+import { PanelSection } from '@/ui/panel-section';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { editorStore, useEditorStore } from '@/features/floorplan/editor-store';
 import { SUGGESTIONS_TOOL } from '@/features/suggestions/tool';
 import { formatDecimal } from '@/features/floorplan/fields/numbers';
-import { selectClass } from '@/features/floorplan/fields/select';
+import { SelectField } from '@/features/floorplan/fields/select-field';
 import { photoGroups } from './groups';
 import { PhotoThumbnail, PhotoViewer } from './photo-viewer';
 import { reanalysePhoto, uploadPhoto, usePhotos } from './photos-api';
@@ -71,9 +71,8 @@ function AnalysisStatus({
       </p>
       {analysis.step === 'done' && analysis.count > 0 && (
         <Button
-          size="sm"
           variant="outline"
-          className="self-start"
+          className="h-11 self-start"
           onClick={() => {
             editorStore.getState().setTool(SUGGESTIONS_TOOL);
           }}
@@ -83,9 +82,8 @@ function AnalysisStatus({
       )}
       {analysis.step === 'failed' && photo && (
         <Button
-          size="sm"
           variant="outline"
-          className="self-start"
+          className="h-11 self-start"
           onClick={() => void reanalysePhoto(queries, photo)}
         >
           {t('photos.analysis.retry')}
@@ -106,25 +104,18 @@ function RoomChoice({
   roomId: Id;
 }) {
   const { t } = useTranslation();
-  const id = useId();
   return (
-    <div className="grid gap-1">
-      <Label htmlFor={id}>{t('photos.takenIn')}</Label>
-      <select
-        id={id}
-        className={selectClass}
-        value={roomId}
-        onChange={(e) => {
-          chooseRoom(target.wallId, e.target.value);
-        }}
-      >
-        {target.rooms.map((r) => (
-          <option key={r.roomId} value={r.roomId}>
-            {data.rooms[r.roomId]?.name ?? r.roomId}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={t('photos.takenIn')}
+      value={roomId}
+      options={target.rooms.map((r) => ({
+        value: r.roomId,
+        label: data.rooms[r.roomId]?.name ?? r.roomId,
+      }))}
+      onChange={(value) => {
+        chooseRoom(target.wallId, value);
+      }}
+    />
   );
 }
 
@@ -155,14 +146,19 @@ function PickButtons({ disabled, onFile }: { disabled: boolean; onFile: (file: F
     />
   );
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid grid-cols-2 gap-2">
       {input(camera, 'photo-camera', true)}
       {input(picker, 'photo-file', false)}
-      <Button disabled={disabled} onClick={() => camera.current?.click()}>
+      <Button className="h-11" disabled={disabled} onClick={() => camera.current?.click()}>
         <Camera aria-hidden />
         {t('photos.take')}
       </Button>
-      <Button variant="outline" disabled={disabled} onClick={() => picker.current?.click()}>
+      <Button
+        className="h-11"
+        variant="outline"
+        disabled={disabled}
+        onClick={() => picker.current?.click()}
+      >
         <ImagePlus aria-hidden />
         {t('photos.pick')}
       </Button>
@@ -191,7 +187,6 @@ function groupTitle(
 export function PhotosPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const queries = useQueryClient();
-  const titleId = useId();
   const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const selection = useEditorStore((s) => s.selection);
   const upload = usePhotosStore((s) => s.upload);
@@ -218,13 +213,19 @@ export function PhotosPanel({ ctx }: { ctx: CanvasContext }) {
   const roomName = roomId ? (data.rooms[roomId]?.name ?? '') : '';
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h2 id={titleId} className="text-sm font-semibold">
-        {t('photos.name')}
-      </h2>
-      {target.kind === 'none' && (
-        <p className="text-sm text-muted-foreground">{t('photos.pickTarget')}</p>
-      )}
+    <PanelSection
+      icon={Camera}
+      title={t('photos.name')}
+      summary={
+        region &&
+        (target.kind === 'wall'
+          ? t('photos.ofWall', { room: roomName })
+          : t('photos.ofRoom', { room: roomName }))
+      }
+      hint={
+        target.kind === 'none' ? { id: 'photos.target', text: t('photos.pickTarget') } : undefined
+      }
+    >
       {target.kind === 'wall' && target.rooms.length === 0 && (
         <p className="text-sm text-muted-foreground">{t('photos.noRoom')}</p>
       )}
@@ -232,17 +233,10 @@ export function PhotosPanel({ ctx }: { ctx: CanvasContext }) {
         <RoomChoice data={data} target={target} roomId={roomId} />
       )}
       {region && (
-        <>
-          <p className="text-sm">
-            {target.kind === 'wall'
-              ? t('photos.ofWall', { room: roomName })
-              : t('photos.ofRoom', { room: roomName })}
-          </p>
-          <PickButtons
-            disabled={busy}
-            onFile={(file) => void uploadPhoto(queries, file, ctx.floorId, region)}
-          />
-        </>
+        <PickButtons
+          disabled={busy}
+          onFile={(file) => void uploadPhoto(queries, file, ctx.floorId, region)}
+        />
       )}
       <UploadStatus upload={upload} />
       <AnalysisStatus
@@ -272,6 +266,6 @@ export function PhotosPanel({ ctx }: { ctx: CanvasContext }) {
         );
       })}
       {shown && <PhotoViewer photo={shown} />}
-    </section>
+    </PanelSection>
   );
 }

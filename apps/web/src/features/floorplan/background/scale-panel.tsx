@@ -1,11 +1,14 @@
+import { Ruler } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
+import { PanelSection } from '@/ui/panel-section';
 import { editorStore, useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
+import { inputClass } from '../fields/field';
 import { parseDecimal } from '../fields/numbers';
 import { rescaleEdit, type RescaleOffer } from './rescale';
 import { ScaleInfo } from './scale-info';
@@ -14,7 +17,6 @@ import { applyMeasuredScale, BACKGROUND_TOOL } from './tools';
 /** Steps of the scale tool, and the real length of the measured distance. */
 export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
-  const titleId = useId();
   const lengthId = useId();
   const floorData = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const points = useEditorStore((s) => s.drawing?.points.length ?? 0);
@@ -28,6 +30,7 @@ export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
     <>
       <p className="text-sm">{t('background.measureNeedsBackground')}</p>
       <Button
+        className="h-11"
         variant="outline"
         onClick={() => {
           editorStore.getState().setTool(BACKGROUND_TOOL);
@@ -60,10 +63,10 @@ export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
         if (result) setText('');
       }}
     >
-      <p className="text-sm text-muted-foreground">{t('background.measureAdjust')}</p>
       <Label htmlFor={lengthId}>{t('background.realLength')}</Label>
       <Input
         id={lengthId}
+        className={inputClass}
         inputMode="decimal"
         autoComplete="off"
         placeholder={t('background.realLengthExample')}
@@ -79,15 +82,22 @@ export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
           {t('background.invalidLength')}
         </p>
       )}
-      <Button type="submit">{t('background.setScale')}</Button>
+      <Button type="submit" className="h-11">
+        {t('background.setScale')}
+      </Button>
     </form>
   );
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h2 id={titleId} className="font-semibold">
-        {t('background.scaleTool')}
-      </h2>
+    <PanelSection
+      icon={Ruler}
+      title={t('background.scaleTool')}
+      hint={
+        floorData?.background && points >= 2
+          ? { id: 'background.measure', text: t('background.measureAdjust') }
+          : undefined
+      }
+    >
       {floorData?.background && <ScaleInfo scale={floorData.scale} />}
       {offer && (
         <div
@@ -98,6 +108,7 @@ export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
           <p className="text-sm">{t('background.rescale.question')}</p>
           <div className="flex flex-wrap gap-2">
             <Button
+              className="h-11"
               onClick={() => {
                 modelStore.getState().apply(rescaleEdit(offer));
                 setRescale(null);
@@ -106,6 +117,7 @@ export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
               {t('background.rescale.apply')}
             </Button>
             <Button
+              className="h-11"
               variant="outline"
               onClick={() => {
                 setRescale(null);
@@ -117,6 +129,6 @@ export function ScalePanel({ ctx }: { ctx: CanvasContext }) {
         </div>
       )}
       {body}
-    </section>
+    </PanelSection>
   );
 }

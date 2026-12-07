@@ -5,18 +5,21 @@ import {
   type BackgroundPlacement,
   type FloorScale,
 } from '@el-karta/core';
-import { LoaderCircle, RotateCw, Ruler, Trash2, Upload } from 'lucide-react';
+import { ImageIcon, LoaderCircle, RotateCw, Ruler, Upload } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from 'zustand';
 import { modelStore } from '@/model/store';
 import { useResolvedTheme } from '@/ui/theme/theme-store';
 import { Button } from '@/ui/button';
+import { PanelSection } from '@/ui/panel-section';
 import { editorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { backgroundUi, type UploadStep } from './background-store';
 import { MIN_DARK_BRIGHTNESS, planDimmingStore, useDarkBrightness } from './dimming-store';
 import { DecimalField } from '../fields/decimal-field';
+import { FieldGrid } from '../fields/field';
+import { DeleteButton } from '../fields/panel-actions';
 import { readyImageSize, reloadImage, useBackgroundImage } from './images';
 import type { PdfFile } from './pdf';
 import { PLAN_FILE_ACCEPT } from './plan-file';
@@ -31,17 +34,36 @@ const THUMBNAIL_PX = 240;
 /** Upload, page choice, opacity, position, rotation and scale of the floor's plan image. */
 export function BackgroundPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
-  const titleId = useId();
   const upload = useStore(backgroundUi, (s) => s.upload);
   const { background, scale, placement } = useShownBackground(ctx.floorId);
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = ['reading', 'rendering', 'uploading'].includes(upload.step);
 
   return (
-    <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h2 id={titleId} className="font-semibold">
-        {t('background.title')}
-      </h2>
+    <PanelSection
+      icon={ImageIcon}
+      title={t('background.title')}
+      summary={
+        background?.pdfPage !== undefined && t('background.pdfPage', { page: background.pdfPage })
+      }
+      actions={
+        background && (
+          <DeleteButton
+            label={t('background.remove')}
+            onDelete={() => {
+              modelStore
+                .getState()
+                .apply(combine(setBackground(ctx.floorId, null), setScale(ctx.floorId, null)));
+            }}
+          />
+        )
+      }
+      hint={
+        background
+          ? { id: 'background.place', text: t('background.placeHint') }
+          : { id: 'background.upload', text: t('background.empty') }
+      }
+    >
       <input
         ref={fileInput}
         type="file"
@@ -61,8 +83,8 @@ export function BackgroundPanel({ ctx }: { ctx: CanvasContext }) {
         <PdfPagePicker pdf={upload.pdf} ctx={ctx} />
       ) : (
         <>
-          {!background && <p className="text-sm text-muted-foreground">{t('background.empty')}</p>}
           <Button
+            className="h-11"
             variant={background ? 'outline' : 'default'}
             disabled={busy}
             onClick={() => fileInput.current?.click()}
@@ -76,12 +98,11 @@ export function BackgroundPanel({ ctx }: { ctx: CanvasContext }) {
         <BackgroundSettings
           ctx={ctx}
           attachmentId={background.attachmentId}
-          pdfPage={background.pdfPage}
           placement={placement}
           scale={scale}
         />
       )}
-    </section>
+    </PanelSection>
   );
 }
 
@@ -146,7 +167,7 @@ function PdfPagePicker({ pdf, ctx }: { pdf: PdfFile; ctx: CanvasContext }) {
           </li>
         ))}
       </ul>
-      <Button variant="ghost" onClick={cancelUpload}>
+      <Button className="h-11" variant="ghost" onClick={cancelUpload}>
         {t('common.cancel')}
       </Button>
     </div>
@@ -156,13 +177,11 @@ function PdfPagePicker({ pdf, ctx }: { pdf: PdfFile; ctx: CanvasContext }) {
 function BackgroundSettings({
   ctx,
   attachmentId,
-  pdfPage,
   placement,
   scale,
 }: {
   ctx: CanvasContext;
   attachmentId: string;
-  pdfPage: number | undefined;
   placement: BackgroundPlacement;
   scale: FloorScale | undefined;
 }) {
@@ -183,11 +202,6 @@ function BackgroundSettings({
 
   return (
     <div className="flex flex-col gap-3">
-      {pdfPage !== undefined && (
-        <p className="text-sm text-muted-foreground">
-          {t('background.pdfPage', { page: pdfPage })}
-        </p>
-      )}
       {image?.status === 'loading' && (
         <p role="status" className="text-sm text-muted-foreground">
           {t('background.imageLoading')}
@@ -218,7 +232,7 @@ function BackgroundSettings({
           max={100}
           step={5}
           value={Math.round(opacity * 100)}
-          className="w-full accent-primary"
+          className="h-11 w-full accent-primary"
           onChange={(e) => {
             backgroundUi.setState({ opacity: Number(e.target.value) / 100 });
           }}
@@ -229,6 +243,7 @@ function BackgroundSettings({
       <div className="flex flex-col gap-2">
         <ScaleInfo scale={scale} />
         <Button
+          className="h-11"
           variant="outline"
           onClick={() => {
             editorStore.getState().setTool(SCALE_TOOL);
@@ -239,8 +254,7 @@ function BackgroundSettings({
         </Button>
       </div>
 
-      <p className="text-sm text-muted-foreground">{t('background.placeHint')}</p>
-      <div className="grid grid-cols-3 gap-2">
+      <FieldGrid>
         <DecimalField
           label={t('background.x')}
           unit={t('fields.metres')}
@@ -269,29 +283,17 @@ function BackgroundSettings({
           signed
           onCommit={rotate}
         />
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          onClick={() => {
-            rotate(placement.rotation + 90);
-          }}
-        >
-          <RotateCw aria-hidden />
-          {t('background.rotate90')}
-        </Button>
-        <Button
-          variant="destructive"
-          onClick={() => {
-            modelStore
-              .getState()
-              .apply(combine(setBackground(ctx.floorId, null), setScale(ctx.floorId, null)));
-          }}
-        >
-          <Trash2 aria-hidden />
-          {t('background.remove')}
-        </Button>
-      </div>
+      </FieldGrid>
+      <Button
+        className="h-11"
+        variant="outline"
+        onClick={() => {
+          rotate(placement.rotation + 90);
+        }}
+      >
+        <RotateCw aria-hidden />
+        {t('background.rotate90')}
+      </Button>
     </div>
   );
 }
@@ -313,7 +315,7 @@ function DarkBrightness() {
         max={100}
         step={5}
         value={percent}
-        className="w-full accent-primary"
+        className="h-11 w-full accent-primary"
         onChange={(e) => {
           planDimmingStore.getState().setDarkBrightness(Number(e.target.value) / 100);
         }}

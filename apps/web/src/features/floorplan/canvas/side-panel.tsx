@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BottomSheet } from '@/ui/sheet';
 import type { SheetSnap } from '@/ui/sheet-snap';
@@ -38,6 +38,11 @@ export function SidePanel({
     snap: 'peek',
   });
   if (sheet.opened !== opened) setSheet({ opened, snap: 'peek' });
+  const content = useRef<HTMLDivElement>(null);
+  // At peek only the first panel's header shows, so new contents start scrolled to the top.
+  useLayoutEffect(() => {
+    content.current?.parentElement?.scrollTo({ top: 0 });
+  }, [opened]);
 
   if (!visibleIds) return null;
   const visible = new Set(visibleIds.split(' '));
@@ -64,7 +69,9 @@ export function SidePanel({
       }}
       className="z-20"
     >
-      <div className="flex flex-col gap-4">{panels}</div>
+      <div ref={content} className="flex flex-col gap-4">
+        {panels}
+      </div>
     </BottomSheet>
   );
 }
