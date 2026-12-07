@@ -119,7 +119,9 @@ Done (review fixes included): all 15 panels on `PanelSection` (icon, title, summ
 - **Goal:** every panel on `PanelSection`, actions in the header, compact fields, one-line hints via `Hint`.
 - **Acceptance:** e2e: a room traced, a door added and an outlet placed on 390×844 touch with no page zoom and no horizontal scroll; every panel readable in both themes.
 
-### T4 – List pages and sign-in
+### T4 – List pages and sign-in — done
+
+Done (review fixes included): one `AppMenu` (`app/app-menu.tsx`) in the editor and a 48 px app header on every other page, no footer (safety note in the menu, and under the sign-in card); project cards with kind icons and an inline "Nytt projekt" form; floors grouped by building, the row opens the floor, rename/move/delete in a row menu with reasons for disabled items; share in a header popover; sign-in, unsaved-project notice and 404 on `PageNotice`; focus returned after rename, delete and closing forms (`useReturnFocus`). `e2e/mock-supabase.ts` + `pages.spec.ts` run the pages without the local stack (UI only; unmocked calls answer 501). **Not run here:** the local-stack specs (projects, tracing, ai-import, background, photos, facit-export); run `pnpm test:e2e` with the stack before the PR. Follow-ups: move `Field`/`inputClass`/`SelectField` to `ui/`, a shared `IconTile`; "last changed" on cards needs `updated_at` from `listProjects`.
 
 - **Depends on:** T1
 - **Touches:** `features/projects/{project-list-page,project-page,floor-manager,inline-rename,unsaved-project-notice}.tsx`, `features/auth/**` (UI only), `app/layout.tsx` (non-editor header), `i18n/sv.json`, `apps/web/e2e/projects.spec.ts`
