@@ -3,12 +3,12 @@ import { ChevronLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { AppMenu } from '@/app/app-menu';
 import { FloorSwitcher } from '@/features/projects/floor-switcher';
 import { iconButton } from '@/ui/icon-button';
 import { useToastOffset } from '@/ui/sonner';
 import { SegmentedControl, SegmentedItem } from '@/ui/toggle-group';
 import { useIsDesktop } from '@/ui/use-media-query';
-import { EditorMenu } from './editor-menu';
 import { SaveStatus } from './save/save-status';
 import { useViewMode, VIEW_MODES, type ViewMode } from './view-mode';
 
@@ -78,7 +78,7 @@ export function EditorTopBar({ backTo, floor }: { backTo: string; floor?: OpenFl
         <div className="flex-1" />
       )}
       <SaveStatus />
-      <EditorMenu />
+      <AppMenu />
     </header>
   );
 }

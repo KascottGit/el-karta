@@ -1,76 +1,46 @@
-import { SunMoon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useMatches } from 'react-router';
-import { useSession } from '@/features/auth/session-context';
-import { useSignOut } from '@/features/auth/use-sign-out';
-import { Button } from '@/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { IconButton } from '@/ui/icon-button';
-import { ThemeRadioGroup } from '@/ui/theme/theme-radio-group';
 import { cn } from '@/ui/utils';
+import { AppMenu } from './app-menu';
 import { isFullBleed } from './route-handle';
 
 export function AppLayout() {
   const fullBleed = useMatches().some((m) => isFullBleed(m.handle));
 
-  // The editor brings its own top bar and menu with this header's and footer's content. The
-  // header and footer are left out rather than the tree changed, so pages below keep their state.
+  // The editor brings its own top bar with the same menu. The header is left out rather than the
+  // tree changed, so pages below keep their state.
   return (
     <div className={cn('flex flex-col', fullBleed ? 'h-dvh overflow-hidden' : 'min-h-dvh')}>
       {!fullBleed && <AppHeader />}
-      <main className={fullBleed ? 'flex min-h-0 flex-1 flex-col' : 'flex-1 p-4'}>
+      <main
+        className={
+          fullBleed
+            ? 'flex min-h-0 flex-1 flex-col'
+            : 'flex flex-1 flex-col pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+        }
+      >
         <Outlet />
       </main>
-      {!fullBleed && <AppFooter />}
     </div>
   );
 }
 
+/** The list pages' top bar: the editor's height (ADR 0012), the app name home, and the app menu. */
 function AppHeader() {
   const { t } = useTranslation();
-  const { session } = useSession();
-  const signOut = useSignOut();
   return (
-    <header className="flex items-center gap-4 border-b px-4 py-3">
-      <Link to="/" className="font-semibold">
+    <header
+      data-testid="app-header"
+      className="sticky top-0 z-20 flex h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-1 border-b bg-background px-1 pt-[env(safe-area-inset-top)]"
+    >
+      <Link
+        to="/"
+        className="flex h-11 items-center rounded-xl px-3 text-base font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
         {t('app.name')}
       </Link>
-      {session && (
-        <nav className="text-sm text-muted-foreground">
-          <Link to="/">{t('nav.projects')}</Link>
-        </nav>
-      )}
-      <div className="ml-auto flex items-center gap-3">
-        {session && (
-          <span className="hidden text-sm text-muted-foreground sm:inline">
-            {session.user.email}
-          </span>
-        )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <IconButton aria-label={t('theme.label')}>
-              <SunMoon aria-hidden />
-            </IconButton>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <ThemeRadioGroup />
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {session && (
-          <Button variant="outline" size="sm" onClick={() => void signOut()}>
-            {t('auth.signOut')}
-          </Button>
-        )}
-      </div>
+      <div className="flex-1" />
+      <AppMenu />
     </header>
-  );
-}
-
-function AppFooter() {
-  const { t } = useTranslation();
-  return (
-    <footer className="border-t px-4 py-2 text-xs text-muted-foreground">
-      {t('app.safetyNote')}
-    </footer>
   );
 }

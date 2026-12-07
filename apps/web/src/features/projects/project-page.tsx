@@ -1,15 +1,20 @@
 import { RepositoryError } from '@el-karta/data-supabase';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { UserPlus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 import { z } from 'zod';
+import { Field, inputClass } from '@/features/floorplan/fields/field';
 import { SaveStatus } from '@/features/floorplan/save/save-status';
 import { Button } from '@/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
+import { IconButton } from '@/ui/icon-button';
 import { Input } from '@/ui/input';
-import { Label } from '@/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { FloorManager } from './floor-manager';
+import { PageHeader } from './page-header';
+import { PageNotice } from './page-notice';
+import { ProjectKindIcon } from './project-kind';
 import { useShareProject } from './queries';
 import { useLoadedProject } from './use-loaded-project';
 import { UnsavedProjectNotice } from './unsaved-project-notice';
@@ -20,21 +25,32 @@ export function ProjectPage() {
   const project = useLoadedProject(projectId);
   const { model, failed } = project;
 
-  if (failed) return <p className="text-destructive">{t('project.notFound')}</p>;
+  if (failed) {
+    return (
+      <PageNotice
+        message={t('project.notFound')}
+        primary={{ label: t('menu.projects'), to: '/' }}
+      />
+    );
+  }
   if (project.blockedBy) return <UnsavedProjectNotice project={project} />;
   if (!model) return <p className="text-muted-foreground">{t('common.loading')}</p>;
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <header className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold">{model.project.name}</h1>
-          <p className="text-sm text-muted-foreground">{t(`projectKind.${model.project.kind}`)}</p>
-        </div>
-        <SaveStatus />
-      </header>
+    <div className="mx-auto w-full max-w-2xl space-y-6">
+      <PageHeader
+        back={{ to: '/', label: t('menu.projects') }}
+        icon={<ProjectKindIcon kind={model.project.kind} />}
+        title={model.project.name}
+        summary={t(`projectKind.${model.project.kind}`)}
+        actions={
+          <>
+            <SaveStatus />
+            <ShareProject projectId={projectId} />
+          </>
+        }
+      />
       <FloorManager model={model} />
-      <ShareProject projectId={projectId} />
     </div>
   );
 }
@@ -49,6 +65,7 @@ const shareErrorKey = (error: Error) => {
 const ShareForm = z.object({ email: z.email() });
 type ShareForm = z.infer<typeof ShareForm>;
 
+/** Sharing is a project action, so it sits in the page header and opens its form in a popover. */
 function ShareProject({ projectId }: { projectId: string }) {
   const { t } = useTranslation();
   const share = useShareProject(projectId);
@@ -69,36 +86,55 @@ function ShareProject({ projectId }: { projectId: string }) {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('share.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <Popover
+      onOpenChange={(open) => {
+        if (!open) share.reset();
+      }}
+    >
+      <PopoverTrigger asChild>
+        <IconButton aria-label={t('share.title')}>
+          <UserPlus aria-hidden />
+        </IconButton>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-4">
         <form
-          className="space-y-4"
+          className="space-y-3"
+          aria-label={t('share.title')}
           onSubmit={(event) => void form.handleSubmit(onSubmit)(event)}
           noValidate
         >
-          <div className="space-y-2">
-            <Label htmlFor="share-email">{t('share.email')}</Label>
-            <Input
-              id="share-email"
-              type="email"
-              inputMode="email"
-              aria-invalid={form.formState.errors.email ? true : undefined}
-              {...form.register('email')}
-            />
-            <p className="text-sm text-muted-foreground">{t('share.hint')}</p>
-          </div>
-          {share.isSuccess && <p role="status">{t('share.done')}</p>}
+          <h2 className="text-base font-semibold">{t('share.title')}</h2>
+          <Field label={t('share.email')}>
+            {(id) => (
+              <Input
+                id={id}
+                type="email"
+                inputMode="email"
+                autoComplete="off"
+                className={inputClass}
+                aria-invalid={form.formState.errors.email ? true : undefined}
+                {...form.register('email')}
+              />
+            )}
+          </Field>
+          <p className="text-[13px] text-muted-foreground">{t('share.hint')}</p>
+          {share.isSuccess && (
+            <p role="status" className="text-sm">
+              {t('share.done')}
+            </p>
+          )}
           {share.isError && (
             <p className="text-sm text-destructive">{t(shareErrorKey(share.error))}</p>
           )}
-          <Button type="submit" disabled={form.formState.isSubmitting}>
+          <Button
+            type="submit"
+            className="h-11 w-full"
+            disabled={form.formState.isSubmitting || share.isPending}
+          >
             {t('share.submit')}
           </Button>
         </form>
-      </CardContent>
-    </Card>
+      </PopoverContent>
+    </Popover>
   );
 }

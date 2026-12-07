@@ -23,6 +23,7 @@ test('two people sign in with magic links, and a shared project shows up for the
   await signIn(editor, editorEmail);
   await expect(editor.getByText('Inga projekt ännu.')).toBeVisible();
 
+  await owner.getByRole('button', { name: 'Nytt projekt' }).click();
   await owner.getByLabel('Namn').fill(projectName);
   await owner.getByLabel('Typ av byggnad').selectOption('home');
   await owner.getByRole('button', { name: 'Skapa projekt' }).click();
@@ -30,14 +31,15 @@ test('two people sign in with magic links, and a shared project shows up for the
   await expect(owner.getByText('Plan 1')).toBeVisible();
   await expect(owner.getByText('0 enheter')).toBeVisible();
 
+  await owner.getByRole('button', { name: 'Dela projektet' }).click();
   const shareEmail = owner.getByLabel('E-post till den du vill dela med');
   await shareEmail.fill(`nobody-${run}@test.local`);
-  await owner.getByRole('button', { name: 'Dela' }).click();
+  await owner.getByRole('button', { name: 'Dela', exact: true }).click();
   await expect(
     owner.getByText('Ingen användare med den e-postadressen har loggat in ännu.'),
   ).toBeVisible();
   await shareEmail.fill(editorEmail);
-  await owner.getByRole('button', { name: 'Dela' }).click();
+  await owner.getByRole('button', { name: 'Dela', exact: true }).click();
   await expect(owner.getByRole('status').filter({ hasText: 'Projektet är delat.' })).toBeVisible();
 
   await editor.reload();

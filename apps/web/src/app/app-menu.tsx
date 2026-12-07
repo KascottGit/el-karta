@@ -14,8 +14,11 @@ import {
 import { IconButton } from '@/ui/icon-button';
 import { ThemeRadioGroup } from '@/ui/theme/theme-radio-group';
 
-/** The editor's "…" menu: theme, all projects, the account and sign-out, and the safety note. */
-export function EditorMenu() {
+/**
+ * The one app menu, in the editor's top bar and the header of every other page: theme, all
+ * projects, the account and sign-out, and the safety note (the only place it is shown).
+ */
+export function AppMenu() {
   const { t } = useTranslation();
   const { session } = useSession();
   const signOut = useSignOut();
