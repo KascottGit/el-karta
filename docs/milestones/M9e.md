@@ -87,7 +87,9 @@ Done (review fixes included): `EditorTopBar` (fixed 48 px + safe area) in every 
 - **Acceptance:** e2e on 390×844 and 1280×800: canvas and 3D bounding boxes identical across unsaved → saving → saved → failed (stub the repository to fail) → retry, and with a conflict; the header is 48 px in every state; the theme toggle switches and survives a reload; the safety note is reachable from the editor on a phone.
 - **Out of scope:** toolbar, panels, canvas colours.
 
-### T2 – Dark mode for the canvas and 3D
+### T2 – Dark mode for the canvas and 3D — done
+
+Done (review fixes included): every 2D and 3D colour from `ui/theme/tokens.ts` (light = the old literals; new tokens `canvas.devHandle`, `background.measure`/`measureEnd`/`dim`, shared `HIT_FILL` and `withAlpha`); devices and 3D geometry carry token names (`DeviceTone`, `DeviceTint`), so cached meshes are theme-independent and a switch repaints materials and instance colours in place (`builds()` unchanged, about 2–9 ms on the large project); plan dimming in dark mode (default 60 %, slider, per device, drawn `source-atop` so opacity and brightness stay independent); `--warning` CSS colour for DOM warnings; lint rule `tooling/eslint/colors.js` (no colour literals or `[#hex]` classes in `features/`). Known: four legacy light colours (ceiling light, warning, zone outline, grid line) are below 3:1 and listed as exceptions in `tokens.test.ts`; dimming on a real plan image is unit-tested only (no image in the synthetic projects). 1184 unit tests, 3D perf and 61 synthetic e2e pass.
 
 - **Depends on:** T0 (T1 for the toggle in e2e; can use the store directly)
 - **Touches:** `features/floorplan/canvas/theme.ts`, every feature `colors.ts`, `features/devices/{marker-style,appearance}.ts`, the Konva layers that hold hex values, `features/floorplan/canvas/editor-workspace.tsx` (`bg-white` only), `features/floorplan/background/{background-layer,background-panel}.tsx`, `features/view3d/{materials,scene}.ts(x)`, `ui/theme/tokens.ts` (values only), `eslint.config.js` (the rule), tests, e2e
