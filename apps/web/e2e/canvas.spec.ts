@@ -8,6 +8,7 @@ import {
   worldToPage,
   type Pt,
 } from './app-modules';
+import { actionItem } from './editor';
 
 /** Konva draws on the next animation frame, so wait until two screenshots agree. */
 async function settledScreenshot(locator: Locator) {
@@ -171,26 +172,27 @@ test('selecting a wall, deselecting it with Escape, deleting it with the keyboar
   page,
 }) => {
   const { canvas, box } = await openSmall(page);
-  const remove = page.getByRole('button', { name: 'Ta bort markerade' });
   const undo = page.getByRole('button', { name: 'Ångra' });
   const redo = page.getByRole('button', { name: 'Gör om' });
-  await expect(remove).toBeDisabled();
+  const selected = async () => (await readEditor(page)).selection;
+  await expect(await actionItem(page, 'Ta bort markerade')).toBeDisabled();
+  await page.keyboard.press('Escape');
   await expect(undo).toBeDisabled();
 
   // The small villa is fitted to the canvas, so its outer wall runs just inside the left padding.
   const before = await settledScreenshot(canvas);
   let x = box.x + 10;
-  for (; x < box.x + box.width / 2 && (await remove.isDisabled()); x += 2) {
+  for (; x < box.x + box.width / 2 && (await selected()) === 0; x += 2) {
     await page.mouse.click(x, box.y + box.height / 2);
   }
-  await expect(remove).toBeEnabled();
+  expect(await selected()).toBe(1);
   await page.keyboard.press('Escape');
-  await expect(remove).toBeDisabled();
+  await expect.poll(selected).toBe(0);
   await page.mouse.click(x - 2, box.y + box.height / 2);
-  await expect(remove).toBeEnabled();
+  await expect.poll(selected).toBe(1);
 
   await page.keyboard.press('Delete');
-  await expect(remove).toBeDisabled();
+  await expect.poll(selected).toBe(0);
   await expect(undo).toBeEnabled();
   const deleted = await settledScreenshot(canvas);
   expect(Buffer.compare(before, deleted)).not.toBe(0);

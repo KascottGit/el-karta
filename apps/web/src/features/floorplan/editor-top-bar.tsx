@@ -7,6 +7,7 @@ import { FloorSwitcher } from '@/features/projects/floor-switcher';
 import { iconButton } from '@/ui/icon-button';
 import { useToastOffset } from '@/ui/sonner';
 import { SegmentedControl, SegmentedItem } from '@/ui/toggle-group';
+import { useIsDesktop } from '@/ui/use-media-query';
 import { EditorMenu } from './editor-menu';
 import { SaveStatus } from './save/save-status';
 import { useViewMode, VIEW_MODES, type ViewMode } from './view-mode';
@@ -40,7 +41,9 @@ function ViewSwitch() {
   );
 }
 
-const EDITOR_TOAST_OFFSET = 'calc(16px + env(safe-area-inset-bottom))';
+const TOAST_OFFSET = 'calc(16px + env(safe-area-inset-bottom))';
+/** Above the phone's bottom toolbar (3.5rem over the safe area). */
+const TOOLBAR_TOAST_OFFSET = 'calc(3.5rem + 16px + env(safe-area-inset-bottom))';
 
 export interface OpenFloor {
   floorId: Id;
@@ -56,8 +59,8 @@ export interface OpenFloor {
  */
 export function EditorTopBar({ backTo, floor }: { backTo: string; floor?: OpenFloor }) {
   const { t } = useTranslation();
-  // Clears the phone's home indicator; the bottom toolbar will need more (T3).
-  useToastOffset(EDITOR_TOAST_OFFSET);
+  const desktop = useIsDesktop();
+  useToastOffset(floor && !desktop ? TOOLBAR_TOAST_OFFSET : TOAST_OFFSET);
   return (
     <header
       data-testid="editor-top-bar"

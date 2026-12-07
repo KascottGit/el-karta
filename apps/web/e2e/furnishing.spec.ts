@@ -7,7 +7,7 @@ import {
   worldToPage,
   type Pt,
 } from './app-modules';
-import { openSynthetic, viewModeItem } from './editor';
+import { openSynthetic, selectTool, viewModeItem } from './editor';
 import { fingerDrag } from './input';
 import { itemOnPage, view3dCanvas, view3dHighlighted } from './view3d';
 
@@ -103,7 +103,7 @@ test.describe('on a phone', () => {
     expect(spot).toBeDefined();
 
     // Place.
-    await tapButton(page, 'Möbel');
+    await selectTool(page, 'Möbel');
     const toolPanel = page.getByRole('region', { name: 'Ny möbel' });
     await expect(toolPanel).toBeVisible();
     await toolPanel.getByLabel('Typ').selectOption({ label: 'Skrivbord' });
@@ -124,7 +124,7 @@ test.describe('on a phone', () => {
     expect(await desk()).toBeUndefined();
     await tapButton(page, 'Gör om');
     expect(await desk()).toBeDefined();
-    await page.getByRole('button', { name: 'Markera', exact: true }).tap();
+    await selectTool(page, 'Markera');
     await page.touchscreen.tap(at.x, at.y);
     expect(await readSelection(page)).toEqual([{ collection: 'devices', id: placed.id }]);
 

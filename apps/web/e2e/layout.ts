@@ -32,3 +32,26 @@ export async function expectStableViewport(
   await action(check);
   await check('after the action');
 }
+
+/** The controls drawn over the canvas: the floating buttons and the side panel or sheet. */
+const overlays = (page: Page) =>
+  page.locator('[data-slot="floating-buttons"] > *, [aria-label="Egenskaper"]');
+
+/**
+ * Whether a page point is clear of the controls over the canvas, at least `margin` px from each,
+ * as they are laid out now: a tap or drag there reaches the canvas or the 3D view.
+ */
+export async function clearOfOverlays(page: Page, margin = 8) {
+  const found = await overlays(page).all();
+  const rects = (await Promise.all(found.map((l) => l.boundingBox()))).filter(
+    (b): b is Box => b !== null,
+  );
+  return (p: { x: number; y: number }) =>
+    rects.every(
+      (r) =>
+        p.x < r.x - margin ||
+        p.x > r.x + r.width + margin ||
+        p.y < r.y - margin ||
+        p.y > r.y + r.height + margin,
+    );
+}

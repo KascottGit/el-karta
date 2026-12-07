@@ -1,6 +1,7 @@
-import { expect, type Page } from '@playwright/test';
-import { worldToPage } from './app-modules';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { EXTENSION, EXTENSIONS, I18N, readEditor, worldToPage } from './app-modules';
 import { signIn } from './auth';
+import { touch } from './input';
 
 /** Opens a synthetic project in the editor and returns the plan-to-page conversion of its first view. */
 export async function openSynthetic(page: Page, size: 'small' | 'medium' | 'large', query = '') {
@@ -30,4 +31,106 @@ export const floorSwitcher = (page: Page) =>
 export async function switchFloor(page: Page, name: string) {
   await floorSwitcher(page).click();
   await page.getByRole('menuitemradio', { name, exact: true }).click();
+}
+
+/** Below `md` the editor has the phone layout: the bottom toolbar and the sheet. */
+export const isPhone = (page: Page) => (page.viewportSize()?.width ?? 1280) < 768;
+
+const press = (page: Page, target: Locator) => (isPhone(page) ? target.tap() : target.click());
+
+/** The editor's toolbar: above the canvas on a desktop, below it on a phone. */
+export const toolbar = (page: Page) => page.getByRole('toolbar', { name: 'Verktyg' });
+
+export interface RegisteredTool {
+  id: string;
+  /** The tool's Swedish label. */
+  name: string;
+  group: string;
+  /** The Swedish label of the tool's group: the phone toolbar button's name. */
+  groupName: string;
+  /** The group has its own button in the phone's bottom toolbar; else its tools are under "Mer". */
+  bar: boolean;
+}
+
+/** Every tool the editor registers, in toolbar order, read from the app itself. */
+export const registeredTools = (page: Page): Promise<RegisteredTool[]> =>
+  page.evaluate(
+    async ([extensionsUrl, extensionUrl, i18nUrl]) => {
+      type Tool = { id: string; label: string; group: string };
+      const { extensions } = (await import(/* @vite-ignore */ extensionsUrl)) as {
+        extensions: unknown[];
+      };
+      const { resolveExtensions, TOOL_GROUPS } = (await import(
+        /* @vite-ignore */ extensionUrl
+      )) as {
+        resolveExtensions: (e: unknown[]) => { tools: Tool[] };
+        TOOL_GROUPS: { id: string; bar: boolean }[];
+      };
+      const { default: i18n } = (await import(/* @vite-ignore */ i18nUrl)) as {
+        default: { t(key: string): string };
+      };
+      return resolveExtensions(extensions).tools.map((tool) => ({
+        id: tool.id,
+        name: i18n.t(tool.label),
+        group: tool.group,
+        groupName: i18n.t(`canvas.toolGroups.${tool.group}`),
+        bar: TOOL_GROUPS.find((g) => g.id === tool.group)?.bar ?? false,
+      }));
+    },
+    [EXTENSIONS, EXTENSION, I18N] as const,
+  );
+
+/** Holds a finger on `target` until its long press fires. */
+export async function longPress(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const cdp = await page.context().newCDPSession(page);
+  await touch(cdp, 'touchStart', [at]);
+  await page.waitForTimeout(650);
+  await touch(cdp, 'touchEnd', []);
+  await cdp.detach();
+}
+
+/**
+ * Activates a tool by its label and returns how many taps and long presses that took. On a desktop
+ * that is its toolbar button. On a phone it is the group's button when that shows the tool, else
+ * the tool in the group's list (a long press on the group's button) or under "Mer".
+ */
+export async function selectTool(page: Page, name: string): Promise<number> {
+  let gestures = 0;
+  const tap = async (target: Locator) => {
+    gestures++;
+    await target.tap();
+  };
+  if (!isPhone(page)) {
+    await toolbar(page).getByRole('button', { name, exact: true }).click();
+    return 1;
+  }
+  const tool = (await registeredTools(page)).find((t) => t.name === name);
+  if (!tool) throw new Error(`No tool named "${name}"`);
+  if (tool.bar) {
+    const button = toolbar(page).getByRole('button', { name: tool.groupName, exact: true });
+    if ((await button.getAttribute('data-tool')) === tool.id) {
+      if ((await readEditor(page)).tool !== tool.id) await tap(button);
+      return gestures;
+    }
+    gestures++;
+    await longPress(page, button);
+  } else {
+    await tap(toolbar(page).getByRole('button', { name: 'Mer', exact: true }));
+  }
+  await tap(page.getByRole('menuitemradio', { name, exact: true }));
+  await expect.poll(async () => (await readEditor(page)).tool).toBe(tool.id);
+  return gestures;
+}
+
+/** Opens "Mer" and returns an action's entry (every action but undo, redo and zoom to fit). */
+export async function actionItem(page: Page, name: string) {
+  await press(page, toolbar(page).getByRole('button', { name: 'Mer', exact: true }));
+  return page.getByRole('menuitem', { name, exact: true });
+}
+
+/** Runs an action from the "Mer" menu. */
+export async function runAction(page: Page, name: string) {
+  await press(page, await actionItem(page, name));
 }

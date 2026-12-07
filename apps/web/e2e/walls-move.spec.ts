@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readEditor, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, selectTool } from './editor';
 import { finger, mouse, type Input } from './input';
 import { faceStacks, stackFacing, zoomTo } from './walls-view';
 
@@ -134,7 +134,7 @@ async function moveRoomWall(page: Page, input: Input, area: (box: DOMRectLike) =
   expect(viewAfter.y - viewBefore.y).toBeCloseTo(50, 0);
 
   // The move-wall tool moves it without selecting it first.
-  await input.button('Flytta vägg');
+  await selectTool(page, 'Flytta vägg');
   toPage = await worldToPage(page);
   await input.drag(toPage(at), toPage(to));
   await expectMoved(page, before, wall);

@@ -1,7 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, type Pt } from './app-modules';
 import { finger, mouse, touch, type Input } from './input';
-import { gizmoHandleOnPage, view3dCanvas, type HandleName, type View3dItem } from './view3d';
+import { clearOfOverlays } from './layout';
+import {
+  gizmoHandleOnPage,
+  view3dBox,
+  view3dCanvas,
+  type HandleName,
+  type View3dItem,
+} from './view3d';
 
 interface Wall {
   id: string;
@@ -37,7 +44,10 @@ async function readFloor(page: Page) {
   return { floorId, walls, openings };
 }
 
-/** The part of the 3D canvas, in page pixels, that the floor menu and the side panel leave clear. */
+/**
+ * The part of the 3D canvas, in page pixels, that the floor menu, the floating buttons and the side
+ * panel leave clear.
+ */
 type Clear = (p: Pt) => boolean;
 
 /** Where the handles of the shown gizmo are, in page pixels, or null unless all are in `clear`. */
@@ -240,10 +250,11 @@ test('a window and a wall are moved and resized with gizmos in 3D with the mouse
   page,
 }) => {
   await page.goto('/dev/synthetic/small?view=3d');
-  await expect(view3dCanvas(page)).toBeVisible();
-  const box = (await view3dCanvas(page).boundingBox())!;
+  const box = await view3dBox(page);
   // Clear of the floor menu at the top left and the side panel at the top right.
+  const free = await clearOfOverlays(page);
   const clear: Clear = (p) =>
+    free(p) &&
     p.x > box.x + 20 &&
     p.x < box.x + box.width - 360 &&
     p.y > box.y + 70 &&
@@ -268,9 +279,10 @@ test('a window and a wall are moved and resized with gizmos in 3D with the mouse
 
 test('"Lossa hörn" detaches a wall’s corner sphere in 3D', async ({ page }) => {
   await page.goto('/dev/synthetic/small?view=3d');
-  await expect(view3dCanvas(page)).toBeVisible();
-  const box = (await view3dCanvas(page).boundingBox())!;
+  const box = await view3dBox(page);
+  const free = await clearOfOverlays(page);
   const clear: Clear = (p) =>
+    free(p) &&
     p.x > box.x + 20 &&
     p.x < box.x + box.width - 360 &&
     p.y > box.y + 70 &&
@@ -306,10 +318,11 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await page.goto('/dev/synthetic/small?view=3d');
-    await expect(view3dCanvas(page)).toBeVisible();
-    const box = (await view3dCanvas(page).boundingBox())!;
+    const box = await view3dBox(page);
     // Below the floor menu and above the bottom sheet that opens for the selection.
+    const free = await clearOfOverlays(page);
     const clear: Clear = (p) =>
+      free(p) &&
       p.x > box.x + 20 &&
       p.x < box.x + box.width - 20 &&
       p.y > box.y + 70 &&
@@ -334,9 +347,11 @@ test.describe('on a phone', () => {
 
     // A second finger landing on a handle during a pinch joins the pinch instead of grabbing it.
     const top = await gizmoHandleOnPage(page, 'top');
-    const spots = [0.15, 0.85].flatMap((fx) =>
-      [0.12, 0.3].map((fy) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy })),
-    );
+    const spots = [0.15, 0.85]
+      .flatMap((fx) =>
+        [0.12, 0.3].map((fy) => ({ x: box.x + box.width * fx, y: box.y + box.height * fy })),
+      )
+      .filter(free);
     const first = spots.reduce((p, q) => (dist(q, top) > dist(p, top) ? q : p));
     const away = { x: Math.sign(top.x - first.x), y: Math.sign(top.y - first.y) };
     await touch(cdp, 'touchStart', [first]);

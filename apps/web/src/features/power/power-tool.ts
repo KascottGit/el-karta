@@ -12,6 +12,7 @@ export const powerTool = deviceTool({
   label: 'power.tool',
   icon: PlugZap,
   group: 'devices',
+  primary: true,
   order: 41,
   shortcut: 'e',
   chosenType: () => powerType(powerStore.getState().type),
