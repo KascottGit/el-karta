@@ -15,6 +15,7 @@ export const photosTool: Tool = {
   id: PHOTOS_TOOL,
   label: 'photos.tool',
   icon: Camera,
+  group: 'capture',
   order: 93,
   shortcut: 'k',
   onTap: (p, ctx) => {

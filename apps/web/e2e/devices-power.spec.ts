@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, runAction, selectTool, viewModeItem } from './editor';
 import { deviceAt, type Device, type Wall } from './devices-fixtures';
 import { fingerDrag } from './input';
 import { itemOnPage, view3dCanvas } from './view3d';
@@ -121,7 +121,7 @@ test.describe('on a phone', () => {
     let toPage = await worldToPage(page);
 
     // An outlet: the tool, then a tap just off the wall face.
-    await tapButton(page, 'Elenhet');
+    await selectTool(page, 'Elenhet');
     const toolPanel = page.getByRole('region', { name: 'Ny elenhet' });
     await expect(toolPanel.getByLabel('Typ')).toHaveValue('outlet');
     const tapAt = toPage(add(spot.face(spot.start), spot.normal, 0.1));
@@ -153,7 +153,7 @@ test.describe('on a phone', () => {
     const marker = toPage(spot.face(spot.start));
     await page.touchscreen.tap(marker.x, marker.y);
     expect(await readSelection(page)).toEqual([{ collection: 'devices', id: outlet!.id }]);
-    await expect(page.getByRole('region', { name: 'Elenhet', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Vägguttag', exact: true })).toBeVisible();
     toPage = await worldToPage(page);
     const from = toPage(spot.face(spot.start));
     const to = toPage(spot.face(spot.end));
@@ -164,7 +164,7 @@ test.describe('on a phone', () => {
     expect(offsetOf(moved)).toBeCloseTo(spot.end, 1);
 
     // Delete, and undo.
-    await tapButton(page, 'Ta bort markerade');
+    await runAction(page, 'Ta bort markerade');
     expect((await readDevices(page))[outlet!.id]).toBeUndefined();
     await tapButton(page, 'Ångra');
     expect(offsetOf((await readDevices(page))[outlet!.id])).toBeCloseTo(spot.end, 1);
@@ -172,13 +172,13 @@ test.describe('on a phone', () => {
     // Raise it in the panel, and see it in 3D.
     const at = (await worldToPage(page))(spot.face(spot.end));
     await page.touchscreen.tap(at.x, at.y);
-    const panel = page.getByRole('region', { name: 'Elenhet', exact: true });
+    const panel = page.getByRole('region', { name: 'Vägguttag', exact: true });
     const height = panel.getByLabel('Höjd över golv');
     await expect(height).toHaveValue('0,25');
     await height.fill('1,2');
     await height.press('Enter');
     expect((await readDevices(page))[outlet!.id]?.placement).toMatchObject({ height: 1.2 });
-    await tapButton(page, '3D');
+    await viewModeItem(page, '3D').tap();
     await expect(view3dCanvas(page)).toBeVisible();
     const floorId = await page.evaluate(async (url) => {
       const { editorStore } = (await import(/* @vite-ignore */ url)) as {

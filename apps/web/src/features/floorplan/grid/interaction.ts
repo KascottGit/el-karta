@@ -94,6 +94,7 @@ export const gridTool: Tool = {
   id: GRID_TOOL,
   label: 'grid.tool',
   icon: Grid3x3,
+  group: 'setup',
   order: 70,
   shortcut: 'g',
   onHover: (p) => {

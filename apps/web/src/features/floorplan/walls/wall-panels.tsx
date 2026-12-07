@@ -1,17 +1,32 @@
-import { combine, removeSpaceItem, wallLength, type Wall } from '@el-karta/core';
+import { wallLength, type Wall } from '@el-karta/core';
+import {
+  BrickWall,
+  MoveHorizontal,
+  RulerDimensionLine,
+  Spline,
+  type LucideIcon,
+} from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
-import { editorStore, useEditorStore } from '../editor-store';
+import { PanelSection } from '@/ui/panel-section';
+import { WALL_HANDLE_MODES, type WallHandleMode } from '@/ui/theme/handles';
+import { SegmentedControl, SegmentedItem } from '@/ui/toggle-group';
+import { useIsDesktop } from '@/ui/use-media-query';
+import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { CheckboxField } from '../fields/checkbox-field';
 import { DecimalField } from '../fields/decimal-field';
+import { FieldGrid } from '../fields/field';
 import { formatDecimal, positive, sharedValue } from '../fields/numbers';
+import { SelectionActions } from '../fields/panel-actions';
+import { centimetresText } from '../fields/summary';
 import { hasJoinedEnd, MIN_WALL_LENGTH, putWalls, setLength } from './corner';
 import { IssueList } from '../validation/issue-list';
 import { summarizeIssues } from '../validation/issue-summary';
 import { wallIssues } from './wall-issues';
+import { wallSummary } from './wall-summary';
 import { WALL_THICKNESS, useWallsStore, wallsStore } from './walls-store';
 import { SnappingToggle } from '../snapping/snapping-toggle';
 
@@ -26,13 +41,17 @@ export function WallToolPanel() {
     { label: t('walls.exterior'), value: WALL_THICKNESS.exterior },
   ];
   return (
-    <section className="flex flex-col gap-3" aria-label={t('walls.newWalls')}>
-      <h2 className="text-sm font-semibold">{t('walls.newWalls')}</h2>
-      <div className="flex gap-2">
+    <PanelSection
+      icon={BrickWall}
+      title={t('walls.newWalls')}
+      summary={centimetresText(t, thickness)}
+      hint={{ id: 'walls.draw', text: t('walls.hint'), keys: t('walls.drawKeys') }}
+    >
+      <div className="grid grid-cols-2 gap-2">
         {presets.map(({ label, value }) => (
           <Button
             key={value}
-            size="sm"
+            className="h-11"
             variant={thickness === value ? 'default' : 'outline'}
             aria-pressed={thickness === value}
             onClick={() => {
@@ -54,27 +73,25 @@ export function WallToolPanel() {
         }}
       />
       <SnappingToggle />
-      <p className="hidden text-xs text-muted-foreground md:block">{t('walls.hint')}</p>
-      <p className="text-xs text-muted-foreground md:hidden">{t('walls.touchHint')}</p>
-    </section>
+    </PanelSection>
   );
 }
 
 /** A walls-session switch kept in `wallsStore`, such as "Lossa hörn". */
 function WallToggle({
   label,
-  hint,
+  title,
   value,
 }: {
   label: string;
-  hint: string;
+  title: string;
   value: 'detach' | 'symmetric';
 }) {
   const checked = useWallsStore((s) => s[value]);
   return (
     <CheckboxField
       label={label}
-      hint={hint}
+      title={title}
       checked={checked}
       onChange={(on) => {
         wallsStore.setState({ [value]: on });
@@ -83,19 +100,55 @@ function WallToggle({
   );
 }
 
-function DetachToggle() {
-  const { t } = useTranslation();
-  return <WallToggle label={t('walls.detach')} hint={t('walls.detachHint')} value="detach" />;
-}
+const MODE_ICONS: Readonly<Record<WallHandleMode, LucideIcon>> = {
+  move: MoveHorizontal,
+  thickness: RulerDimensionLine,
+  corners: Spline,
+};
 
-function SymmetricToggle() {
+/**
+ * Which handles the selected wall shows (decision 11): Flytta, Tjocklek or Hörn. `compact` is the
+ * icon-only version for the header row, which is all a phone's sheet shows at `peek`.
+ */
+function HandleModeControl({ compact }: { compact: boolean }) {
   const { t } = useTranslation();
+  const mode = useWallsStore((s) => s.mode);
   return (
-    <WallToggle label={t('walls.symmetric')} hint={t('walls.symmetricHint')} value="symmetric" />
+    <SegmentedControl
+      type="single"
+      value={mode}
+      aria-label={t('walls.handleMode.label')}
+      className={compact ? 'mr-1 h-12' : 'grid h-12 w-full grid-cols-3'}
+      onValueChange={(value) => {
+        const next = WALL_HANDLE_MODES.find((m) => m === value);
+        if (next) wallsStore.setState({ mode: next });
+      }}
+    >
+      {WALL_HANDLE_MODES.map((m) => {
+        const Icon = MODE_ICONS[m];
+        const label = t(`walls.handleMode.${m}`);
+        return compact ? (
+          <SegmentedItem
+            key={m}
+            value={m}
+            title={label}
+            className="flex min-w-11 items-center justify-center px-0"
+          >
+            <Icon aria-hidden className="size-5" />
+            <span className="sr-only">{label}</span>
+          </SegmentedItem>
+        ) : (
+          <SegmentedItem key={m} value={m} className="flex items-center justify-center gap-1.5">
+            <Icon aria-hidden className="size-4" />
+            {label}
+          </SegmentedItem>
+        );
+      })}
+    </SegmentedControl>
   );
 }
 
-/** Length, thickness, height, validation issues and delete for the selected walls. */
+/** Length, thickness, height, validation issues, delete and deselect for the selected walls. */
 export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const floor = useModelStore((s) => s.model?.floors[ctx.floorId]);
@@ -112,77 +165,91 @@ export function WallPropsPanel({ ctx }: { ctx: CanvasContext }) {
     [floor, walls],
   );
   const single = walls.length === 1 ? walls[0] : undefined;
+  const desktop = useIsDesktop();
   if (!floor || walls.length === 0) return null;
   const thickness = sharedValue(walls.map((w) => w.thickness));
   const height = sharedValue(walls.map((w) => w.height));
+  const joined = single !== undefined && hasJoinedEnd(floor.data.walls, single);
 
   const update = (change: (wall: Wall) => Wall) => {
     modelStore.getState().apply(putWalls(ctx.floorId, walls.map(change)));
   };
 
   return (
-    <section className="flex flex-col gap-3" aria-label={t('walls.properties')}>
-      <h2 className="text-sm font-semibold">
-        {single ? t('walls.properties') : t('walls.selectedCount', { count: walls.length })}
-      </h2>
-      {single && (
+    <PanelSection
+      icon={BrickWall}
+      title={single ? t('walls.properties') : t('walls.selectedCount', { count: walls.length })}
+      summary={wallSummary(t, walls, floor.data.height)}
+      hint={joined ? { id: 'walls.detach', text: t('walls.detachHint') } : undefined}
+      actions={
+        <>
+          {single && !desktop && <HandleModeControl compact />}
+          <SelectionActions
+            floorId={ctx.floorId}
+            items={walls.map((w) => ({ collection: 'walls', id: w.id }))}
+            deleteLabel={
+              single ? t('walls.delete') : t('walls.deleteMany', { count: walls.length })
+            }
+          />
+        </>
+      }
+    >
+      {single && desktop && <HandleModeControl compact={false} />}
+      <FieldGrid>
+        {single && (
+          <DecimalField
+            label={t('walls.length')}
+            unit={t('fields.metres')}
+            value={wallLength(single)}
+            digits={DIGITS}
+            accept={(length) => length >= MIN_WALL_LENGTH}
+            onCommit={(length) => {
+              const moved = setLength(floor.data.walls, single.id, length);
+              if (moved) modelStore.getState().apply(putWalls(ctx.floorId, moved));
+            }}
+          />
+        )}
         <DecimalField
-          label={t('walls.length')}
+          label={t('walls.thickness')}
           unit={t('fields.metres')}
-          value={wallLength(single)}
+          value={thickness.value}
+          mixed={thickness.mixed}
           digits={DIGITS}
-          accept={(length) => length >= MIN_WALL_LENGTH}
-          onCommit={(length) => {
-            const moved = setLength(floor.data.walls, single.id, length);
-            if (moved) modelStore.getState().apply(putWalls(ctx.floorId, moved));
+          accept={positive}
+          onCommit={(value) => {
+            update((w) => ({ ...w, thickness: value }));
           }}
         />
+        <DecimalField
+          label={t('walls.height')}
+          unit={t('fields.metres')}
+          value={height.value}
+          mixed={height.mixed}
+          placeholder={t('fields.inherited', { value: formatDecimal(floor.data.height, DIGITS) })}
+          digits={DIGITS}
+          accept={positive}
+          optional
+          onCommit={(value) => {
+            update((w) => {
+              const next = { ...w };
+              if (value === null) delete next.height;
+              else next.height = value;
+              return next;
+            });
+          }}
+        />
+      </FieldGrid>
+      {single && (
+        <WallToggle
+          label={t('walls.symmetric')}
+          title={t('walls.symmetricKeys')}
+          value="symmetric"
+        />
       )}
-      <DecimalField
-        label={t('walls.thickness')}
-        unit={t('fields.metres')}
-        value={thickness.value}
-        mixed={thickness.mixed}
-        digits={DIGITS}
-        accept={positive}
-        onCommit={(value) => {
-          update((w) => ({ ...w, thickness: value }));
-        }}
-      />
-      {single && <SymmetricToggle />}
-      <DecimalField
-        label={t('walls.height')}
-        unit={t('fields.metres')}
-        value={height.value}
-        mixed={height.mixed}
-        placeholder={t('walls.heightDefault')}
-        digits={DIGITS}
-        accept={positive}
-        optional
-        onCommit={(value) => {
-          update((w) => {
-            const next = { ...w };
-            if (value === null) delete next.height;
-            else next.height = value;
-            return next;
-          });
-        }}
-      />
-      {single && hasJoinedEnd(floor.data.walls, single) && <DetachToggle />}
+      {joined && (
+        <WallToggle label={t('walls.detach')} title={t('walls.detachKeys')} value="detach" />
+      )}
       <IssueList issues={issues} />
-      <Button
-        variant="destructive"
-        onClick={() => {
-          const ids = new Set(walls.map((w) => w.id));
-          modelStore
-            .getState()
-            .apply(combine(...walls.map((w) => removeSpaceItem(ctx.floorId, 'walls', w.id))));
-          const { selection: current, select } = editorStore.getState();
-          select(current.filter((s) => !(s.collection === 'walls' && ids.has(s.id))));
-        }}
-      >
-        {single ? t('walls.delete') : t('walls.deleteMany', { count: walls.length })}
-      </Button>
-    </section>
+    </PanelSection>
   );
 }

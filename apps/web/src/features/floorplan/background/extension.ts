@@ -52,7 +52,7 @@ export const backgroundExtension: EditorExtension = {
     },
     {
       id: 'scale-notice',
-      order: 1,
+      order: 97,
       visible: (editor, { model }) =>
         editor.tool !== SCALE_TOOL &&
         editor.floorId !== null &&

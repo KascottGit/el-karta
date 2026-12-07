@@ -8,7 +8,7 @@ import {
   TRUE_METRES_PER_PIXEL,
   unscaledImageToPage,
 } from './background';
-import { openNewProjectEditor } from './editor';
+import { floorSwitcher, openNewProjectEditor, selectTool, switchFloor } from './editor';
 
 interface TracedFloor {
   walls: Record<string, { id: string; a: Pt; b: Pt }>;
@@ -49,7 +49,7 @@ test('tracing a floor from a plan image: everything is kept after a reload', asy
   });
   const floorUrl = page.url();
 
-  await page.getByRole('button', { name: 'Bakgrund', exact: true }).click();
+  await selectTool(page, 'Bakgrund');
   await page.getByTestId('background-file').setInputFiles(fixture('plan.png'));
   await expect.poll(async () => (await readBackground(page)).image?.status).toBe('ready');
 
@@ -78,7 +78,7 @@ test('tracing a floor from a plan image: everything is kept after a reload', asy
   }
 
   // A tap on the first corner closes the loop and finishes.
-  await page.getByRole('button', { name: 'Vägg', exact: true }).click();
+  await selectTool(page, 'Vägg');
   for (const corner of [...CORNERS, CORNERS[0]!]) {
     const at = toPage(corner);
     await page.mouse.move(at.x, at.y, { steps: 4 });
@@ -86,17 +86,17 @@ test('tracing a floor from a plan image: everything is kept after a reload', asy
   }
   await expect.poll(async () => (await readTraced(page)).walls.length).toBe(4);
 
-  await page.getByRole('button', { name: 'Dörr', exact: true }).click();
+  await selectTool(page, 'Dörr');
   const doorAt = toPage({ x: 3, y: 1 });
   await page.mouse.move(doorAt.x, doorAt.y, { steps: 2 });
   await click(page, doorAt);
-  await page.getByRole('button', { name: 'Fönster', exact: true }).click();
+  await selectTool(page, 'Fönster');
   const windowAt = toPage({ x: 5, y: 2.5 });
   await page.mouse.move(windowAt.x, windowAt.y, { steps: 2 });
   await click(page, windowAt);
   await expect.poll(async () => (await readTraced(page)).openings.length).toBe(2);
 
-  await page.getByRole('button', { name: 'Fyll rum mellan väggar' }).click();
+  await selectTool(page, 'Fyll rum mellan väggar');
   await click(page, toPage({ x: 3, y: 2.5 }));
   const roomPanel = page.getByRole('region', { name: 'Rum', exact: true });
   await expect(roomPanel).toBeVisible();
@@ -112,28 +112,29 @@ test('tracing a floor from a plan image: everything is kept after a reload', asy
   expect(new Set(traced.openings.map((o) => o.wallId)).size).toBe(2);
 
   // Floors are added on the project page; the editor's floor switcher then appears.
-  await page.getByRole('link', { name: '← Till projektet' }).click();
+  await page.getByRole('link', { name: 'Till projektet' }).click();
   await page.getByRole('button', { name: 'Lägg till våning' }).click();
   await expect(page.getByRole('link', { name: /Plan 2/ })).toBeVisible();
   await page.getByRole('link', { name: /Plan 1/ }).click();
   await expect(page).toHaveURL(floorUrl);
-  const floorSwitcher = page.getByLabel('Våning', { exact: true });
-  await floorSwitcher.selectOption({ label: 'Plan 2' });
+  await switchFloor(page, 'Plan 2');
   await expect(page.getByRole('heading', { name: 'Plan 2', exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(floorUrl);
 
   await waitUntilSaved(page);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Plan 2', exact: true })).toBeVisible();
-  await expect(floorSwitcher.locator('option')).toHaveText(['Plan 2', 'Plan 1']);
-  await floorSwitcher.selectOption({ label: 'Plan 1' });
+  await floorSwitcher(page).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText(['Plan 2', 'Plan 1']);
+  await page.keyboard.press('Escape');
+  await switchFloor(page, 'Plan 1');
   await expect(page.getByRole('heading', { name: 'Plan 1', exact: true })).toBeVisible();
 
   await expect.poll(async () => (await readBackground(page)).image?.status).toBe('ready');
   const reloaded = await readBackground(page);
   expect(reloaded.background).toEqual(background);
   expect(reloaded.scale).toEqual(scale);
-  await page.getByRole('button', { name: 'Bakgrund', exact: true }).click();
+  await selectTool(page, 'Bakgrund');
   await expect(page.getByTestId('background-scale')).toContainText('1 bildpunkt = 8');
 
   const saved = await readTraced(page);
@@ -142,7 +143,7 @@ test('tracing a floor from a plan image: everything is kept after a reload', asy
   expect(saved.openings.map((o) => o.kind).sort()).toEqual(['door', 'window']);
   expect(saved.rooms).toEqual(traced.rooms);
 
-  await page.getByRole('button', { name: 'Markera', exact: true }).click();
+  await selectTool(page, 'Markera');
   await click(page, (await worldToPage(page))({ x: 3, y: 2.5 }));
   await expect(roomPanel.getByLabel('Namn')).toHaveValue('Kök');
   await expect(roomPanel.getByLabel('Typ av rum')).toHaveValue('kitchen');

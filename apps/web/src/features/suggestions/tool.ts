@@ -27,6 +27,7 @@ export const suggestionsTool: Tool = {
   id: SUGGESTIONS_TOOL,
   label: 'suggestions.tool',
   icon: Sparkles,
+  group: 'capture',
   order: 95,
   shortcut: 'a',
   onTap: (p, ctx) => {

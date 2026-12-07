@@ -14,7 +14,13 @@ import type { LucideIcon } from 'lucide-react';
 import { PaintBucket, Pentagon, SquareDashed } from 'lucide-react';
 import { modelStore } from '@/model/store';
 import { editorStore } from '../editor-store';
-import type { CanvasContext, CanvasPointer, MessageKey, Tool } from '../canvas/extension';
+import type {
+  CanvasContext,
+  CanvasPointer,
+  MessageKey,
+  Tool,
+  ToolGroup,
+} from '../canvas/extension';
 import { snapPointer, snapTolerance } from '../snapping/snapping';
 import { addArea, checkPolygon, polygonMessage, type AreaCollection } from './area-edits';
 import { areasUiStore, clearNotice, resetAreasPreview, showNotice } from './areas-ui-store';
@@ -78,6 +84,7 @@ export function polygonTool(spec: {
   collection: AreaCollection;
   label: MessageKey;
   icon: LucideIcon;
+  group: ToolGroup;
   order: number;
   shortcut: string;
 }): Tool {
@@ -109,6 +116,7 @@ export function polygonTool(spec: {
     id: spec.id,
     label: spec.label,
     icon: spec.icon,
+    group: spec.group,
     order: spec.order,
     shortcut: spec.shortcut,
     cursor: 'crosshair',
@@ -184,6 +192,7 @@ export const fillRoomTool: Tool = {
   id: 'fill-room',
   label: 'areas.tools.fillRoom',
   icon: PaintBucket,
+  group: 'areas',
   order: 21,
   shortcut: 'y',
   cursor: 'crosshair',
@@ -207,6 +216,7 @@ export const roomTool = polygonTool({
   collection: 'rooms',
   label: 'areas.tools.room',
   icon: Pentagon,
+  group: 'areas',
   order: 20,
   shortcut: 'r',
 });
@@ -216,6 +226,7 @@ export const zoneTool = polygonTool({
   collection: 'zones',
   label: 'areas.tools.zone',
   icon: SquareDashed,
+  group: 'areas',
   order: 22,
   shortcut: 'z',
 });

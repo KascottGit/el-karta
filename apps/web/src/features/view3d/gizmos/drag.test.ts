@@ -59,6 +59,21 @@ describe('wall gizmo', () => {
     expect(walls(drag.change(f.data, along(-0.95), free))[top.id]?.a.y).toBeCloseTo(0.95);
   });
 
+  it('says what a drag snapped to, for the label beside the handle', () => {
+    const { f, top } = lShape();
+    f.wall(pt(2.04, 1), pt(2.04, 3));
+    const drag = wallDrag(f.data, top, 'move-left');
+    expect(drag.change(f.data, along(-0.95), { snap: 0.1, round: true })?.snap).toBe('corner');
+    expect(drag.change(f.data, along(-0.5), { snap: 0.1, round: true })?.snap).toBeNull();
+    expect(drag.change(f.data, along(-0.95), free)?.snap).toBeNull();
+    // A thickness bar dragged onto a parallel wall's face snapped to a wall.
+    f.wall(pt(0, -0.5), pt(4, -0.5), { thickness: 0.2 });
+    const face = wallDrag(f.data, top, 'face-left');
+    // Its near face is 0.4 m out along the left normal; the bar starts on the left face.
+    const onto = 0.4 - top.thickness / 2 + 0.02;
+    expect(face.change(f.data, along(onto), { snap: 0.05, round: true })?.snap).toBe('wall');
+  });
+
   it('refuses a move that would leave a neighbour too short', () => {
     const { f, top } = lShape();
     expect(wallDrag(f.data, top, 'move-left').change(f.data, along(-3), free)).toBeNull();

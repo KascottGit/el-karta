@@ -11,7 +11,8 @@ import { modelStore } from '@/model/store';
 import { editorStore } from '@/features/floorplan/editor-store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { pointer, projectWith, pt, testCtx, wall } from '@/features/floorplan/walls/test-fixtures';
-import { deviceAppearance } from '@/features/devices/appearance';
+import { deviceAppearance, tintColor } from '@/features/devices/appearance';
+import { canvasColorsFor } from '@/ui/theme/tokens';
 import { deviceDragStore } from '@/features/devices/device-drag';
 import { deviceMove } from '@/features/devices/device-move';
 import { deviceTransforms } from '@/features/view3d/geometry/devices';
@@ -163,7 +164,11 @@ describe('power tool', () => {
 describe('power markers', () => {
   it('give every power type its own marker in 2D and 3D', () => {
     const looks = POWER_TYPES.map((type) => deviceAppearance({ domain: 'power', type }));
-    expect(new Set(looks.map((l) => `${l.shape}|${l.color}`)).size).toBe(POWER_TYPES.length);
+    for (const theme of ['light', 'dark'] as const) {
+      const c = canvasColorsFor(theme);
+      const keys = looks.map((l) => `${l.shape}|${tintColor(c, l.tone)}`);
+      expect(new Set(keys).size).toBe(POWER_TYPES.length);
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Id, Opening, Pt, Vec3 } from '@el-karta/core';
-import type { MarkerShape } from '@/features/devices/appearance';
+import type { DeviceTone, MarkerShape } from '@/features/devices/appearance';
 
 /**
  * A box in plan coordinates with z measured from the floor's surface (see `../README.md`).
@@ -36,7 +36,7 @@ export interface RoomSlab {
 export interface DeviceBox extends Box {
   kind: 'box';
   deviceId: Id;
-  color: string;
+  tone: DeviceTone;
   flagged: false;
 }
 
@@ -51,7 +51,7 @@ export interface DeviceMarker {
   position: Vec3;
   facing: Vec3;
   shape: MarkerShape;
-  color: string;
+  tone: DeviceTone;
   flagged: boolean;
 }
 

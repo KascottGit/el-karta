@@ -1,7 +1,8 @@
-import { Matrix4, Vector3 } from 'three';
+import { Color, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { DeviceBox, DeviceMarker } from '../geometry/types';
-import { deviceInstances, instanceTemplate } from './devices';
+import { canvasColorsFor } from '@/ui/theme/tokens';
+import { deviceInstances, instanceTemplate, paintInstances } from './devices';
 
 const furniture: DeviceBox = {
   kind: 'box',
@@ -9,7 +10,7 @@ const furniture: DeviceBox = {
   center: { x: 5, y: 3, z: 0.375 },
   size: { x: 1.6, y: 0.8, z: 0.75 },
   rotation: Math.PI / 2,
-  color: '#a16207',
+  tone: 'furnishing',
   flagged: false,
 };
 
@@ -19,27 +20,41 @@ const outlet: DeviceMarker = {
   position: { x: 1, y: 0.1, z: 0.3 },
   facing: { x: 0, y: 1, z: 0 },
   shape: 'circle',
-  color: '#ea580c',
+  tone: 'outlet',
   flagged: false,
 };
 
 const matrixOf = (matrices: Float32Array, i: number) => new Matrix4().fromArray(matrices, i * 16);
 
 describe('deviceInstances', () => {
-  it('groups devices by shape with their ids and colours', () => {
+  it('groups devices by shape with their ids and tints', () => {
     const groups = deviceInstances([furniture, outlet, { ...outlet, deviceId: 'o2' }], (t) =>
-      t.deviceId === 'o2' ? '#ff0000' : t.color,
+      t.deviceId === 'o2' ? 'error' : t.tone,
     );
-    expect(groups.map((g) => [g.shape, g.ids])).toEqual([
-      ['box', ['desk']],
-      ['circle', ['outlet', 'o2']],
+    expect(groups.map((g) => [g.shape, g.ids, g.tints])).toEqual([
+      ['box', ['desk'], ['furnishing']],
+      ['circle', ['outlet', 'o2'], ['outlet', 'error']],
     ]);
-    const circles = groups[1]!;
-    expect([...circles.colors.slice(3, 6)]).toEqual([1, 0, 0]);
+  });
+
+  it('paints the instances for a theme in place', () => {
+    const [circles] = deviceInstances([outlet, { ...outlet, deviceId: 'o2' }], (t) =>
+      t.deviceId === 'o2' ? 'error' : t.tone,
+    );
+    const buffer = circles!.colors;
+    for (const theme of ['light', 'dark'] as const) {
+      const c = canvasColorsFor(theme);
+      paintInstances(circles!, c);
+      expect(circles!.colors).toBe(buffer);
+      const expected = [c.device.outlet, c.issue.error].flatMap((hex) => new Color(hex).toArray());
+      [...buffer].forEach((v, k) => {
+        expect(v).toBeCloseTo(expected[k]!, 5);
+      });
+    }
   });
 
   it('turns furniture the same way as the plan: its width along plan y after a quarter turn', () => {
-    const [box] = deviceInstances([furniture], (t) => t.color);
+    const [box] = deviceInstances([furniture], (t) => t.tone);
     const m = matrixOf(box!.matrices, 0);
     // The unit box's +x end (its width) and +z end (its depth) in three.js coordinates.
     const end = new Vector3(0.5, 0, 0).applyMatrix4(m);
@@ -52,7 +67,7 @@ describe('deviceInstances', () => {
   });
 
   it('stands a marker on the surface it faces out of', () => {
-    const [circle] = deviceInstances([outlet], (t) => t.color);
+    const [circle] = deviceInstances([outlet], (t) => t.tone);
     const m = matrixOf(circle!.matrices, 0);
     const center = new Vector3().applyMatrix4(m);
     const front = new Vector3(0, instanceTemplate('circle').depth / 2, 0).applyMatrix4(m);

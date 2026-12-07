@@ -12,7 +12,10 @@ export interface DevicePreview {
   device: Device;
 }
 
-export interface DeviceToolSpec extends Pick<Tool, 'id' | 'label' | 'icon' | 'order' | 'shortcut'> {
+export interface DeviceToolSpec extends Pick<
+  Tool,
+  'id' | 'label' | 'icon' | 'group' | 'primary' | 'order' | 'shortcut'
+> {
   /** The type to place, chosen in the domain's side panel. */
   chosenType: () => DeviceTypeRef | undefined;
   /** Builds the device at a site; `newDevice` unless the domain has its own constructor. */

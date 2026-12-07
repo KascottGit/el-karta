@@ -26,7 +26,7 @@ export const aiImportExtension: EditorExtension = {
   panels: [
     {
       id: 'ai-import',
-      order: 2,
+      order: 96,
       visible: (editor) => importOn(editor.floorId).step !== 'idle',
       Component: ImportPanel,
     },

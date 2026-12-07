@@ -1,7 +1,5 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Label } from '@/ui/label';
-import { selectClass } from '@/features/floorplan/fields/select';
+import { SelectField } from '@/features/floorplan/fields/select-field';
 import { deviceTypeName } from './type-name';
 
 const MIXED = '';
@@ -24,26 +22,18 @@ export function DeviceTypeSelect<T extends string>({
   onChange: (type: T) => void;
 }) {
   const { t } = useTranslation();
-  const id = useId();
   return (
-    <div className="grid gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        className={selectClass}
-        value={value ?? MIXED}
-        onChange={(e) => {
-          const next = types.find((type) => type === e.target.value);
-          if (next !== undefined) onChange(next);
-        }}
-      >
-        {value === undefined && <option value={MIXED}>{t('fields.mixed')}</option>}
-        {types.map((type) => (
-          <option key={type} value={type}>
-            {deviceTypeName({ domain, type })}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label}
+      value={value ?? MIXED}
+      options={[
+        ...(value === undefined ? [{ value: MIXED, label: t('fields.mixed') }] : []),
+        ...types.map((type) => ({ value: type, label: deviceTypeName({ domain, type }) })),
+      ]}
+      onChange={(next) => {
+        const type = types.find((ty) => ty === next);
+        if (type !== undefined) onChange(type);
+      }}
+    />
   );
 }

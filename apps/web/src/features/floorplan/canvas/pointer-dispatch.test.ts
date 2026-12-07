@@ -26,6 +26,7 @@ const vertex: Handle<{ index: number }> = {
 const tool = (id: string, drags: boolean): Tool => ({
   id,
   label: 'canvas.tools.select',
+  group: 'select',
   icon: Circle,
   order: 0,
   onTap: (p) => calls.push(`${id} tap ${at(p)}${p.onHandle ? ' on handle' : ''}`),

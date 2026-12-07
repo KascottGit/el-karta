@@ -3,10 +3,10 @@ import type Konva from 'konva';
 import { memo, useMemo } from 'react';
 import { Circle, Line, Shape } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { HIT_FILL, useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '@/features/floorplan/editor-store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { handle, nodeProps, selectable } from '@/features/floorplan/canvas/hit';
-import { canvasColors } from '@/features/floorplan/canvas/theme';
 import { useDraggedDevice } from '@/features/devices/device-drag';
 import { DevicePreviewGhost } from '@/features/devices/dragged-device';
 import { footprintCorners, sizedFootprint } from '@/features/devices/placement';
@@ -17,8 +17,6 @@ import { asFurniture, knobPlacement, selectedFurniture, type Furniture } from '.
 /** Screen pixels from the item's back edge to the rotation knob. */
 export const KNOB_GAP_PX = 28;
 const KNOB_PX = 8;
-// Any colour: hit shapes are drawn in their hit colour, never on screen.
-const HIT_FILL = '#000000';
 
 /** Where the furniture tool would place an item, under a hovering mouse or pen. */
 export function FurniturePreview({ ctx }: { ctx: CanvasContext }) {
@@ -44,6 +42,7 @@ export function FurnitureHandles({ ctx }: { ctx: CanvasContext }) {
 }
 
 const ItemHandles = memo(function ItemHandles({ item, scale }: { item: Furniture; scale: number }) {
+  const c = useCanvasColors();
   const footprint = sizedFootprint(item);
   const corners = useMemo(() => footprint && footprintCorners(footprint), [footprint]);
   if (!footprint || !corners) return null;
@@ -53,7 +52,7 @@ const ItemHandles = memo(function ItemHandles({ item, scale }: { item: Furniture
       <Body id={item.id} corners={corners} />
       <Line
         points={[edge.x, edge.y, knob.x, knob.y]}
-        stroke={canvasColors.selected}
+        stroke={c.selection.stroke}
         strokeWidth={1.5}
         strokeScaleEnabled={false}
         listening={false}
@@ -63,8 +62,8 @@ const ItemHandles = memo(function ItemHandles({ item, scale }: { item: Furniture
         x={knob.x}
         y={knob.y}
         radius={KNOB_PX / scale}
-        fill="#ffffff"
-        stroke={canvasColors.selected}
+        fill={c.handle.resize}
+        stroke={c.selection.stroke}
         strokeWidth={2}
         strokeScaleEnabled={false}
       />

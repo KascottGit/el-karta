@@ -12,6 +12,7 @@ import {
   type Pt,
   type Wall,
 } from '@el-karta/core';
+import type { SnapLabelKind } from '../snapping/snap-label';
 import type { Face } from './face-handles';
 import { PARALLEL_SIN } from './move-wall';
 import { JOINT_TOLERANCE, type WallEnd } from './wall-outline';
@@ -28,6 +29,10 @@ export interface FaceSnap {
   offset: number;
   target: FaceSnapTarget;
 }
+
+/** What a face drag snapped to, as the label next to the dragged handle names it. */
+export const faceSnapLabel = (snap: FaceSnap | null): SnapLabelKind | null =>
+  snap ? (snap.target.kind === 'face' ? 'wall' : 'corner') : null;
 
 /** The two faces of a wall as segments, left first; empty for a wall without length. */
 export function wallFaces(wall: Wall): { face: Face; from: Pt; to: Pt }[] {

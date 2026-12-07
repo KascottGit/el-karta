@@ -49,6 +49,21 @@ export interface CanvasPointer {
 }
 
 /**
+ * The toolbar's groups, in order. On a phone the toolbar shows one button per group in `bar`; the
+ * rest, and the registered actions other than the floating ones, are under "Mer" (ADR 0012).
+ */
+export const TOOL_GROUPS = [
+  { id: 'select', bar: true },
+  { id: 'draw', bar: true },
+  { id: 'openings', bar: true },
+  { id: 'areas', bar: true },
+  { id: 'devices', bar: true },
+  { id: 'capture', bar: false },
+  { id: 'setup', bar: false },
+] as const;
+export type ToolGroup = (typeof TOOL_GROUPS)[number]['id'];
+
+/**
  * A modal tool with a toolbar button. The canvas turns pointer input into these calls; a drag the
  * tool does not take (no `onDragStart`, or it returns false) pans the view instead.
  */
@@ -56,7 +71,14 @@ export interface Tool {
   id: string;
   label: MessageKey;
   icon: LucideIcon;
-  /** Position in the toolbar, lowest first. */
+  /** The toolbar group the tool belongs to. */
+  group: ToolGroup;
+  /**
+   * The tool a phone's group button shows until another tool of the group is used; without one,
+   * the group's first tool.
+   */
+  primary?: boolean;
+  /** Position in the toolbar, and within its group, lowest first. */
   order: number;
   /** A single lower-case key that activates the tool. */
   shortcut?: string;

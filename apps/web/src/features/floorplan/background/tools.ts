@@ -29,6 +29,7 @@ export const backgroundTool: Tool = {
   id: BACKGROUND_TOOL,
   label: 'background.tool',
   icon: ImageIcon,
+  group: 'setup',
   order: 90,
   shortcut: 'b',
   // Tool switch, Escape and floor switch close the page picker and free the PDF.
@@ -42,6 +43,7 @@ export const scaleTool: Tool = {
   id: SCALE_TOOL,
   label: 'background.scaleTool',
   icon: Ruler,
+  group: 'setup',
   order: 91,
   shortcut: 'm',
   cursor: 'crosshair',

@@ -1,16 +1,19 @@
 import { combine, wallLength, type PlacementKind } from '@el-karta/core';
 import { POWER_DOMAIN, POWER_TYPES, SWITCH_VARIANTS, type PowerType } from '@el-karta/plugin-power';
-import { useId, useMemo } from 'react';
+import { PlugZap } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
-import { Label } from '@/ui/label';
+import { PanelSection } from '@/ui/panel-section';
 import { useEditorStore } from '@/features/floorplan/editor-store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
-import { issueColors } from '@/features/floorplan/canvas/theme';
-import { CommitInput } from '@/features/floorplan/fields/commit-input';
 import { DecimalField } from '@/features/floorplan/fields/decimal-field';
+import { FieldGrid } from '@/features/floorplan/fields/field';
 import { sharedValue } from '@/features/floorplan/fields/numbers';
-import { selectClass } from '@/features/floorplan/fields/select';
+import { SelectionActions } from '@/features/floorplan/fields/panel-actions';
+import { SelectField } from '@/features/floorplan/fields/select-field';
+import { joinSummary, metresText } from '@/features/floorplan/fields/summary';
+import { TextField } from '@/features/floorplan/fields/text-field';
 import { storeDevice } from '@/features/devices/device-edits';
 import { DeviceTypeSelect } from '@/features/devices/device-type-select';
 import { deviceTypeName } from '@/features/devices/type-name';
@@ -50,28 +53,19 @@ function ChoiceField({
   onChange: (value: string | undefined) => void;
 }) {
   const { t } = useTranslation();
-  const id = useId();
   return (
-    <div className="grid gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <select
-        id={id}
-        className={selectClass}
-        value={mixed ? MIXED : (value ?? UNKNOWN)}
-        onChange={(e) => {
-          const next = e.target.value;
-          if (next !== MIXED) onChange(next === UNKNOWN ? undefined : next);
-        }}
-      >
-        {mixed && <option value={MIXED}>{t('fields.mixed')}</option>}
-        <option value={UNKNOWN}>{t('power.unknown')}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </div>
+    <SelectField
+      label={label}
+      value={mixed ? MIXED : (value ?? UNKNOWN)}
+      options={[
+        ...(mixed ? [{ value: MIXED, label: t('fields.mixed') }] : []),
+        { value: UNKNOWN, label: t('power.unknown') },
+        ...options,
+      ]}
+      onChange={(next) => {
+        if (next !== MIXED) onChange(next === UNKNOWN ? undefined : next);
+      }}
+    />
   );
 }
 
@@ -80,11 +74,14 @@ export function PowerToolPanel() {
   const { t } = useTranslation();
   const type = usePowerStore((s) => s.type);
   const missed = usePowerStore((s) => s.missed);
-  const title = t('power.new');
   const onWall = powerType(type).def.placements.includes('wall');
   return (
-    <section className="flex flex-col gap-3" aria-label={title}>
-      <h2 className="text-sm font-semibold">{title}</h2>
+    <PanelSection
+      icon={PlugZap}
+      title={t('power.new')}
+      summary={deviceTypeName({ domain: POWER_DOMAIN, type })}
+      hint={{ id: 'power.place', text: t('power.hint') }}
+    >
       <DeviceTypeSelect
         label={t('power.type')}
         domain={POWER_DOMAIN}
@@ -94,12 +91,10 @@ export function PowerToolPanel() {
           powerStore.setState({ type: next, missed: false });
         }}
       />
-      <p className="hidden text-xs text-muted-foreground md:block">{t('power.hint')}</p>
-      <p className="text-xs text-muted-foreground md:hidden">{t('power.touchHint')}</p>
-      <p role="status" className="text-sm empty:hidden" style={{ color: issueColors.error }}>
+      <p role="status" className="text-sm text-destructive empty:hidden">
         {missed && t(onWall ? 'power.notOnWall' : 'power.notInRoom')}
       </p>
-    </section>
+    </PanelSection>
   );
 }
 
@@ -115,7 +110,6 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const selection = useEditorStore((s) => s.selection);
-  const labelId = useId();
   const devices = useMemo(() => (data ? selectedPower(data, selection) : []), [data, selection]);
   if (!data || devices.length === 0) return null;
   const single = devices.length === 1 ? devices[0] : undefined;
@@ -152,9 +146,31 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const heights = devices.map((d) => (d.placement.kind === 'wall' ? d.placement.height : 0));
   const offsets = devices.map((d) => (d.placement.kind === 'wall' ? d.placement.offset : 0));
 
+  const height = sharedValue(heights);
+  const offset = sharedValue(offsets);
+  const count = sharedValue(devices.map((d) => d.count));
+  const variant = propOf('variant');
+
   return (
-    <section className="flex flex-col gap-3" aria-label={t('power.device')}>
-      <h2 className="text-sm font-semibold">{title}</h2>
+    <PanelSection
+      icon={PlugZap}
+      title={title}
+      summary={joinSummary([
+        label.value,
+        placement === 'wall' &&
+          height.value !== undefined &&
+          t('power.heightSummary', { height: metresText(t, height.value) }),
+      ])}
+      actions={
+        <SelectionActions
+          floorId={ctx.floorId}
+          items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
+          deleteLabel={
+            single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
+          }
+        />
+      }
+    >
       {placement && (
         <DeviceTypeSelect
           label={t('power.type')}
@@ -166,74 +182,69 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           }}
         />
       )}
-      <div className="grid gap-1">
-        <Label htmlFor={labelId}>{t('power.label')}</Label>
-        <CommitInput
-          id={labelId}
-          autoComplete="off"
-          placeholder={label.mixed ? t('fields.mixed') : undefined}
-          value={label.value ?? ''}
-          valid={() => true}
-          onCommit={(text) => {
-            update((d) => ({ ...d, label: text.trim() }));
-          }}
-        />
-      </div>
+      <TextField
+        label={t('power.label')}
+        placeholder={label.mixed ? t('fields.mixed') : undefined}
+        value={label.value ?? ''}
+        onCommit={(text) => {
+          update((d) => ({ ...d, label: text }));
+        }}
+      />
       {type.value !== undefined && hasCount(type.value) && (
-        <>
+        <FieldGrid>
           <DecimalField
             label={t('power.count')}
-            value={sharedValue(devices.map((d) => d.count)).value}
-            mixed={sharedValue(devices.map((d) => d.count)).mixed}
+            value={count.value}
+            mixed={count.mixed}
             placeholder={t('power.unknown')}
             digits={0}
             accept={(n) => Number.isInteger(n) && n >= 1}
             optional
-            onCommit={(count) => {
-              update((d) => withCount(d, count));
+            onCommit={(n) => {
+              update((d) => withCount(d, n));
             }}
           />
           {yesNo('earthed')}
           {yesNo('outdoor')}
-        </>
+        </FieldGrid>
       )}
       {type.value === 'switch' && (
         <ChoiceField
           label={t('power.variant')}
           options={SWITCH_VARIANTS.map((v) => ({ value: v, label: t(`power.variants.${v}`) }))}
-          value={propOf('variant').value as string | undefined}
-          mixed={propOf('variant').mixed}
+          value={variant.value as string | undefined}
+          mixed={variant.mixed}
           onChange={(value) => {
             update((d) => withProp(d, 'variant', value));
           }}
         />
       )}
       {placement === 'wall' && (
-        <>
+        <FieldGrid columns={2}>
           <DecimalField
             label={t('power.height')}
             unit={t('fields.metres')}
-            value={sharedValue(heights).value}
-            mixed={sharedValue(heights).mixed}
+            value={height.value}
+            mixed={height.mixed}
             digits={DIGITS}
             accept={(h) => h >= 0}
-            onCommit={(height) => {
-              update((d) => withHeight(d, height));
+            onCommit={(value) => {
+              update((d) => withHeight(d, value));
             }}
           />
           <DecimalField
             label={t('power.offset')}
             unit={t('fields.metres')}
-            value={sharedValue(offsets).value}
-            mixed={sharedValue(offsets).mixed}
+            value={offset.value}
+            mixed={offset.mixed}
             digits={DIGITS}
             accept={(o) => o >= 0 && (!wall || o <= wallLength(wall))}
-            onCommit={(offset) => {
-              update((d) => withOffset(data, d, offset));
+            onCommit={(value) => {
+              update((d) => withOffset(data, d, value));
             }}
           />
-        </>
+        </FieldGrid>
       )}
-    </section>
+    </PanelSection>
   );
 }

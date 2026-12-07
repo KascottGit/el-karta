@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readOpenFloor, readSelection, worldToPage, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { openSynthetic, selectTool } from './editor';
 import { finger, mouse, type Input } from './input';
+import { openingHandleSpots } from './walls-view';
 
 interface OpeningSnapshot {
   id: string;
@@ -124,7 +125,7 @@ test.describe('on a phone', () => {
       )!;
     expect(spot).toBeDefined();
 
-    await page.getByRole('button', { name: 'Dörr', exact: true }).tap();
+    await selectTool(page, 'Dörr');
     await page.touchscreen.tap(spot.screen.x, spot.screen.y);
     const door = (await readFloor(page)).openings.find(
       (o) => o.wallId === spot.wall.id && !openings.some((before) => before.id === o.id),
@@ -132,7 +133,7 @@ test.describe('on a phone', () => {
     expect(door).toMatchObject({ kind: 'door', width: 0.9 });
     expect(door.offset).toBeCloseTo(spot.t - 0.45, 1);
 
-    await page.getByRole('button', { name: 'Markera', exact: true }).tap();
+    await selectTool(page, 'Markera');
     await page.touchscreen.tap(spot.screen.x, spot.screen.y);
     await expect(page.getByRole('region', { name: 'Dörr', exact: true })).toBeVisible();
   });
@@ -202,7 +203,9 @@ async function widenWindow(page: Page, input: Input, area: (canvas: Area) => Are
 
   await input.tap(toPage(centre));
   expect(await readSelection(page)).toEqual([{ collection: 'openings', id: window.id }]);
-  await input.drag(toPage(edge), toPage(to));
+  // From the edge dot as drawn, which a narrow window on screen pushes out past its edge.
+  const dot = (await openingHandleSpots(page, window.id))[side];
+  await input.drag(toPage(dot), toPage({ x: dot.x + to.x - edge.x, y: dot.y + to.y - edge.y }));
   const widened = (await readFloor(page)).openings.find((o) => o.id === window.id)!;
   // The other edge stays where it was.
   if (side === 'end') expect(widened.offset).toBeCloseTo(window.offset, 6);

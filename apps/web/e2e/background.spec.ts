@@ -8,7 +8,7 @@ import {
   TRUE_METRES_PER_PIXEL,
   unscaledImageToPage,
 } from './background';
-import { openNewProjectEditor } from './editor';
+import { openNewProjectEditor, selectTool } from './editor';
 
 const PDF_PAGE = '/src/features/floorplan/background/pdf-page.ts';
 
@@ -31,7 +31,7 @@ test('on a phone, a plan image is uploaded, scaled with two taps and a typed len
   ).newPage();
   await openEditor(page, run);
 
-  await page.getByRole('button', { name: 'Bakgrund', exact: true }).tap();
+  await selectTool(page, 'Bakgrund');
   await page.getByTestId('background-file').setInputFiles(fixture('plan.png'));
   await expect.poll(async () => (await readBackground(page)).image?.status).toBe('ready');
   const uploaded = await readBackground(page);
@@ -75,7 +75,7 @@ test('on a phone, a plan image is uploaded, scaled with two taps and a typed len
 test('a page picked from a PDF is stored as a tracing-resolution image', async ({ page }) => {
   await openEditor(page, randomUUID().slice(0, 8));
 
-  await page.getByRole('button', { name: 'Bakgrund', exact: true }).click();
+  await selectTool(page, 'Bakgrund');
   await page.getByTestId('background-file').setInputFiles(fixture('plan.pdf'));
   await expect(page.getByText('PDF:en har 2 sidor')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sida 2' }).locator('img')).toBeVisible();

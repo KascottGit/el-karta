@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { parseFloorRecord } from '@el-karta/core';
 import { expect, test } from '@playwright/test';
 import { DIMENSION, fixture, readBackground, unscaledImageToPage } from './background';
-import { openNewProjectEditor } from './editor';
+import { actionItem, openNewProjectEditor, selectTool } from './editor';
 
 test('on a phone, the dev build exports the floor for the photo evals and a scaled floor as a full facit', async ({
   browser,
@@ -22,7 +22,7 @@ test('on a phone, the dev build exports the floor for the photo evals and a scal
   });
 
   // Any floor can be exported for the photo evals, with or without a background.
-  const floorButton = page.getByRole('button', { name: 'Exportera våning' });
+  const floorButton = await actionItem(page, 'Exportera våning');
   await expect(floorButton).toBeEnabled();
   const [floorDownload] = await Promise.all([page.waitForEvent('download'), floorButton.tap()]);
   expect(floorDownload.suggestedFilename()).toBe('plan-1.json');
@@ -30,10 +30,10 @@ test('on a phone, the dev build exports the floor for the photo evals and a scal
   expect(floor.name).toBe('Plan 1');
   expect(page.url()).toContain(`/projects/${floor.projectId}/floors/${floor.id}`);
 
-  const exportButton = page.getByRole('button', { name: 'Exportera facit' });
-  await expect(exportButton).toBeDisabled();
+  await expect(await actionItem(page, 'Exportera facit')).toBeDisabled();
+  await page.keyboard.press('Escape');
 
-  await page.getByRole('button', { name: 'Bakgrund', exact: true }).tap();
+  await selectTool(page, 'Bakgrund');
   await page.getByTestId('background-file').setInputFiles(fixture('plan.png'));
   await expect.poll(async () => (await readBackground(page)).image?.status).toBe('ready');
   await page.getByRole('button', { name: 'Mät skala' }).tap();
@@ -47,6 +47,7 @@ test('on a phone, the dev build exports the floor for the photo evals and a scal
   await page.getByRole('button', { name: 'Sätt skala' }).tap();
   await expect(page.getByText('Skalan är satt.')).toBeVisible();
 
+  const exportButton = await actionItem(page, 'Exportera facit');
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent('download'), exportButton.tap()]);
   expect(download.suggestedFilename()).toMatch(/\.json$/);

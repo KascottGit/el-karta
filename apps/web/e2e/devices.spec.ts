@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, MODEL_STORE, readOpenFloor, readSelection } from './app-modules';
 import { wallFace, type Device, type Wall } from './devices-fixtures';
-import { openSynthetic } from './editor';
+import { openSynthetic, runAction } from './editor';
 
 interface FloorSnapshot {
   walls: Record<string, Wall>;
@@ -78,7 +78,7 @@ test.describe('on a phone', () => {
     await expect(panel).toContainText('Väggen som enheten sitter på finns inte.');
     await expect(panel).toContainText('Enheten syns inte på ritningen');
 
-    await page.getByRole('button', { name: 'Ta bort markerade' }).tap();
+    await runAction(page, 'Ta bort markerade');
     await expect(panel).toBeHidden();
     const after = await readOpenFloor<FloorSnapshot>(page, ['devices']);
     expect(after.devices[target.device.id]).toBeUndefined();

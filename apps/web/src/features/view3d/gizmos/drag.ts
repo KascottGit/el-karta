@@ -30,6 +30,8 @@ import {
 } from '@/features/floorplan/walls/corner';
 import { applyWallMove, planWallMove } from '@/features/floorplan/walls/move-wall';
 import { dragWallFace, faceSign } from '@/features/floorplan/walls/thickness';
+import { faceSnapLabel } from '@/features/floorplan/walls/face-snap';
+import { snapLabelKind, type SnapLabelKind } from '@/features/floorplan/snapping/snap-label';
 import type { GizmoTarget, HandleName } from './handles';
 
 /** The lowest a wall can be made with its height handle. */
@@ -48,10 +50,11 @@ export interface DragOptions {
   round: boolean;
 }
 
-/** The items a gizmo drag changes, ready to preview or commit. */
-export type GizmoChange =
+/** The items a gizmo drag changes, ready to preview or commit, and what the drag snapped to. */
+export type GizmoChange = (
   | { collection: 'walls'; items: readonly Wall[] }
-  | { collection: 'openings'; items: readonly Opening[] };
+  | { collection: 'openings'; items: readonly Opening[] }
+) & { snap?: SnapLabelKind | null };
 
 /** A gizmo drag in progress: what was grabbed, and the item as it was when the drag started. */
 export interface GizmoDrag {
@@ -64,7 +67,8 @@ export interface GizmoDrag {
 const alongOf = (amount: DragAmount) => (amount.kind === 'axis' ? amount.along : 0);
 const shiftOf = (amount: DragAmount): Pt =>
   amount.kind === 'level' ? amount.shift : { x: 0, y: 0 };
-const walls = (items: Wall[] | null): GizmoChange | null => items && { collection: 'walls', items };
+const walls = (items: Wall[] | null, snap: SnapLabelKind | null = null): GizmoChange | null =>
+  items && { collection: 'walls', items, snap };
 const opening = (item: Opening | null): GizmoChange | null =>
   item && { collection: 'openings', items: [item] };
 
@@ -97,10 +101,12 @@ function wallDrag(
         const offset = alongOf(amount);
         const line = add(mid, scale(plan.normal, offset));
         const snapped =
-          snap === null
-            ? line
-            : snapPoint(now, line, { tolerance: snap, ignore: plan.moving }).point;
-        return walls(applyWallMove(now.walls, plan, dot(sub(snapped, wall.a), plan.normal)));
+          snap === null ? null : snapPoint(now, line, { tolerance: snap, ignore: plan.moving });
+        const at = snapped?.point ?? line;
+        return walls(
+          applyWallMove(now.walls, plan, dot(sub(at, wall.a), plan.normal)),
+          snapLabelKind(snapped),
+        );
       };
     }
     case 'face-left':
@@ -111,10 +117,14 @@ function wallDrag(
       const mode = symmetric ? 'symmetric' : 'face';
       // Both plates are dragged along the left normal, like the move arrows.
       const start = (faceSign(face) * plan.wall.thickness) / 2;
-      return (now, amount, { snap }) =>
-        walls(
-          dragWallFace(now.walls, plan, start + alongOf(amount), { face, mode, reach: snap }).walls,
-        );
+      return (now, amount, { snap }) => {
+        const result = dragWallFace(now.walls, plan, start + alongOf(amount), {
+          face,
+          mode,
+          reach: snap,
+        });
+        return walls(result.walls, faceSnapLabel(result.snap));
+      };
     }
     case 'corner-a':
     case 'corner-b': {
@@ -127,8 +137,8 @@ function wallDrag(
       return (now, amount, { snap }) => {
         const to = add(origin, shiftOf(amount));
         const snapped =
-          snap === null ? to : snapPoint(now, to, { tolerance: snap, from, ignore: moving }).point;
-        return walls(moveEnds(now.walls, ends, snapped));
+          snap === null ? null : snapPoint(now, to, { tolerance: snap, from, ignore: moving });
+        return walls(moveEnds(now.walls, ends, snapped?.point ?? to), snapLabelKind(snapped));
       };
     }
     case 'height': {

@@ -1,7 +1,7 @@
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Label } from '@/ui/label';
+import { cn } from '@/ui/utils';
 import { CommitInput } from './commit-input';
+import { Field } from './field';
 import { decimalText, readDecimal } from './numbers';
 
 interface CommonProps {
@@ -27,33 +27,41 @@ type DecimalFieldProps = CommonProps &
     | { optional: true; onCommit: (value: number | null) => void }
   );
 
-/** A labelled number field with a decimal comma that commits on Enter or blur (see `CommitInput`). */
+/**
+ * A labelled number field with a decimal comma that commits on Enter or blur (see `CommitInput`),
+ * with its unit inside the box so it fits three to a row (`FieldGrid`).
+ */
 export function DecimalField(props: DecimalFieldProps) {
   const { label, value, digits, signed = false, unit, mixed = false, placeholder, accept } = props;
   const { t } = useTranslation();
-  const id = useId();
   const rules = { optional: props.optional ?? false, ...(accept ? { accept } : {}) };
 
   return (
-    <div className="grid gap-1">
-      <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-1">
-        <CommitInput
-          id={id}
-          inputMode={signed ? 'text' : 'decimal'}
-          autoComplete="off"
-          placeholder={mixed ? t('fields.mixed') : placeholder}
-          value={decimalText(value, digits, mixed)}
-          valid={(text) => readDecimal(text, rules).ok}
-          onCommit={(text) => {
-            const read = readDecimal(text, rules);
-            if (!read.ok) return;
-            if (props.optional) props.onCommit(read.value);
-            else if (read.value !== null) props.onCommit(read.value);
-          }}
-        />
-        {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
-      </div>
-    </div>
+    <Field label={label}>
+      {(id) => (
+        <div className="relative">
+          <CommitInput
+            id={id}
+            className={cn(unit && 'pr-8')}
+            inputMode={signed ? 'text' : 'decimal'}
+            autoComplete="off"
+            placeholder={mixed ? t('fields.mixed') : placeholder}
+            value={decimalText(value, digits, mixed)}
+            valid={(text) => readDecimal(text, rules).ok}
+            onCommit={(text) => {
+              const read = readDecimal(text, rules);
+              if (!read.ok) return;
+              if (props.optional) props.onCommit(read.value);
+              else if (read.value !== null) props.onCommit(read.value);
+            }}
+          />
+          {unit && (
+            <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">
+              {unit}
+            </span>
+          )}
+        </div>
+      )}
+    </Field>
   );
 }

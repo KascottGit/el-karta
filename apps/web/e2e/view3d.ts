@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import type { View3dItem } from '../src/features/view3d/dev-hook-types';
 import type { HandleName } from '../src/features/view3d/gizmos/handle-names';
+import { clearOfOverlays } from './layout';
 
 export type { HandleName, View3dItem };
 
@@ -34,6 +35,26 @@ async function settled<T>(read: () => Promise<T | null>): Promise<T> {
   return latest.value;
 }
 
+/**
+ * The 3D canvas's box in page pixels once it fills its container. Right after the view mounts the
+ * canvas can still have the default 300×150 size until three.js has measured the container.
+ */
+export async function view3dBox(page: Page) {
+  await expect(view3dCanvas(page)).toBeVisible();
+  return settled(async () => {
+    const [canvas, container] = await Promise.all([
+      view3dCanvas(page).boundingBox(),
+      page.getByTestId('view3d-canvas').boundingBox(),
+    ]);
+    const fills =
+      canvas &&
+      container &&
+      Math.abs(canvas.width - container.width) < 1 &&
+      Math.abs(canvas.height - container.height) < 1;
+    return fills ? canvas : null;
+  });
+}
+
 /** Where an item is drawn in the 3D view, in page pixels; waits until the view has drawn it. */
 export async function itemOnPage(page: Page, item: View3dItem): Promise<{ x: number; y: number }> {
   await expect(view3dCanvas(page)).toBeVisible();
@@ -42,19 +63,33 @@ export async function itemOnPage(page: Page, item: View3dItem): Promise<{ x: num
   );
 }
 
-/** The first of `items` that a tap in the 3D view can reach, and where, in page pixels. */
-export async function firstOnPage(page: Page, items: readonly View3dItem[]) {
+/**
+ * The first of `items` that a tap in the 3D view can reach, and where, in page pixels: drawn in
+ * the view, clear of the floating buttons and the panel, and inside `clear` when given.
+ */
+export async function firstOnPage(
+  page: Page,
+  items: readonly View3dItem[],
+  clear: (p: { x: number; y: number }) => boolean = () => true,
+) {
   await expect(view3dCanvas(page)).toBeVisible();
   return settled(async () => {
-    const found = await page.evaluate((list) => {
-      for (const item of list) {
-        const at = window.__view3d?.screenPosition(item);
-        if (at) return { item, at };
-      }
-      return null;
-    }, items);
-    const at = found && (await toPage(page, found.at));
-    return found && at ? { item: found.item, at } : null;
+    const box = await view3dCanvas(page).boundingBox();
+    if (!box) return null;
+    const drawn = await page.evaluate(
+      (list) =>
+        list.flatMap((item) => {
+          const at = window.__view3d?.screenPosition(item);
+          return at ? [{ item, at }] : [];
+        }),
+      items,
+    );
+    const free = await clearOfOverlays(page);
+    for (const { item, at } of drawn) {
+      const onPage = { x: box.x + at.x, y: box.y + at.y };
+      if (free(onPage) && clear(onPage)) return { item, at: onPage };
+    }
+    return null;
   });
 }
 
@@ -67,11 +102,13 @@ export const view3dBuilds = (page: Page) => page.evaluate(() => window.__view3d?
  */
 export async function gizmoHandleOnPage(page: Page, name: HandleName) {
   await expect(view3dCanvas(page)).toBeVisible();
-  return settled(async () => {
+  const found = await settled(async () => {
     const handle = await page.evaluate((n) => window.__view3d?.gizmoHandle(n) ?? null, name);
     const at = handle && (await toPage(page, handle));
     return handle && at ? { ...at, axis: handle.axis } : null;
   });
+  expect((await clearOfOverlays(page))(found), `${name} handle is under a control`).toBe(true);
+  return found;
 }
 
 /** The selected items the 3D view highlights. */

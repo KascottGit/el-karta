@@ -1,6 +1,8 @@
-export const wallColors = {
-  wall: '#334155',
-  draft: 'rgba(37, 99, 235, 0.35)',
-  draftLine: '#2563eb',
-  handle: '#ffffff',
-} as const;
+import type { CanvasColors } from '@/ui/theme/tokens';
+
+export const wallColors = (c: CanvasColors) => ({
+  wall: c.wall.fill,
+  draft: c.selection.translucent,
+  draftLine: c.selection.stroke,
+  handle: c.handle.resize,
+});

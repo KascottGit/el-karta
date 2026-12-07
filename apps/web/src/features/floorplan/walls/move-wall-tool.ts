@@ -24,6 +24,7 @@ export const moveWallTool: Tool = {
   id: MOVE_WALL_TOOL,
   label: 'walls.moveTool',
   icon: MoveHorizontal,
+  group: 'draw',
   order: 11,
   shortcut: 'o',
   cursor: 'move',

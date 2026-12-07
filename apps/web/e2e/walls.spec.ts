@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readEditor, readOpenFloor, type Pt } from './app-modules';
-import { openSynthetic } from './editor';
+import { readEditor, readOpenFloor, readSelection, type Pt } from './app-modules';
+import { openSynthetic, selectTool } from './editor';
 import { installFrameProbe, nextFrame, stats } from './frame-probe';
+import { mouse } from './input';
+import { handleLabels, wallHandleModeItem } from './walls-view';
 
 interface WallSnapshot {
   id: string;
@@ -55,17 +57,19 @@ test('drawing walls with the mouse, undoing them, and dragging a corner', async 
   await page.keyboard.press('Control+Shift+z');
   expect(added(before, await readWalls(page))).toHaveLength(2);
 
-  // Select the second wall, then drag the shared corner: both walls follow.
+  // Select the second wall, then drag the shared corner in the default Flytta mode: the mouse
+  // takes the end it presses, both walls follow and the wall's length shows while it is held.
   await page.keyboard.press('v');
   const mid = toPage({ x: 3, y: 2 });
   await page.mouse.click(mid.x, mid.y);
   await expect(page.getByRole('region', { name: 'Vägg' })).toBeVisible();
+  await expect(wallHandleModeItem(page, 'move')).toHaveAttribute('aria-checked', 'true');
   const corner = toPage(L[1]!);
   const target = toPage({ x: 3.5, y: 1.5 });
-  await page.mouse.move(corner.x, corner.y);
-  await page.mouse.down();
-  await page.mouse.move(target.x, target.y, { steps: 8 });
-  await page.mouse.up();
+  const lengthShown = async () => {
+    await expect.poll(async () => (await handleLabels(page))[0]).toMatch(/ m$/);
+  };
+  await mouse(page).drag(corner, target, lengthShown);
   const moved = added(before, await readWalls(page));
   const ends = moved.flatMap((w) => [w.a, w.b]).filter((p) => !near(p, L[0]!) && !near(p, L[2]!));
   expect(ends).toHaveLength(2);
@@ -73,6 +77,17 @@ test('drawing walls with the mouse, undoing them, and dragging a corner', async 
   expect(ends[0]!.x).toBeGreaterThan(3.2);
   await page.keyboard.press('Control+z');
   expect(added(before, await readWalls(page)).some((w) => near(w.b, L[1]!))).toBe(true);
+
+  // With both walls selected each end has a dot, and a dragged one shows a length too.
+  const first = toPage({ x: 2, y: 1 });
+  await page.keyboard.down('Shift');
+  await page.mouse.click(first.x, first.y);
+  await page.keyboard.up('Shift');
+  expect(await readSelection(page)).toHaveLength(2);
+  await mouse(page).drag(corner, target, lengthShown);
+  expect(await handleLabels(page)).toEqual([]);
+  expect(added(before, await readWalls(page)).some((w) => near(w.b, L[1]!))).toBe(false);
+  await page.keyboard.press('Control+z');
 });
 
 test.describe('on a phone', () => {
@@ -81,7 +96,7 @@ test.describe('on a phone', () => {
   test('tapping places corners and tapping the last one finishes', async ({ page }) => {
     const toPage = await openSynthetic(page, 'small');
     const before = await readWalls(page);
-    await page.getByRole('button', { name: 'Vägg', exact: true }).tap();
+    await selectTool(page, 'Vägg');
     for (const p of L) {
       const at = toPage(p);
       await page.touchscreen.tap(at.x, at.y);

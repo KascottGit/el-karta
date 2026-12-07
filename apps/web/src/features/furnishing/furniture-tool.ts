@@ -13,6 +13,7 @@ export const furnitureTool = deviceTool({
   id: 'furniture',
   label: 'furnishing.tool',
   icon: Sofa,
+  group: 'devices',
   order: 40,
   shortcut: 'u',
   chosenType: () => {

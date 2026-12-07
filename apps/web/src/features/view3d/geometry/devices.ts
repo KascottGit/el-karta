@@ -21,7 +21,7 @@ export function deviceTransforms(floor: FloorData): DeviceTransform[] {
 
 function deviceTransform(floor: FloorData, device: Device): DeviceTransform | null {
   if (!hasOwnMarker(device)) return null;
-  const { shape, color } = deviceAppearance(device);
+  const { shape, tone } = deviceAppearance(device);
 
   const footprint = sizedFootprint(device);
   if (footprint) {
@@ -32,7 +32,7 @@ function deviceTransform(floor: FloorData, device: Device): DeviceTransform | nu
       center: { ...center, z: size.z / 2 },
       size,
       rotation,
-      color,
+      tone,
       flagged: false,
     };
   }
@@ -46,7 +46,7 @@ function deviceTransform(floor: FloorData, device: Device): DeviceTransform | nu
     position: { ...position, z: position.z - floor.elevation },
     facing: facingOf(floor, device) ?? UP,
     shape,
-    color,
+    tone,
     flagged,
   };
 }

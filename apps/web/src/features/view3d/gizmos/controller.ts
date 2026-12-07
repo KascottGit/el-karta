@@ -47,6 +47,13 @@ interface Drag {
   last: { change: GizmoChange; on: FloorData; amount: DragAmount; options: DragOptions } | null;
 }
 
+const show = (floorId: Id, data: FloorData, change: GizmoChange) => {
+  gizmoStore.setState({
+    preview: { floorId, data: previewFloor(data, change) },
+    snap: change.snap ?? null,
+  });
+};
+
 const committed = (floorId: Id) => modelStore.getState().model?.floors[floorId]?.data;
 
 /**
@@ -128,7 +135,7 @@ export class GizmoController {
       return;
     }
     drag.last = { ...drag.last, change, on: data };
-    gizmoStore.setState({ preview: { floorId: drag.floorId, data: previewFloor(data, change) } });
+    show(drag.floorId, data, change);
   }
 
   /** The handle at `(x, y)` canvas pixels within reach of a `kind` pointer, or null. */
@@ -216,7 +223,7 @@ export class GizmoController {
     const change = drag.session.change(data, amount, options);
     if (!change) return;
     drag.last = { change, on: data, amount, options };
-    gizmoStore.setState({ preview: { floorId: drag.floorId, data: previewFloor(data, change) } });
+    show(drag.floorId, data, change);
   }
 
   /** Commits the last preview as one edit. */
@@ -237,7 +244,7 @@ export class GizmoController {
   /** Drops the preview; the data stays as it was. */
   cancel() {
     this.drag = null;
-    gizmoStore.setState({ preview: null, active: null });
+    gizmoStore.setState({ preview: null, active: null, snap: null });
     this.stopWatching();
   }
 

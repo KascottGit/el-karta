@@ -70,7 +70,7 @@ describe('deviceTransforms', () => {
       center: { x: 2, y: 3, z: 0.375 },
       size: { x: 1.6, y: 0.8, z: 0.75 },
       rotation: Math.PI / 2,
-      color: deviceAppearance(desk).color,
+      tone: deviceAppearance(desk).tone,
       flagged: false,
     });
   });

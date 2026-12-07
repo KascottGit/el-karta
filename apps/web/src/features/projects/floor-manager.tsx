@@ -11,14 +11,20 @@ import {
   type Model,
 } from '@el-karta/core';
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useModelStore } from '@/model/store';
-import { Button } from '@/ui/button';
+import { Button, buttonVariants } from '@/ui/button';
+import { cn } from '@/ui/utils';
 import { buildingsInOrder } from './buildings';
 import { InlineRename } from './inline-rename';
 import { useCreateFloor, useDeleteFloor } from './queries';
+import { RowMenu } from './row-menu';
+import { useReturnFocus } from './use-return-focus';
+
+const list = 'divide-y overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10';
+const addButton = 'h-11 px-4';
 
 /** Floors per building, highest first like a building section, with add, rename, reorder and delete. */
 export function FloorManager({ model }: { model: Model }) {
@@ -37,8 +43,8 @@ export function FloorManager({ model }: { model: Model }) {
   };
 
   return (
-    <section className="space-y-4">
-      <h2 className="font-semibold">{t('project.floors')}</h2>
+    <section className="space-y-6">
+      <h2 className="sr-only">{t('project.floors')}</h2>
       {buildings.map((building) => (
         <BuildingFloors
           key={building.id}
@@ -48,8 +54,8 @@ export function FloorManager({ model }: { model: Model }) {
           canDeleteFloors={floorCount > 1}
         />
       ))}
-      <Button variant="outline" size="sm" onClick={onAddBuilding}>
-        <Plus />
+      <Button variant="ghost" className={addButton} onClick={onAddBuilding}>
+        <Plus aria-hidden />
         {t('project.addBuilding')}
       </Button>
     </section>
@@ -70,7 +76,10 @@ function BuildingFloors({
   const { t } = useTranslation();
   const apply = useModelStore((s) => s.apply);
   const [renaming, setRenaming] = useState(false);
+  const menu = useReturnFocus<HTMLButtonElement>();
+  const addFloor = useRef<HTMLButtonElement>(null);
   const create = useCreateFloor();
+  const headingId = useId();
   const bottomUp = floorsInOrder(model, building.id);
 
   const move = (floor: FloorRecord, by: 1 | -1) => {
@@ -93,9 +102,9 @@ function BuildingFloors({
   };
 
   return (
-    <div className="space-y-2">
+    <section className="space-y-2" {...(showHeading ? { 'aria-labelledby': headingId } : {})}>
       {showHeading && (
-        <div className="flex min-h-8 items-center gap-1">
+        <div className="flex min-h-11 items-center gap-1">
           {renaming ? (
             <InlineRename
               value={building.name}
@@ -104,34 +113,39 @@ function BuildingFloors({
                 apply(updateBuilding(building.id, { name }));
               }}
               onDone={() => {
+                menu.returnFocus();
                 setRenaming(false);
               }}
             />
           ) : (
             <>
-              <h3 className="flex-1 text-sm font-medium">{building.name}</h3>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={t('project.rename', { name: building.name })}
-                onClick={() => {
-                  setRenaming(true);
-                }}
-              >
-                <Pencil />
-              </Button>
-              {bottomUp.length === 0 && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('project.removeBuilding', { name: building.name })}
-                  onClick={() => {
-                    apply(removeBuilding(building.id));
-                  }}
-                >
-                  <Trash2 />
-                </Button>
-              )}
+              <h3 id={headingId} className="min-w-0 flex-1 truncate text-base font-semibold">
+                {building.name}
+              </h3>
+              <RowMenu
+                triggerRef={menu.ref}
+                label={t('project.actions', { name: building.name })}
+                items={[
+                  {
+                    label: t('project.renameItem'),
+                    icon: Pencil,
+                    replacesRow: true,
+                    onSelect: () => {
+                      setRenaming(true);
+                    },
+                  },
+                  {
+                    label: t('project.deleteItem'),
+                    icon: Trash2,
+                    destructive: true,
+                    disabled: bottomUp.length > 0,
+                    disabledNote: t('project.buildingNotEmpty'),
+                    onSelect: () => {
+                      apply(removeBuilding(building.id));
+                    },
+                  },
+                ]}
+              />
             </>
           )}
         </div>
@@ -139,7 +153,7 @@ function BuildingFloors({
       {bottomUp.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t('project.noFloors')}</p>
       ) : (
-        <ul className="divide-y rounded-lg border">
+        <ul className={list}>
           {bottomUp
             .map((floor, index) => (
               <FloorRow
@@ -151,17 +165,26 @@ function BuildingFloors({
                 onMove={(by) => {
                   move(floor, by);
                 }}
+                onDeleted={() => {
+                  addFloor.current?.focus();
+                }}
               />
             ))
             .reverse()}
         </ul>
       )}
       {create.isError && <p className="text-sm text-destructive">{t('project.addFloorFailed')}</p>}
-      <Button variant="outline" size="sm" onClick={onAddFloor} disabled={create.isPending}>
-        <Plus />
+      <Button
+        ref={addFloor}
+        variant="outline"
+        className={addButton}
+        onClick={onAddFloor}
+        disabled={create.isPending}
+      >
+        <Plus aria-hidden />
         {t('project.addFloor')}
       </Button>
-    </div>
+    </section>
   );
 }
 
@@ -171,31 +194,36 @@ function FloorRow({
   canMoveDown,
   canDelete,
   onMove,
+  onDeleted,
 }: {
   floor: FloorRecord;
   canMoveUp: boolean;
   canMoveDown: boolean;
   canDelete: boolean;
   onMove: (by: 1 | -1) => void;
+  onDeleted: () => void;
 }) {
   const { t } = useTranslation();
   const apply = useModelStore((s) => s.apply);
   const [mode, setMode] = useState<'view' | 'rename' | 'confirmDelete'>('view');
   const remove = useDeleteFloor();
+  const menu = useReturnFocus<HTMLButtonElement>();
   const name = floor.name;
+  const backToRow = () => {
+    menu.returnFocus();
+    setMode('view');
+  };
 
   if (mode === 'rename') {
     return (
-      <li className="flex px-2 py-2">
+      <li className="flex p-2">
         <InlineRename
           value={name}
           label={t('project.floorName')}
           onSave={(next) => {
             apply(updateFloor(floor.id, { name: next }));
           }}
-          onDone={() => {
-            setMode('view');
-          }}
+          onDone={backToRow}
         />
       </li>
     );
@@ -204,7 +232,7 @@ function FloorRow({
   if (mode === 'confirmDelete') {
     return (
       <li
-        className="space-y-2 px-4 py-3"
+        className="space-y-3 p-4"
         role="alertdialog"
         aria-label={t('project.deleteFloor', { name })}
       >
@@ -212,25 +240,20 @@ function FloorRow({
         {remove.isError && (
           <p className="text-sm text-destructive">{t('project.deleteFloorFailed')}</p>
         )}
-        <div className="flex gap-2">
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" className={addButton} autoFocus onClick={backToRow}>
+            {t('common.cancel')}
+          </Button>
           <Button
             variant="destructive"
-            size="sm"
+            className={addButton}
             disabled={remove.isPending}
             onClick={() => {
-              remove.mutate(floor.id);
+              // Not mutate's onSuccess: the row unmounts once the floor is gone, which drops it.
+              remove.mutateAsync(floor.id).then(onDeleted, () => undefined);
             }}
           >
             {t('project.confirmDelete')}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setMode('view');
-            }}
-          >
-            {t('common.cancel')}
           </Button>
         </div>
       </li>
@@ -238,60 +261,62 @@ function FloorRow({
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-1 py-1 pr-2">
+    <li className="flex items-center pr-1">
       <Link
         to={`/projects/${floor.projectId}/floors/${floor.id}`}
-        className="flex min-w-0 flex-1 justify-between gap-2 px-4 py-2 hover:bg-muted"
+        className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2 pr-2 pl-4 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
-        <span className="truncate">{name}</span>
-        <span className="text-sm whitespace-nowrap text-muted-foreground">
-          {t('project.deviceCount', { count: Object.keys(floor.data.devices).length })}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{name}</span>
+          <span className="block truncate text-[13px] text-muted-foreground">
+            {t('project.deviceCount', { count: Object.keys(floor.data.devices).length })}
+          </span>
+        </span>
+        <span aria-hidden className={cn(buttonVariants({ variant: 'secondary' }), 'h-9 px-3')}>
+          {t('project.open')}
         </span>
       </Link>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('project.rename', { name })}
-        onClick={() => {
-          setMode('rename');
-        }}
-      >
-        <Pencil />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('project.moveUp', { name })}
-        disabled={!canMoveUp}
-        onClick={() => {
-          onMove(1);
-        }}
-      >
-        <ArrowUp />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('project.moveDown', { name })}
-        disabled={!canMoveDown}
-        onClick={() => {
-          onMove(-1);
-        }}
-      >
-        <ArrowDown />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label={t('project.deleteFloor', { name })}
-        title={canDelete ? undefined : t('project.lastFloor')}
-        disabled={!canDelete}
-        onClick={() => {
-          setMode('confirmDelete');
-        }}
-      >
-        <Trash2 />
-      </Button>
+      <RowMenu
+        triggerRef={menu.ref}
+        label={t('project.actions', { name })}
+        items={[
+          {
+            label: t('project.renameItem'),
+            icon: Pencil,
+            replacesRow: true,
+            onSelect: () => {
+              setMode('rename');
+            },
+          },
+          {
+            label: t('project.moveUp'),
+            icon: ArrowUp,
+            disabled: !canMoveUp,
+            onSelect: () => {
+              onMove(1);
+            },
+          },
+          {
+            label: t('project.moveDown'),
+            icon: ArrowDown,
+            disabled: !canMoveDown,
+            onSelect: () => {
+              onMove(-1);
+            },
+          },
+          {
+            label: t('project.deleteItem'),
+            icon: Trash2,
+            destructive: true,
+            disabled: !canDelete,
+            disabledNote: t('project.lastFloor'),
+            replacesRow: true,
+            onSelect: () => {
+              setMode('confirmDelete');
+            },
+          },
+        ]}
+      />
     </li>
   );
 }

@@ -1,13 +1,15 @@
-import type { Id, Pt } from '@el-karta/core';
+import { type Id, type Pt } from '@el-karta/core';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Circle, Label, Line, Tag, Text } from 'react-konva';
 import { useModelStore } from '@/model/store';
+import { useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore, type Drawing } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
+import { HandleGlyph } from '../canvas/handle-shapes';
 import { ScreenLabel } from '../canvas/screen-label';
-import { canvasColors, canvasFont, issueColors } from '../canvas/theme';
+import { canvasFont } from '../canvas/theme';
 import { SnapMarker } from '../snapping/snap-marker';
 import { AREA_COLLECTIONS, type AreaCollection } from './area-edits';
 import { midpointHandle, vertexHandle } from './area-handles';
@@ -15,6 +17,7 @@ import { AREA_DRAWING_TOOLS, fillRoomTool } from './area-tools';
 import { useAreasUi, type AreasUiState } from './areas-ui-store';
 import { flat, labelPlacement, ZONE_LABEL_OFFSET_PX } from './bounds';
 import { areaColors } from './colors';
+import { areaDot, showsMidpoint } from './midpoint';
 
 const VERTEX_PX = 6;
 const MIDPOINT_PX = 4;
@@ -26,6 +29,8 @@ const NOTICE_MAX_WIDTH_PX = 420;
  * marker and notices.
  */
 export function AreaDrafts({ ctx }: { ctx: CanvasContext }) {
+  const c = useCanvasColors();
+  const colors = areaColors(c);
   const tool = useEditorStore((s) => s.tool);
   const drawing = useEditorStore((s) => s.drawing);
   const scale = useEditorStore((s) => s.viewport.scale);
@@ -39,8 +44,8 @@ export function AreaDrafts({ ctx }: { ctx: CanvasContext }) {
         <Line
           points={flat(fill)}
           closed
-          fill={areaColors.draftFill}
-          stroke={areaColors.draft}
+          fill={colors.draftFill}
+          stroke={colors.draft}
           strokeWidth={2}
           strokeScaleEnabled={false}
           listening={false}
@@ -64,6 +69,8 @@ function ReshapedArea({
   drag: NonNullable<AreasUiState['drag']>;
   ctx: CanvasContext;
 }) {
+  const c = useCanvasColors();
+  const colors = areaColors(c);
   const name = useModelStore(
     (s) => s.model?.floors[ctx.floorId]?.data[drag.collection][drag.id]?.name,
   );
@@ -75,8 +82,8 @@ function ReshapedArea({
       <Line
         points={points}
         closed
-        fill={zone ? areaColors.zone : areaColors.roomSelected}
-        stroke={canvasColors.selected}
+        fill={zone ? colors.zone : colors.roomSelected}
+        stroke={c.selection.stroke}
         strokeWidth={zone ? 2 : 1}
         dash={[6, 4]}
         dashEnabled={zone}
@@ -90,7 +97,7 @@ function ReshapedArea({
           at={label.at}
           maxWidth={label.width}
           offsetYPx={zone ? ZONE_LABEL_OFFSET_PX : 0}
-          fill={zone ? areaColors.zoneStroke : canvasColors.label}
+          fill={zone ? colors.zoneStroke : c.canvas.label}
         />
       )}
     </>
@@ -102,6 +109,8 @@ function ReshapedArea({
  * screen pixels and wraps to the canvas width, so it fits a phone.
  */
 function AreaNotice() {
+  const c = useCanvasColors();
+  const colors = areaColors(c);
   const { t } = useTranslation();
   const notice = useAreasUi((s) => s.notice);
   const viewport = useEditorStore((s) => (notice ? s.viewport : null));
@@ -118,12 +127,7 @@ function AreaNotice() {
       scaleY={1 / viewport.scale}
       listening={false}
     >
-      <Tag
-        fill={areaColors.noticeBackground}
-        stroke={issueColors.error}
-        strokeWidth={1}
-        cornerRadius={6}
-      />
+      <Tag fill={colors.noticeBackground} stroke={c.issue.error} strokeWidth={1} cornerRadius={6} />
       <Text
         text={t(notice, { count: 1 })}
         width={width}
@@ -131,13 +135,15 @@ function AreaNotice() {
         wrap="word"
         fontSize={13}
         fontFamily={canvasFont}
-        fill={issueColors.error}
+        fill={c.issue.error}
       />
     </Label>
   );
 }
 
 function DraftPolygon({ drawing, scale }: { drawing: Drawing; scale: number }) {
+  const c = useCanvasColors();
+  const colors = areaColors(c);
   const { points, hover } = drawing;
   const first = points[0];
   const path = hover ? [...points, hover] : points;
@@ -147,14 +153,14 @@ function DraftPolygon({ drawing, scale }: { drawing: Drawing; scale: number }) {
         <Line
           points={flat(points)}
           closed
-          fill={areaColors.draftFill}
+          fill={colors.draftFill}
           strokeEnabled={false}
           listening={false}
         />
       )}
       <Line
         points={flat(path)}
-        stroke={areaColors.draft}
+        stroke={colors.draft}
         strokeWidth={2}
         strokeScaleEnabled={false}
         listening={false}
@@ -162,7 +168,7 @@ function DraftPolygon({ drawing, scale }: { drawing: Drawing; scale: number }) {
       {hover && first && points.length >= 2 && (
         <Line
           points={flat([hover, first])}
-          stroke={areaColors.draft}
+          stroke={colors.draft}
           strokeWidth={1}
           dash={[4, 4]}
           strokeScaleEnabled={false}
@@ -176,8 +182,8 @@ function DraftPolygon({ drawing, scale }: { drawing: Drawing; scale: number }) {
           y={p.y}
           // The first corner is larger once tapping it would close the polygon.
           radius={(i === 0 && points.length >= 3 ? VERTEX_PX : MIDPOINT_PX) / scale}
-          fill={areaColors.handle}
-          stroke={areaColors.draft}
+          fill={colors.handle}
+          stroke={colors.draft}
           strokeWidth={1.5}
           strokeScaleEnabled={false}
           listening={false}
@@ -222,35 +228,28 @@ const PolygonHandles = memo(function PolygonHandles({
   polygon: readonly Pt[];
   scale: number;
 }) {
+  const c = useCanvasColors();
   return (
     <>
       {polygon.map((p, index) => {
         const next = polygon[(index + 1) % polygon.length]!;
+        if (!showsMidpoint(p, next, scale)) return null;
         return (
-          <Circle
+          <HandleGlyph
             key={`m${index}`}
-            {...handle(midpointHandle, { collection, id, index })}
-            x={(p.x + next.x) / 2}
-            y={(p.y + next.y) / 2}
-            radius={MIDPOINT_PX / scale}
-            fill={areaColors.midpoint}
-            stroke={areaColors.handle}
-            strokeWidth={1}
-            strokeScaleEnabled={false}
+            spot={areaDot({ x: (p.x + next.x) / 2, y: (p.y + next.y) / 2 })}
+            colors={c}
+            state="faded"
+            hit={handle(midpointHandle, { collection, id, index })}
           />
         );
       })}
       {polygon.map((p, index) => (
-        <Circle
+        <HandleGlyph
           key={`v${index}`}
-          {...handle(vertexHandle, { collection, id, index })}
-          x={p.x}
-          y={p.y}
-          radius={VERTEX_PX / scale}
-          fill={areaColors.handle}
-          stroke={areaColors.draft}
-          strokeWidth={1.5}
-          strokeScaleEnabled={false}
+          spot={areaDot(p)}
+          colors={c}
+          hit={handle(vertexHandle, { collection, id, index })}
         />
       ))}
     </>
