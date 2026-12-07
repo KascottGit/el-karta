@@ -131,6 +131,8 @@ Done (review fixes included): one `AppMenu` (`app/app-menu.tsx`) in the editor a
 
 ### T5 – Gizmos and handles
 
+Gizmo review with the person (2026-12-07): decisions 10 and 11 approved as written (single move arrows per face, shapes and colours per action, halo, 44 px hit areas, pressed/fade states, live measurement in 2D and 3D, snap label, wall modes Flytta / Tjocklek / Hörn).
+
 - **Depends on:** T2, T3 (and the review with you)
 - **Touches:** `ui/theme/handles.ts`, `features/floorplan/walls/{face-handles,walls-overlay,corner-handle,wall-panels}.ts(x)`, `features/floorplan/openings/openings-overlay.tsx`, `features/floorplan/areas/area-overlays.tsx`, `features/devices/device-move-handles.tsx`, `features/floorplan/canvas/screen-label.tsx`, `features/view3d/gizmos/**`, `features/floorplan/walls/walls-store.ts` (mode), tests, `apps/web/e2e/{walls*,view3d-gizmos,openings}.spec.ts`, READMEs
 - **Read:** decisions 10, 11; ADR 0009; `view3d/README.md` (gizmos); `features/floorplan/README.md` (handles)
