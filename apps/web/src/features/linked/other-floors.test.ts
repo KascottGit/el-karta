@@ -16,16 +16,16 @@ describe('otherFloorCounts', () => {
     const plan2 = floorNamed('Plan 2');
     const outlet: Device = Object.values(plan2.data.devices).find((d) => d.type === 'outlet')!;
     const linked = linkedOf(model(), modelStore.getState().graph!.graph, outlet.id);
-    const floorIds = Object.keys(model().floors);
-    const counts = otherFloorCounts(linked, plan2.id, floorIds);
+    const counts = otherFloorCounts(linked, plan2.id, model());
     expect(counts.map((c) => c.floorId)).toEqual([floorNamed('Plan 1').id]);
-    expect(counts[0]?.count).toBeGreaterThan(0);
+    // Two path devices on Plan 1 (a feeder breaker and the main panel); only the panel has a marker.
+    expect(counts[0]?.count).toBe(1);
     expect(
-      otherFloorCounts(linked, floorNamed('Plan 1').id, floorIds).map((c) => c.floorId),
+      otherFloorCounts(linked, floorNamed('Plan 1').id, model()).map((c) => c.floorId),
     ).toEqual([plan2.id]);
   });
 
   it('is empty without a focus', () => {
-    expect(otherFloorCounts(null, null, Object.keys(model().floors))).toEqual([]);
+    expect(otherFloorCounts(null, null, model())).toEqual([]);
   });
 });

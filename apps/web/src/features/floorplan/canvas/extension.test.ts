@@ -86,4 +86,13 @@ describe('resolveExtensions', () => {
       resolveExtensions([base, { id: 'x', handles: [handle] }, { id: 'y', handles: [handle] }]),
     ).toThrow(/handle id "h"/);
   });
+
+  it('orders floats and rejects a duplicate id', () => {
+    const float = (id: string, order: number) => ({ id, order, Component: Nothing });
+    const a: EditorExtension = { id: 'a', floats: [float('late', 5)] };
+    const b: EditorExtension = { id: 'b', floats: [float('early', 1)] };
+    expect(resolveExtensions([base, a, b]).floats.map((f) => f.id)).toEqual(['early', 'late']);
+    const c: EditorExtension = { id: 'c', floats: [float('late', 9)] };
+    expect(() => resolveExtensions([base, a, c])).toThrow(/float/);
+  });
 });

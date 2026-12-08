@@ -18,36 +18,65 @@ interface Pick {
   otherFloors: Record<string, number>;
 }
 
+interface TestFloor {
+  id: string;
+  name: string;
+  data: { devices: Record<string, { id: string; type: string; placement: { kind: string } }> };
+}
+interface TestLinks {
+  path: string[];
+  circuit: string[];
+  control: string[];
+}
+interface TestLinked {
+  byFloor: Map<string, TestLinks>;
+}
+interface TestShape {
+  sceneFunc: () => ((context: object, node: TestShape) => void) | undefined;
+  strokeWidth: () => number;
+  stroke: () => unknown;
+}
+
 /** The first device of `type` on the floor named `floorName` that has what the test needs. */
 const pickDevice = (page: Page, floorName: string, type: string, need: 'circuit' | 'control') =>
   page.evaluate(
     async ([modelUrl, useUrl, floorName, type, need]) => {
       const { modelStore } = (await import(/* @vite-ignore */ modelUrl)) as {
-        modelStore: { getState(): { model: any; graph: { graph: unknown } } };
+        modelStore: {
+          getState: () => {
+            model: { floors: Record<string, TestFloor> };
+            graph: { graph: unknown };
+          };
+        };
       };
       const { linkedOf } = (await import(/* @vite-ignore */ useUrl)) as {
-        linkedOf(model: unknown, graph: unknown, id: string): any;
+        linkedOf: (model: unknown, graph: unknown, id: string) => TestLinked | null;
       };
       const { model, graph } = modelStore.getState();
-      const floor = Object.values<any>(model.floors).find((f) => f.name === floorName);
-      for (const device of Object.values<any>(floor.data.devices)) {
+      const floor = Object.values(model.floors).find((f) => f.name === floorName)!;
+      const ringed = (on: TestFloor, ids: string[]) =>
+        ids.filter((id) => on.data.devices[id]?.placement.kind !== 'container').length;
+      for (const device of Object.values(floor.data.devices)) {
         if (device.type !== type) continue;
         const linked = linkedOf(model, graph.graph, device.id);
         const here = linked?.byFloor.get(floor.id);
-        if (!here || here[need].length === 0) continue;
+        if (!linked || !here || here[need].length === 0) continue;
         const otherFloors: Record<string, number> = {};
-        for (const [floorId, links] of linked.byFloor as Map<string, any>) {
-          if (floorId === floor.id) continue;
-          otherFloors[model.floors[floorId].name] =
-            links.path.length + links.circuit.length + links.control.length;
+        for (const [floorId, links] of linked.byFloor) {
+          const other = model.floors[floorId]!;
+          if (other.id !== floor.id) {
+            otherFloors[other.name] = ringed(other, [
+              ...links.path,
+              ...links.circuit,
+              ...links.control,
+            ]);
+          }
         }
-        const marked = (ids: string[]) =>
-          ids.filter((id) => floor.data.devices[id]?.placement.kind !== 'container').length;
         return {
           id: device.id,
-          circuit: marked(here.circuit),
-          control: marked(here.control),
-          pathMarked: marked(here.path),
+          circuit: ringed(floor, here.circuit),
+          control: ringed(floor, here.control),
+          pathMarked: ringed(floor, here.path),
           otherFloors,
         };
       }
@@ -59,20 +88,22 @@ const pickDevice = (page: Page, floorName: string, type: string, need: 'circuit'
 /** How many rings of each stroke colour the overlay layer draws, found by running the rings' draw functions. */
 const ringCounts = (page: Page) =>
   page.evaluate(() => {
-    const konva = (window as any).Konva;
+    const konva = (
+      window as unknown as { Konva: { stages: { find: (s: string) => TestShape[] }[] } }
+    ).Konva;
     const counts: Record<string, number> = {};
-    for (const shape of konva.stages[0].find('Shape')) {
+    for (const shape of konva.stages[0]!.find('Shape')) {
       const draw = shape.sceneFunc();
       if (!draw || shape.strokeWidth() !== 3) continue;
       let rings = 0;
       draw(
         {
-          beginPath() {},
-          moveTo() {
+          beginPath: () => undefined,
+          moveTo: () => {
             rings++;
           },
-          arc() {},
-          strokeShape() {},
+          arc: () => undefined,
+          strokeShape: () => undefined,
         },
         shape,
       );
@@ -80,7 +111,7 @@ const ringCounts = (page: Page) =>
       counts[stroke] = (counts[stroke] ?? 0) + rings;
     }
     return counts;
-  }) as Promise<Record<string, number>>;
+  });
 
 const focusId = (page: Page) =>
   page.evaluate(async (url) => {
@@ -101,24 +132,16 @@ const openBreaker = (page: Page) =>
 const openFloorName = (page: Page) =>
   page.evaluate(
     async ([editorUrl, modelUrl]) => {
-      const { editorStore } = (await import(/* @vite-ignore */ editorUrl!)) as {
+      const { editorStore } = (await import(/* @vite-ignore */ editorUrl)) as {
         editorStore: { getState(): { floorId: string } };
       };
-      const { modelStore } = (await import(/* @vite-ignore */ modelUrl!)) as {
+      const { modelStore } = (await import(/* @vite-ignore */ modelUrl)) as {
         modelStore: { getState(): { model: { floors: Record<string, { name: string }> } } };
       };
       return modelStore.getState().model.floors[editorStore.getState().floorId]!.name;
     },
     [EDITOR_STORE, MODEL_STORE] as const,
   );
-
-/** Opens the sheet to full height, so a control below the first panel can be tapped. */
-async function expandSheet(page: Page) {
-  const sheet = page.getByRole('region', { name: 'Egenskaper' });
-  while ((await sheet.getAttribute('data-snap')) !== 'full') {
-    await sheet.getByRole('button', { name: 'Ändra panelens storlek' }).tap();
-  }
-}
 
 const LIGHT_RINGS = { path: '#c026d3', circuit: '#65a30d', control: '#0891b2' };
 
@@ -146,7 +169,6 @@ test.describe('on a phone', () => {
       expect(outlet.circuit).toBeGreaterThan(0);
       await check('outlet focused');
 
-      await expandSheet(page);
       const chip = page.getByRole('button', {
         name: `${String(outlet.otherFloors['Plan 1'])} på Plan 1`,
       });
@@ -157,7 +179,9 @@ test.describe('on a phone', () => {
       await chip.tap();
       await expect.poll(() => openFloorName(page)).toBe('Plan 1');
       expect(await focusId(page)).toBe(outlet.id);
-      await expect.poll(async () => (await ringCounts(page))[LIGHT_RINGS.path]).toBeGreaterThan(0);
+      await expect
+        .poll(async () => (await ringCounts(page))[LIGHT_RINGS.path])
+        .toBe(outlet.otherFloors['Plan 1']);
       await expect(page.getByRole('button', { name: /på Plan 1$/ })).toHaveCount(0);
       await check('chip opened the floor');
     });
