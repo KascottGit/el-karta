@@ -446,7 +446,8 @@
     "rotate": "Vrid referensen",
     "against": "Mot {{name}}",
     "angleValue": "{{value}}°",
-    "applied": "Våningen är linjerad."
+    "applied": "Våningen är linjerad.",
+    "parallel": "Parallell"
   },
   "fields": {
     "mixed": "Olika",

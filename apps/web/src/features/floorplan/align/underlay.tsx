@@ -1,4 +1,4 @@
-import type { FloorData } from '@el-karta/core';
+import { relativeFrame, type FloorData, type FloorFrame } from '@el-karta/core';
 import type Konva from 'konva';
 import { useMemo } from 'react';
 import { Group, Shape } from 'react-konva';
@@ -7,7 +7,7 @@ import { useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { endKey, jointEnds, wallOutline } from '../walls/wall-outline';
-import { underlayFrame } from './picking';
+import { useAlign } from './align-store';
 import { ALIGN_TOOL } from './tools';
 import { useReference } from './use-reference';
 
@@ -41,7 +41,8 @@ const roomPolygons = (rooms: FloorData['rooms']): Polygons =>
 
 /**
  * While the align tool is active, the reference floor's walls (and its rooms as faint outlines),
- * placed in this floor's plan by `relativeFrame` as one group transform.
+ * placed in this floor's plan by `relativeFrame` as one group transform. While the underlay is
+ * dragged it follows the previewed placement.
  */
 export function Underlay({ ctx }: { ctx: CanvasContext }) {
   const active = useEditorStore((s) => s.tool === ALIGN_TOOL);
@@ -50,13 +51,14 @@ export function Underlay({ ctx }: { ctx: CanvasContext }) {
   const reference = useModelStore((s) =>
     referenceId ? s.model?.floors[referenceId]?.data : undefined,
   );
+  const draft = useAlign((s) => (s.floorId === ctx.floorId ? s.fineTune?.placement : undefined));
   if (!active || !floor || !reference) return null;
-  return <UnderlayShapes floor={floor} reference={reference} />;
+  const frame = relativeFrame(reference.placement, draft ?? floor.placement);
+  return <UnderlayShapes frame={frame} reference={reference} />;
 }
 
-function UnderlayShapes({ floor, reference }: { floor: FloorData; reference: FloorData }) {
+function UnderlayShapes({ frame, reference }: { frame: FloorFrame; reference: FloorData }) {
   const c = useCanvasColors();
-  const frame = underlayFrame(floor, reference);
   const drawWalls = useMemo(() => pathOf(wallPolygons(reference.walls)), [reference.walls]);
   const drawRooms = useMemo(() => pathOf(roomPolygons(reference.rooms)), [reference.rooms]);
   return (

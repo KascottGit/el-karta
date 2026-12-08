@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR_STORE, MODEL_STORE, worldToPage, type Pt } from './app-modules';
 import { openNewProjectEditor, openSynthetic, selectTool } from './editor';
+import { fingerDrag } from './input';
 import { clearOfOverlays, expectStableViewport } from './layout';
+import { handleLabels } from './walls-view';
 
 interface Frame {
   offset: Pt;
@@ -262,4 +264,65 @@ test('a floor drawn 5 % too small shows the scale difference, and rescaling it a
 
   await page.getByRole('button', { name: 'Ångra', exact: true }).click();
   await expect.poll(() => readPlacement(page)).toEqual(before);
+});
+
+test('on a phone, dragging the underlay snaps its corners onto this floor’s, turning it rotates the floor, and each drag undoes in one step', async ({
+  browser,
+}) => {
+  const page = await (
+    await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    })
+  ).newPage();
+  await openSynthetic(page, 'small');
+  // The ground floor is drawn 50 cm right and 30 cm down of the floor above, its reference.
+  const shift = { x: 0.5, y: 0.3 };
+  const here = CORNERS.map((p) => ({ x: p.x + shift.x, y: p.y + shift.y }));
+  await drawOutline(page, CORNERS, true);
+  await drawOutline(page, here);
+  await selectTool(page, 'Linjera våning');
+  await frameView(page);
+  const toPage = await worldToPage(page);
+  const clear = await clearOfOverlays(page);
+  const cdp = await page.context().newCDPSession(page);
+  // The move arrow sits on the centre of the underlay's bounds; the drag ends 10 cm off.
+  const grab = toPage({ x: 4, y: 2.5 });
+  const drop = toPage({ x: 4 + shift.x + 0.1, y: 2.5 + shift.y - 0.08 });
+  expect(clear(grab) && clear(drop)).toBe(true);
+
+  let labels: string[] = [];
+  await expectStableViewport(page, async (check) => {
+    await fingerDrag(cdp, grab, drop, async () => {
+      labels = await handleLabels(page);
+      await check('while dragging the underlay');
+    });
+  });
+  expect(labels).toEqual(['58,3 cm', 'Hörn']);
+  const moved = (await readPlacement(page)).placement!;
+  expect(moved.rotation).toBe(0);
+  expect(moved.offset.x).toBeCloseTo(-shift.x, 9);
+  expect(moved.offset.y).toBeCloseTo(-shift.y, 9);
+  here.forEach((p, i) => {
+    const there = toBuilding(moved, p);
+    expect(Math.hypot(there.x - CORNERS[i]!.x, there.y - CORNERS[i]!.y)).toBeLessThan(1e-9);
+  });
+  await page.getByRole('button', { name: 'Ångra', exact: true }).tap();
+  await expect.poll(async () => (await readPlacement(page)).placement).toBeNull();
+
+  // The knob is 56 px above the centre; turned 30° clockwise about it.
+  const centre = toPage({ x: 4, y: 2.5 });
+  const knob = { x: centre.x, y: centre.y - 56 };
+  const turned = { x: centre.x + 100 * Math.sin(rad(30)), y: centre.y - 100 * Math.cos(rad(30)) };
+  expect(clear(knob) && clear(turned)).toBe(true);
+  await expectStableViewport(page, async () => {
+    await fingerDrag(cdp, knob, turned);
+  });
+  const rotated = (await readPlacement(page)).placement!;
+  expect(rotated.rotation).toBeCloseTo(-30, 0);
+  // Whole 0,1° steps.
+  expect(Math.abs(rotated.rotation * 10 - Math.round(rotated.rotation * 10))).toBeLessThan(1e-6);
+  await page.getByRole('button', { name: 'Ångra', exact: true }).tap();
+  await expect.poll(async () => (await readPlacement(page)).placement).toBeNull();
 });
