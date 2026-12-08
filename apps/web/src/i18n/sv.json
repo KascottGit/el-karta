@@ -349,7 +349,17 @@
     },
     "device": {
       "room-missing": "Rummet som enheten hör till finns inte.",
-      "zone-missing": "Zonen som enheten hör till finns inte."
+      "zone-missing": "Zonen som enheten hör till finns inte.",
+      "type-unknown": "Enhetstypen finns inte i någon aktiv modul.",
+      "placement-not-allowed": "Enhetstypen kan inte sitta så här.",
+      "props-invalid": "Enhetens egenskaper har ogiltiga värden."
+    },
+    "connection": {
+      "self-loop": "En koppling går från en port till samma port.",
+      "port-missing": "En koppling pekar på en port som inte finns.",
+      "wrong-document": "En koppling är sparad på fel plats.",
+      "kind-unknown": "Kopplingstypen finns inte i någon aktiv modul.",
+      "port-kind-mismatch": "Kopplingen passar inte ihop med portarna den går mellan."
     },
     "photo": {
       "position-rough": "Placeringen är uppskattad från fotot. Flytta enheten till rätt plats.",
@@ -365,7 +375,19 @@
       "count-invalid": "AI:n angav ett ogiltigt antal.",
       "unknown-prop": "AI:n angav en egenskap som inte går att se på foton."
     },
-    "power": {}
+    "power": {
+      "unassigned_one": "{{count}} enhet saknar säkring eller grupp.",
+      "unassigned_other": "{{count}} enheter saknar säkring eller grupp.",
+      "multiple-sources_one": "{{count}} enhet matas från mer än en säkring.",
+      "multiple-sources_other": "{{count}} enheter matas från mer än en säkring.",
+      "light-no-switch_one": "{{count}} lampa har ingen brytare.",
+      "light-no-switch_other": "{{count}} lampor har ingen brytare.",
+      "panel-no-feeder_one": "{{count}} undercentral matas inte från någon säkring.",
+      "panel-no-feeder_other": "{{count}} undercentraler matas inte från någon säkring.",
+      "breaker-not-in-panel_one": "{{count}} säkring sitter inte i någon central.",
+      "breaker-not-in-panel_other": "{{count}} säkringar sitter inte i någon central.",
+      "phase-imbalance": "Faserna är ojämnt belastade (L1 {{l1}} A, L2 {{l2}} A, L3 {{l3}} A)."
+    }
   },
   "background": {
     "tool": "Bakgrund",

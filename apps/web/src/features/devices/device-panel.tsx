@@ -12,7 +12,7 @@ import { asFurniture } from '@/features/furnishing/furniture-edits';
 import { asPower } from '@/features/power/power-edits';
 import { IssueList } from '@/features/floorplan/validation/issue-list';
 import { summarizeIssues } from '@/features/floorplan/validation/issue-summary';
-import { deviceIssues } from './device-issues';
+import { deviceIssuesOn } from './device-issues';
 import { deviceMarks } from './device-marks';
 import { deviceRoomName } from './device-selection';
 import { deviceTypeName } from './type-name';
@@ -27,6 +27,7 @@ const hasDomainPanel = (device: Device) => asPower(device) !== null || asFurnitu
 export function DevicePanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const floor = useModelStore((s) => s.model?.floors[ctx.floorId]);
+  const model = useModelStore((s) => s.model);
   const selection = useEditorStore((s) => s.selection);
   const devices = useMemo(
     () =>
@@ -39,8 +40,12 @@ export function DevicePanel({ ctx }: { ctx: CanvasContext }) {
   );
   const issues = useMemo(
     () =>
-      floor ? summarizeIssues(devices.flatMap((d) => deviceIssues(floor).get(d.id) ?? [])) : [],
-    [floor, devices],
+      model
+        ? summarizeIssues(
+            devices.flatMap((d) => deviceIssuesOn(model, ctx.floorId).get(d.id) ?? []),
+          )
+        : [],
+    [model, ctx.floorId, devices],
   );
   if (!floor || devices.length === 0) return null;
   const single = devices.length === 1 ? devices[0] : undefined;

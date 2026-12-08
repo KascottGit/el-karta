@@ -1,4 +1,5 @@
 import { CONTAINS, type DomainPlugin, type PhotoHint } from '@el-karta/core';
+import { validatePower } from './validate.ts';
 import { breakerLabelTemplate, panelContainers } from './containers.ts';
 import {
   POWER_DOMAIN,
@@ -12,6 +13,7 @@ export * from './types.ts';
 export * from './containers.ts';
 export * from './queries.ts';
 export * from './edits.ts';
+export * from './validate.ts';
 
 const photoHints: readonly PhotoHint[] = [
   {
@@ -71,5 +73,6 @@ export const powerPlugin: DomainPlugin = {
   traceKinds: [POWER_KINDS.circuit, POWER_KINDS.feeder, CONTAINS],
   containerTypes: panelContainers,
   labelTemplates: [breakerLabelTemplate],
+  validate: validatePower,
   aiHints: { photo: photoHints },
 };
