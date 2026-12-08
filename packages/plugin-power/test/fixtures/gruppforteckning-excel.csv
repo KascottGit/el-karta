@@ -1,0 +1,19 @@
+Central;Grupp nr;Säkring;Fas;Typ;Avser
+A1;1;10 A;L1;C10;Belysning kök, hall
+A1;2;10A;L2;;Belysning sovrum 1 och 2
+A1;3;16;L3;C16;Kök uttag
+A1;4;16A;L1;C16;Kök uttag diskbänk
+A1;5;16 A;3-fas;;Spis
+A1;6;10;L2;;Tvättstuga uttag
+A1;7;16;L3;C16;Tvättmaskin
+A1;8;16;L1;;Torktumlare
+A1;9;10;L2;;Badrum golvvärme
+A1;10;13;L3;;Vardagsrum uttag
+A1;11;10;L1;;Sovrum 1 uttag
+A1;12;10;L2;;Sovrum 2 uttag
+A1;13;20;3-fas;C20;Värmepump
+A1;14;15;L3;;"Utebelysning; garage"
+A1;15;;;;Reserv
+A1;16;40;;JFB;Jordfelsbrytare grupp 1-12
+U1;1;10;L1;;Garage belysning
+U1;2;16;3P;;Garage motorvärmare

@@ -3,6 +3,7 @@ export * from './generator/index.ts';
 export * from './geometry/index.ts';
 export * from './graph/index.ts';
 export * from './migrations/index.ts';
+export * from './labels.ts';
 export * from './model.ts';
 export * from './plugin/index.ts';
 export * from './repository/index.ts';

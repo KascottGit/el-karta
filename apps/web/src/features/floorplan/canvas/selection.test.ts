@@ -1,7 +1,14 @@
 import { applyEdit, generateProject, type FloorRecord } from '@el-karta/core';
 import { describe, expect, it } from 'vitest';
 import { createModelStore } from '@/model/store';
-import { deleteSelection, selectedIds, toggleItem, type SelectionItem } from './selection';
+import {
+  addItems,
+  deleteSelection,
+  selectedIds,
+  selectionDevices,
+  toggleItem,
+  type SelectionItem,
+} from './selection';
 
 function setup() {
   const model = generateProject('small');
@@ -25,6 +32,22 @@ describe('selection', () => {
     expect(both).toEqual([a, b]);
     expect(toggleItem(both, { collection: 'walls', id: 'a' })).toEqual([b]);
     expect([...selectedIds(both, 'walls')]).toEqual(['a']);
+  });
+
+  it('adds items once, keeping their order, and lists the selected devices on the floor', () => {
+    const a: SelectionItem = { collection: 'walls', id: 'a' };
+    const b: SelectionItem = { collection: 'devices', id: 'b' };
+    expect(addItems([a], [b, { collection: 'walls', id: 'a' }, b])).toEqual([a, b]);
+    const { floor } = setup();
+    const [d1, d2] = Object.values(floor.data.devices);
+    expect(
+      selectionDevices(floor, [
+        { collection: 'devices', id: d2!.id },
+        a,
+        { collection: 'devices', id: 'gone' },
+        { collection: 'devices', id: d1!.id },
+      ]),
+    ).toEqual([d2, d1]);
   });
 
   it('deletes a wall together with a selected opening on it, and a room, in one edit', () => {

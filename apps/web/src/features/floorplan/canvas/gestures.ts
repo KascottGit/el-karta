@@ -1,4 +1,5 @@
 import type { Pt } from '@el-karta/core';
+import { LONG_PRESS_MS } from '@/ui/use-long-press';
 
 export type PointerKind = 'mouse' | 'pen' | 'touch';
 
@@ -23,8 +24,14 @@ export interface GestureHandlers {
   hover(p: PointerInput): void;
   tap(p: PointerInput): void;
   doubleTap(p: PointerInput): void;
+  /**
+   * A touch held still for `LONG_PRESS_MS`. Returning true takes the press: it then ends without
+   * a tap, and a drag from it calls `dragStart` with `afterLongPress`. Returning false leaves the
+   * press as it was.
+   */
+  longPress?(start: PointerInput): boolean;
   /** Called once a press has moved far enough to be a drag. Returning false makes the drag pan. */
-  dragStart(start: PointerInput, p: PointerInput): boolean;
+  dragStart(start: PointerInput, p: PointerInput, afterLongPress: boolean): boolean;
   drag(p: PointerInput): void;
   dragEnd(p: PointerInput): void;
   /** A tool drag was interrupted, e.g. by a second finger. */
@@ -62,6 +69,8 @@ const MIDDLE_BUTTON = 1;
 type Mode =
   | { kind: 'idle' }
   | { kind: 'pending'; owner: number; start: PointerInput }
+  /** A press whose long press a handler took; it drags from `start` or ends. */
+  | { kind: 'held'; owner: number; start: PointerInput }
   | { kind: 'drag'; owner: number }
   | { kind: 'pan'; owner: number; last: Pt }
   | { kind: 'pinch' }
@@ -71,13 +80,43 @@ type Mode =
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /**
- * Turns raw pointer events into taps, drags, pans and pinches. Kept free of the DOM so it can be
+ * Turns raw pointer events into taps, long presses, drags, pans and pinches. Kept free of the DOM so it can be
  * unit-tested; `floor-canvas.tsx` feeds it events and routes the results to the tool and viewport.
  */
 export function createGestureController(handlers: GestureHandlers) {
   const touches = new Map<number, Pt>();
   let mode: Mode = { kind: 'idle' };
   let lastTap: PointerInput | null = null;
+  let longPressTimer: ReturnType<typeof setTimeout> | undefined;
+
+  const stopLongPress = () => {
+    clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+  };
+
+  const startLongPress = (start: PointerInput) => {
+    stopLongPress();
+    longPressTimer = setTimeout(() => {
+      longPressTimer = undefined;
+      if (mode.kind !== 'pending' || mode.start !== start) return;
+      if (!handlers.longPress?.(start)) return;
+      mode = { kind: 'held', owner: start.id, start };
+      lastTap = null;
+    }, LONG_PRESS_MS);
+  };
+
+  /** Moves a pending or held press on to a drag, or else a pan, once it has moved far enough. */
+  const startDrag = (start: PointerInput, p: PointerInput, afterLongPress: boolean) => {
+    if (dist(start, p) <= DRAG_THRESHOLD[p.kind]) return;
+    stopLongPress();
+    if (handlers.dragStart(start, p, afterLongPress)) {
+      mode = { kind: 'drag', owner: p.id };
+      handlers.drag(p);
+    } else {
+      mode = { kind: 'pan', owner: p.id, last: p };
+      handlers.pan(p.x - start.x, p.y - start.y);
+    }
+  };
 
   return {
     get mode(): Mode['kind'] {
@@ -87,6 +126,7 @@ export function createGestureController(handlers: GestureHandlers) {
     down(p: PointerInput) {
       if (p.kind === 'touch') touches.set(p.id, { x: p.x, y: p.y });
       if (p.kind === 'touch' && touches.size >= 2) {
+        stopLongPress();
         if (mode.kind === 'drag') handlers.dragCancel();
         mode = { kind: 'pinch' };
         return;
@@ -94,7 +134,10 @@ export function createGestureController(handlers: GestureHandlers) {
       if (mode.kind !== 'idle') return;
       if (p.button === MIDDLE_BUTTON || (p.button === 0 && p.panKey))
         mode = { kind: 'pan', owner: p.id, last: p };
-      else if (p.button === 0) mode = { kind: 'pending', owner: p.id, start: p };
+      else if (p.button === 0) {
+        mode = { kind: 'pending', owner: p.id, start: p };
+        if (p.kind === 'touch' && handlers.longPress) startLongPress(p);
+      }
     },
 
     move(p: PointerInput) {
@@ -104,19 +147,10 @@ export function createGestureController(handlers: GestureHandlers) {
         case 'idle':
           if (p.kind !== 'touch' && p.buttons === 0) handlers.hover(p);
           return;
-        case 'pending': {
-          if (p.id !== mode.owner) return;
-          const { start } = mode;
-          if (dist(start, p) <= DRAG_THRESHOLD[p.kind]) return;
-          if (handlers.dragStart(start, p)) {
-            mode = { kind: 'drag', owner: p.id };
-            handlers.drag(p);
-          } else {
-            mode = { kind: 'pan', owner: p.id, last: p };
-            handlers.pan(p.x - start.x, p.y - start.y);
-          }
+        case 'pending':
+        case 'held':
+          if (p.id === mode.owner) startDrag(mode.start, p, mode.kind === 'held');
           return;
-        }
         case 'drag':
           if (p.id === mode.owner) handlers.drag(p);
           return;
@@ -143,6 +177,7 @@ export function createGestureController(handlers: GestureHandlers) {
       switch (mode.kind) {
         case 'pending':
           if (p.id !== mode.owner) return;
+          stopLongPress();
           mode = { kind: 'idle' };
           if (
             lastTap &&
@@ -170,6 +205,7 @@ export function createGestureController(handlers: GestureHandlers) {
             : { kind: 'idle' };
           return;
         }
+        case 'held':
         case 'pan':
         case 'ignored':
           if (p.id === mode.owner) mode = { kind: 'idle' };
@@ -181,6 +217,7 @@ export function createGestureController(handlers: GestureHandlers) {
 
     /** Cancels a tool or handle drag in progress (Escape, unmount). Returns whether there was one. */
     cancelDrag(): boolean {
+      stopLongPress();
       if (mode.kind !== 'drag') return false;
       mode = { kind: 'ignored', owner: mode.owner };
       handlers.dragCancel();
@@ -190,8 +227,10 @@ export function createGestureController(handlers: GestureHandlers) {
     cancel(p: PointerInput) {
       touches.delete(p.id);
       if (mode.kind === 'drag' && p.id === mode.owner) handlers.dragCancel();
-      if (mode.kind === 'pinch' ? touches.size === 0 : 'owner' in mode && mode.owner === p.id)
+      if (mode.kind === 'pinch' ? touches.size === 0 : 'owner' in mode && mode.owner === p.id) {
+        stopLongPress();
         mode = { kind: 'idle' };
+      }
     },
   };
 }

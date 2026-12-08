@@ -28,6 +28,8 @@ export const colorTokens = {
     translucent: pair('rgba(37, 99, 235, 0.35)', 'rgba(96, 165, 250, 0.4)'),
     area: pair('rgba(37, 99, 235, 0.16)', 'rgba(96, 165, 250, 0.2)'),
     draftFill: pair('rgba(37, 99, 235, 0.08)', 'rgba(96, 165, 250, 0.12)'),
+    /** The selection box while it is dragged; its outline is `stroke`. */
+    box: pair('rgba(37, 99, 235, 0.1)', 'rgba(96, 165, 250, 0.14)'),
   },
   snap: pair('#db2777', '#f472b6'),
   issue: {
