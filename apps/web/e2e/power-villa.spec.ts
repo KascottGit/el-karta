@@ -169,8 +169,6 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await openSynthetic(page, 'medium');
-    // UC1 is on Plan 1; a tree row on the open floor selects nothing (see the report), so start elsewhere.
-    await switchFloor(page, 'Plan 2');
     await expectStableViewport(page, async (check) => {
       await runAction(page, 'Centraler');
       const tree = page.getByRole('region', { name: 'Centraler', exact: true });

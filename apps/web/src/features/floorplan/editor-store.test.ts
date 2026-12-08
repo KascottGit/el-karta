@@ -48,6 +48,14 @@ describe('editor store', () => {
     expect(store.getState()).toMatchObject({ floorId: floorB, selection: [item] });
   });
 
+  it('selects on the open floor when given a selection', () => {
+    const store = setup();
+    store.getState().openFloor(floorA);
+    const item = { collection: 'rooms', id: crypto.randomUUID() } as const;
+    store.getState().openFloor(floorA, [item]);
+    expect(store.getState().selection).toEqual([item]);
+  });
+
   it('keeps the render window during a small pan and covers the view after a large one', () => {
     const store = setup();
     store.getState().setViewport({ x: 0, y: 0, scale: 20 });
