@@ -18,6 +18,7 @@ export * from './edits.ts';
 export * from './validate.ts';
 export * from './linked.ts';
 export * from './circuit-rows.ts';
+export * from './circuit-import.ts';
 
 const photoHints: readonly PhotoHint[] = [
   {

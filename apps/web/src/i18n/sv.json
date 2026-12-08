@@ -905,7 +905,32 @@
       "rooms": "Rum",
       "floors": "Våningar"
     },
-    "import": {}
+    "import": {
+      "open": "Importera",
+      "title": "Importera gruppförteckning",
+      "close": "Stäng importen",
+      "file": "Fil (CSV)",
+      "readError": "Filen kunde inte läsas.",
+      "empty": "Filen har inga rader.",
+      "header": "Första raden är rubriker",
+      "columns": "Kolumner",
+      "column": "Kolumn {{n}}",
+      "ignore": "Ignorera",
+      "panel": "Central",
+      "panelRows": "Rader för central",
+      "slot": "Plats",
+      "status": "Status",
+      "new": "Ny",
+      "update": "Uppdateras",
+      "warning": "Varning",
+      "warningText": "{{field}}: ”{{value}}” kan inte tolkas",
+      "count_one": "{{count}} rad importeras",
+      "count_other": "{{count}} rader importeras",
+      "none": "Inga rader att importera.",
+      "hint": "En säkring på samma plats uppdateras och behåller sina kopplingar. Övriga rader blir nya säkringar.",
+      "apply": "Importera",
+      "table": "Rader som importeras"
+    }
   },
   "bulk": {
     "select": {
