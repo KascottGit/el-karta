@@ -38,6 +38,7 @@ const registry = resolveExtensions([
       tool('furniture', 'devices', 40),
       tool('power', 'devices', 41, true),
       tool('grid', 'setup', 70),
+      { ...tool('paste', 'devices', 90), hidden: true },
     ],
     actions: [action('undo', 0), action('redo', 1), action('delete', 10), action('ai', 50)],
   },
@@ -77,8 +78,9 @@ describe('toolbarLayout', () => {
     const app = resolveExtensions(extensions);
     const appLayout = toolbarLayout(app);
     const placed = [...appLayout.bar, ...appLayout.more].flatMap((s) => s.tools.map((t) => t.id));
-    expect(placed.toSorted()).toEqual(app.tools.map((t) => t.id).toSorted());
-    expect(appLayout.groups.flatMap((s) => s.tools)).toHaveLength(app.tools.length);
+    const listed = app.tools.filter((t) => !t.hidden);
+    expect(placed.toSorted()).toEqual(listed.map((t) => t.id).toSorted());
+    expect(appLayout.groups.flatMap((s) => s.tools)).toHaveLength(listed.length);
     expect(appLayout.bar[0]?.tools.map((t) => t.id)).toEqual([DEFAULT_TOOL]);
     expect(appLayout.bar.map((s) => s.group)).toEqual(
       TOOL_GROUPS.filter((g) => g.bar).map((g) => g.id),

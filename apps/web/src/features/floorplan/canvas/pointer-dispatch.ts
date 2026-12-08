@@ -3,6 +3,7 @@ import { editorStore } from '../editor-store';
 import type { CanvasContext, CanvasPointer, ResolvedExtensions } from './extension';
 import { createGestureController, type PointerInput, type PointerKind } from './gestures';
 import type { HandleHit } from './hit';
+import { setMouseWorld } from './mouse-position';
 import { panBy, pinchStep, screenToWorld, type Viewport } from './viewport';
 
 const setView = (update: (vp: Viewport) => Viewport) => {
@@ -42,7 +43,10 @@ export function createPointerDispatch({
   });
 
   const gestures = createGestureController({
-    hover: (p) => tool().onHover?.(toCanvas(p), ctx),
+    hover: (p) => {
+      setMouseWorld(p.kind === 'touch' ? null : screenToWorld(editorStore.getState().viewport, p));
+      tool().onHover?.(toCanvas(p), ctx);
+    },
     tap: (p) => tool().onTap?.(toCanvas(p), ctx),
     doubleTap: (p) => {
       const t = tool();
@@ -96,6 +100,7 @@ export function createPointerDispatch({
       return gestures.mode;
     },
     down(p: PointerInput) {
+      if (p.kind === 'touch') setMouseWorld(null);
       if (gestures.mode === 'idle' && p.button === 0 && !p.panKey) pressed = handleAt(p, p.kind);
       gestures.down(p);
       if (gestures.mode !== 'pending') pressed = null;
@@ -112,6 +117,7 @@ export function createPointerDispatch({
       if (gestures.mode === 'idle') pressed = null;
     },
     leave(p: PointerInput) {
+      setMouseWorld(null);
       if (p.kind !== 'touch' && gestures.mode === 'idle') tool().onLeave?.(ctx);
     },
     /** Escape or unmount: cancels a tool or handle drag in progress. */

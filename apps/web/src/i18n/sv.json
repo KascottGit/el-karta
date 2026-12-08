@@ -953,6 +953,12 @@
       "placeNone": "Placera",
       "cancel": "Avbryt"
     },
-    "clipboard": {}
+    "clipboard": {
+      "copy": "Kopiera",
+      "paste": "Klistra in",
+      "skipped_one": "{{count}} enhet hamnar utanför och hoppades över.",
+      "skipped_other": "{{count}} enheter hamnar utanför och hoppades över.",
+      "gone": "De kopierade enheterna finns inte längre."
+    }
   }
 }

@@ -37,7 +37,7 @@ export function toolbarLayout({
 }: Pick<ResolvedExtensions, 'tools' | 'actions'>): ToolbarLayout {
   const slots = TOOL_GROUPS.map(({ id, bar }) => ({
     bar,
-    slot: { group: id, tools: tools.filter((t) => t.group === id) },
+    slot: { group: id, tools: tools.filter((t) => t.group === id && !t.hidden) },
   })).filter(({ slot }) => slot.tools.length > 0);
   return {
     groups: slots.map(({ slot }) => slot),

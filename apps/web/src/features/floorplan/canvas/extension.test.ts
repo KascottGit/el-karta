@@ -64,6 +64,29 @@ describe('resolveExtensions', () => {
     );
   });
 
+  it('maps Ctrl/Cmd shortcuts apart from single-key ones, and refuses z and y', () => {
+    const act = (id: string, shortcut: string, modShortcut?: string) => ({
+      id,
+      label: 'canvas.zoomToFit' as const,
+      icon: Circle,
+      order: 0,
+      shortcut,
+      ...(modShortcut ? { modShortcut } : {}),
+      run: () => {},
+    });
+    const withActions = (...actions: ReturnType<typeof act>[]) =>
+      resolveExtensions([{ ...base, actions }]);
+    const resolved = withActions(act('copy', 'k', 'c'), act('paste', 'p', 'v'));
+    expect(resolved.shortcuts.modActions).toEqual(
+      new Map([
+        ['c', 'copy'],
+        ['v', 'paste'],
+      ]),
+    );
+    expect(() => withActions(act('a', 'a', 'z'))).toThrow();
+    expect(() => withActions(act('a', 'a', 'c'), act('b', 'b', 'c'))).toThrow();
+  });
+
   it('falls back to the default tool for an unknown id', () => {
     const resolved = resolveExtensions([base]);
     expect(resolved.tool('gone').id).toBe(DEFAULT_TOOL);

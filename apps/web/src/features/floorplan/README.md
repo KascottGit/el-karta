@@ -47,6 +47,7 @@ A `Tool` names its toolbar `group` (one of `TOOL_GROUPS`; a new group is an edit
 - `onDragStart`, `onDrag`, `onDragEnd`, `onDragCancel`. A drag the tool does not take (no `onDragStart`, or it returns false) pans the view, so one-finger drags pan on phones.
 - `onLongPress` (touch only): a finger held still for `LONG_PRESS_MS` (`ui/use-long-press.ts`, 500 ms). `canvas/` owns the timing; movement past the drag threshold first, or a second finger, means there is none. Return true to take it: the phone vibrates (`navigator.vibrate`, where there is one), no tap follows on release, and a drag from the same press calls `onDragStart` with `p.afterLongPress` (even when it started on a handle). Return false and the press goes on as a tap, drag or pan.
 - `onKeyDown` sees every key first; returning true stops the default handling.
+- A tool with `hidden: true` has no toolbar or "Mer" entry; an action starts it (the device paste tool).
 - `onDeactivate` is called before switching to another tool, on Escape and on floor switch. Reset your preview state there.
 
 Preview state:
@@ -141,25 +142,26 @@ Every panel renders one `PanelSection` (`ui/panel-section.tsx`, ADR 0012), a reg
 
 ## Input
 
-| Input                                                              | Effect                                                                                                                           |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Mouse wheel on Windows and Linux (notches)                         | Zoom at the pointer                                                                                                              |
-| Trackpad pinch, Ctrl/Cmd + wheel                                   | Zoom at the pointer                                                                                                              |
-| Trackpad two-finger scroll, mouse wheel on macOS, Shift + wheel    | Pan                                                                                                                              |
-| Middle-button drag, Space + drag, a drag no handle or tool takes   | Pan (with the select tool a mouse drag on no handle draws a box instead, a finger drag pans)                                     |
-| Mouse drag on no handle with the select tool; with Shift, Ctrl/Cmd | Box select, replacing the selection; adding to it                                                                                |
-| Long press (finger) with the select tool                           | Toggle the item in the selection; on empty canvas, drag on to draw a box that adds                                               |
-| Two fingers                                                        | Pinch-zoom and pan                                                                                                               |
-| Escape                                                             | Cancel a drag, else see Tools above                                                                                              |
-| Delete, Backspace                                                  | Delete the selection                                                                                                             |
-| Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z, Ctrl + Y                       | Undo, redo                                                                                                                       |
-| Drag on the selected wall, or the arrow outside either face        | Move the wall along its normal; joined walls follow (`walls/move-wall.ts`)                                                       |
-| Mouse drag from a wall end of the selected wall, any mode          | Move that corner; every wall end there follows (`walls/corner.ts` `cornerAt`)                                                    |
-| Ctrl/Cmd + drag a wall end (any mode), or with "Lossa hörn" on     | Move only the selected walls' ends; the rest of the corner stays joined (`walls/corner.ts` `detachedEnds`)                       |
-| Drag the bar on a face of the selected wall (Tjocklek)             | Move that face only, changing the thickness; Shift at the start or "Symmetrisk tjocklek" moves both faces (`walls/thickness.ts`) |
-| Shift + drag the arrow outside a face (Flytta)                     | Change the thickness on both faces, as Shift on the bar                                                                          |
-| Drag an edge dot of the only selected door, window or passage      | Change its width from that side; the other edge stays (`openings/resize.ts`)                                                     |
-| Single key                                                         | The tool or action with that `shortcut` (V select, F zoom to fit, O move wall)                                                   |
+| Input                                                              | Effect                                                                                                                                   |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Mouse wheel on Windows and Linux (notches)                         | Zoom at the pointer                                                                                                                      |
+| Trackpad pinch, Ctrl/Cmd + wheel                                   | Zoom at the pointer                                                                                                                      |
+| Trackpad two-finger scroll, mouse wheel on macOS, Shift + wheel    | Pan                                                                                                                                      |
+| Middle-button drag, Space + drag, a drag no handle or tool takes   | Pan (with the select tool a mouse drag on no handle draws a box instead, a finger drag pans)                                             |
+| Mouse drag on no handle with the select tool; with Shift, Ctrl/Cmd | Box select, replacing the selection; adding to it                                                                                        |
+| Long press (finger) with the select tool                           | Toggle the item in the selection; on empty canvas, drag on to draw a box that adds                                                       |
+| Two fingers                                                        | Pinch-zoom and pan                                                                                                                       |
+| Escape                                                             | Cancel a drag, else see Tools above                                                                                                      |
+| Delete, Backspace                                                  | Delete the selection                                                                                                                     |
+| Ctrl/Cmd + Z, Ctrl/Cmd + Shift + Z, Ctrl + Y                       | Undo, redo                                                                                                                               |
+| Drag on the selected wall, or the arrow outside either face        | Move the wall along its normal; joined walls follow (`walls/move-wall.ts`)                                                               |
+| Mouse drag from a wall end of the selected wall, any mode          | Move that corner; every wall end there follows (`walls/corner.ts` `cornerAt`)                                                            |
+| Ctrl/Cmd + drag a wall end (any mode), or with "Lossa hörn" on     | Move only the selected walls' ends; the rest of the corner stays joined (`walls/corner.ts` `detachedEnds`)                               |
+| Drag the bar on a face of the selected wall (Tjocklek)             | Move that face only, changing the thickness; Shift at the start or "Symmetrisk tjocklek" moves both faces (`walls/thickness.ts`)         |
+| Shift + drag the arrow outside a face (Flytta)                     | Change the thickness on both faces, as Shift on the bar                                                                                  |
+| Drag an edge dot of the only selected door, window or passage      | Change its width from that side; the other edge stays (`openings/resize.ts`)                                                             |
+| Ctrl/Cmd + C, Ctrl/Cmd + V                                         | Copy the selected devices; paste them at the mouse (`Action.modShortcut`), or start the paste tool when the mouse is not over the canvas |
+| Single key                                                         | The tool or action with that `shortcut` (V select, F zoom to fit, O move wall)                                                           |
 
 Browsers do not say whether a wheel event comes from a mouse or a trackpad, so the wheel rows follow a fixed rule (`canvas/wheel.ts`):
 
