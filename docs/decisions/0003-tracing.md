@@ -30,3 +30,7 @@ A randomised test applies 150 mixed edits, undos and cascading removals to the m
 ## Performance
 
 `pnpm perf` on the large synthetic project (8,006 devices): opening (parse, validate, freeze, index, graph) about 200 ms; selecting a circuit under 0.1 ms; an edit including index and graph update about 4 ms at p95 (previously about 77 ms with full rebuilds).
+
+## Linked sets (M6)
+
+What a selected device is joined to is asked of the plugin that owns it: `DomainPlugin.linked(ctx, deviceId)` returns a `LinkedSet` (`path` upstream to the root, `circuit`, `control`), and core's `linkedSet(registry, ctx, id)` dispatches by domain. Power builds it from two `trace` calls and `directlyConnected`; the network plugin (M14) can define its own without core changes. On the large synthetic project a set takes a few milliseconds even for the main panel (about 7,300 devices); select plus highlight in 2D and 3D measured about 100–120 ms in headless Chromium against the 250 ms budget.

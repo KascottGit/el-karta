@@ -38,5 +38,5 @@ Deleting a panel from its side panel asks first and says how many breakers go wi
 
 - The Delete key and multi-selection delete do not ask (see above); one undo restores everything.
 - Power issues are not tinted in the 3D view yet; they show in the issue lists and as 2D markers.
-- Nothing is drawn between connected devices: there is no route (principle 9). Members are shown by highlighting while the connect tool runs; linked highlighting across views is M6.
+- Nothing is drawn between connected devices: there is no route (principle 9). Members are shown by highlighting: while the connect tool runs, and through the linked focus (`features/linked/`) in 2D, 3D, the panel view and the tree.
 - Breakers are not selected on the plan (they have no marker); they are opened from their panel's list.

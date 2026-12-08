@@ -14,6 +14,11 @@
 
 `sourcesOf`/`sourceOf` (what feeds a device), `loadsOf` (what a breaker or junction box feeds), `controls`/`controlledBy` (switch and light), `breakersOf` (by slot), `panelOf`, `panelSlots`, `firstFreeSlot`, `panelTree` (`roots`, `unfed`), `downstreamOf` (everything below a device, for loop checks), `isPanel`. Most return `Link { connection, device }`. Connections are read from the floors and from `project.data.crossFloorConnections`.
 
+## Linked set and circuit list
+
+- `linked.ts`: `powerLinked`, registered as the plugin's `linked` hook (core `DomainPlugin.linked`). For a load: `path` is everything upstream to the root, `circuit` everything its breaker feeds (through junction boxes), `control` its switches or lights not already on the circuit. A breaker's or panel's `circuit` is everything below it. Traces follow `POWER_TRACE_KINDS` (`circuit`, `feeder`, `contains`).
+- `circuit-rows.ts`: `circuitRows(model, panelId)`, one `CircuitRow` per slot in order (free slots included; a slot taken twice gives two rows): breaker, schema-valid props, its loads through junction boxes (a fed panel is one load), and the rooms and floors they are in.
+
 ## Edits (`edits.ts`, return core `Edit`s for `applyEdit`)
 
 Each takes a `newId` for what it adds. `setSource(deviceIds, sourceId | null, newId)` replaces the incoming `circuit`/`feeder` of each device (a `feeder` for a panel, else a `circuit`); `toggleMember(sourceId, deviceId, 'circuit' | 'control', newId)` joins, leaves or moves a device; `addBreaker`, `moveBreaker` (swaps with an occupied slot) and `renumberBreakers`. Connections go through `addConnection`, so cross-floor ones land in the project.
