@@ -45,6 +45,7 @@ const ctx: CanvasContext = {
   itemAt: () => null,
   pxToWorld: (px) => px,
   zoomToFit: () => {},
+  openFloor: () => {},
 };
 
 /** A 10 × 10 px handle at the origin; touch finds it from further away, as `handleAt` does. */

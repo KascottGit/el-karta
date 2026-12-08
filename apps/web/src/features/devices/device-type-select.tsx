@@ -12,12 +12,15 @@ export function DeviceTypeSelect<T extends string>({
   label,
   domain,
   types,
+  groups,
   value,
   onChange,
 }: {
   label: string;
   domain: string;
   types: readonly T[];
+  /** Headings (already translated) over runs of `types`; types in none are listed ungrouped. */
+  groups?: readonly { label: string; types: readonly T[] }[];
   value: T | undefined;
   onChange: (type: T) => void;
 }) {
@@ -28,7 +31,14 @@ export function DeviceTypeSelect<T extends string>({
       value={value ?? MIXED}
       options={[
         ...(value === undefined ? [{ value: MIXED, label: t('fields.mixed') }] : []),
-        ...types.map((type) => ({ value: type, label: deviceTypeName({ domain, type }) })),
+        ...types.map((type) => {
+          const group = groups?.find((g) => g.types.includes(type));
+          return {
+            value: type,
+            label: deviceTypeName({ domain, type }),
+            ...(group ? { group: group.label } : {}),
+          };
+        }),
       ]}
       onChange={(next) => {
         const type = types.find((ty) => ty === next);

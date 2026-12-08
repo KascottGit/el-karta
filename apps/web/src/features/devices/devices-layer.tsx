@@ -12,7 +12,7 @@ import { selectedIds } from '@/features/floorplan/canvas/selection';
 import { useRenderWindow } from '@/features/floorplan/canvas/use-render-window';
 import { deviceAppearance, tintColor, type MarkerShape } from './appearance';
 import { useDraggedDevice, withoutDragged } from './device-drag';
-import { deviceIssues, deviceTint, type DeviceIssue } from './device-issues';
+import { deviceIssuesOn, deviceTint, type DeviceIssue } from './device-issues';
 import { deviceMarks, markBounds, type DeviceMark } from './device-marks';
 import { Footprint, Markers } from './device-shapes';
 import { markerStyle, SELECTED_MARKER_PX, type MarkerGroup } from './marker-style';
@@ -32,11 +32,15 @@ const NO_ISSUES: ReadonlyMap<Id, readonly DeviceIssue[]> = new Map();
  */
 export function DevicesLayer({ ctx }: { ctx: CanvasContext }) {
   const floor = useModelStore((s) => s.model?.floors[ctx.floorId]);
+  const model = useModelStore((s) => s.model);
   const data = floor?.data;
   const { rect: view } = useRenderWindow();
   const selection = useEditorStore((s) => s.selection);
   const marks = useMemo(() => (data ? deviceMarks(data) : undefined), [data]);
-  const issues = useMemo(() => (floor ? deviceIssues(floor) : NO_ISSUES), [floor]);
+  const issues = useMemo(
+    () => (model ? deviceIssuesOn(model, ctx.floorId) : NO_ISSUES),
+    [model, ctx.floorId],
+  );
   const culled = useMemo(() => (marks ? cullMarks(marks, view) : NO_MARKS), [marks, view]);
   // The device being dragged is drawn by `DraggedDevice` on the overlays meanwhile.
   const dragged = useDraggedDevice(ctx.floorId)?.id;

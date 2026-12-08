@@ -7,7 +7,13 @@ import {
 } from '@el-karta/core';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { POWER_DOMAIN, POWER_TYPES, PowerProps, powerPlugin } from '../src/index.ts';
+import {
+  PHOTO_POWER_TYPES,
+  POWER_DOMAIN,
+  POWER_TYPES,
+  PowerProps,
+  powerPlugin,
+} from '../src/index.ts';
 
 const registry = createRegistry([powerPlugin]);
 
@@ -42,7 +48,7 @@ describe('powerPlugin', () => {
 describe('photoDetectables', () => {
   it('lists the power types with placement, default height and ports', () => {
     const found = photoDetectables(registry);
-    expect(found.map((d) => d.type)).toEqual([...POWER_TYPES]);
+    expect(found.map((d) => d.type)).toEqual([...PHOTO_POWER_TYPES]);
     expect(found.find((d) => d.type === 'outlet')).toMatchObject({
       domain: POWER_DOMAIN,
       placement: 'wall',

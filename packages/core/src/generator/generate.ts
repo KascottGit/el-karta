@@ -228,15 +228,16 @@ export function generateProject(size: SyntheticSize, seed = 1): Model {
     return { device, floorId: floor.id, label, nextSlot: 0 };
   };
 
-  const addBreaker = (panel: PanelSlot, circuit: string, rating: number) => {
+  const addBreaker = (panel: PanelSlot, circuit: string, rating: number, poles: 1 | 3 = 1) => {
     const n = panel.nextSlot++;
+    const phase = poles === 1 ? { phase: PHASES[n % 3] } : {};
     return addDevice(
       panel.floorId,
       {
         type: 'breaker',
         label: `${panel.label}-F${n + 1}`,
         placement: { kind: 'container', parentId: panel.device.id, slot: n },
-        props: { rating, poles: 1, phase: PHASES[n % 3], kind: 'MCB', circuit },
+        props: { rating, poles, ...phase, kind: 'MCB', circuit },
       },
       ['power-out'],
     );
@@ -252,7 +253,7 @@ export function generateProject(size: SyntheticSize, seed = 1): Model {
     const roomIndex = floorIndex === 0 ? onFloor + 1 : onFloor * Math.floor(spec.cols / 2);
     const sub = placePanel(floorIndex, roomIndex, 'sub_panel', `UC${i + 1}`);
     const source = i < 4 ? main : subs[i % 4]!;
-    const feeder = addBreaker(source, `Matning ${sub.label}`, 63);
+    const feeder = addBreaker(source, `Matning ${sub.label}`, 63, 3);
     connect('feeder', feeder, 'power-out', sub.device, 'power-in');
     subs.push(sub);
   }

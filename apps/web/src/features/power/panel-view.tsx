@@ -1,0 +1,89 @@
+import type { Device } from '@el-karta/core';
+import {
+  addBreaker,
+  breakersOf,
+  loadsOf,
+  panelContainers,
+  renumberBreakers,
+} from '@el-karta/plugin-power';
+import { Zap } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { modelStore, useModelStore } from '@/model/store';
+import { Button } from '@/ui/button';
+import { PanelSection } from '@/ui/panel-section';
+import type { CanvasContext } from '@/features/floorplan/canvas/extension';
+import { useEditorStore } from '@/features/floorplan/editor-store';
+import { SlotContainer } from '@/features/containers/slot-container';
+import { breakerLine } from './breaker-label';
+import { BreakerPanel } from './breaker-panel';
+import { closeBreaker, openBreaker, useBreakerView } from './breaker-view-store';
+import { selectedPanel, selectedPower } from './power-edits';
+
+const newUuid = () => crypto.randomUUID();
+
+/**
+ * "Säkringar" of the selected panel: one row per slot, and a tap on a breaker opens it in this
+ * same side panel (with a way back), so a phone's sheet never needs a second panel.
+ */
+export function PanelView({ ctx }: { ctx: CanvasContext }) {
+  const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
+  const selection = useEditorStore((s) => s.selection);
+  const panel = useMemo(
+    () => selectedPanel(data ? selectedPower(data, selection) : []),
+    [data, selection],
+  );
+  return panel ? <PanelBreakers key={panel.id} panel={panel} /> : null;
+}
+
+function PanelBreakers({ panel }: { panel: Device }) {
+  const { t } = useTranslation();
+  const model = useModelStore((s) => s.model);
+  const open = useBreakerView((s) => (s.open?.panelId === panel.id ? s.open.breakerId : null));
+  const def = panelContainers.find((c) => c.deviceType === panel.type);
+  const breakers = useMemo(() => (model ? breakersOf(model, panel.id) : []), [model, panel.id]);
+  const shown = open !== null && breakers.some((b) => b.id === open) ? open : null;
+  // Forget a breaker that went away, so it does not reopen if an undo or redo brings it back.
+  useEffect(() => {
+    if (open !== null && shown === null) closeBreaker();
+  }, [open, shown]);
+  if (!model || !def) return null;
+  if (shown !== null) {
+    return <BreakerPanel panelId={panel.id} breakerId={shown} onBack={closeBreaker} />;
+  }
+  const apply = modelStore.getState().apply;
+  return (
+    <PanelSection
+      icon={Zap}
+      title={t('power.breakers')}
+      summary={t('power.breaker.count', { count: breakers.length })}
+    >
+      <SlotContainer
+        container={panel}
+        def={def}
+        items={breakers}
+        renderItem={(breaker) => breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
+        emptyLabel={(slot) => t('power.breaker.empty', { n: slot + 1 })}
+        onOpen={(breaker) => {
+          openBreaker(panel.id, breaker.id);
+        }}
+        addLabel={t('power.breaker.add')}
+        onAdd={() => {
+          apply(addBreaker(panel.id, newUuid(), newUuid));
+        }}
+      />
+      {breakers.length > 0 && (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11"
+          onClick={() => {
+            apply(renumberBreakers(panel.id));
+          }}
+        >
+          {t('power.breaker.renumber')}
+        </Button>
+      )}
+    </PanelSection>
+  );
+}

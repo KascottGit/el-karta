@@ -41,6 +41,12 @@ export function EditorWorkspace({
   const registry = useMemo(() => resolveExtensions(extensions), [extensions]);
   const layout = useMemo(() => toolbarLayout(registry), [registry]);
   const stageRef = useRef<Konva.Stage>(null);
+  // A ref, so a new `onOpenFloor` (the page's search parameters changed) does not make a new
+  // context, which would deactivate the tool.
+  const openFloorRef = useRef(onOpenFloor);
+  useEffect(() => {
+    openFloorRef.current = onOpenFloor;
+  }, [onOpenFloor]);
   const ctx = useMemo<CanvasContext>(
     () => ({
       floorId,
@@ -49,6 +55,10 @@ export function EditorWorkspace({
       pxToWorld: (px) => px / editorStore.getState().viewport.scale,
       zoomToFit: () => {
         zoomToFit(floorId, registry);
+      },
+      openFloor: (id, selection) => {
+        editorStore.getState().openFloor(id, selection);
+        openFloorRef.current(id);
       },
     }),
     [floorId, registry],

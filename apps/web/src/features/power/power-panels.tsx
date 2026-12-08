@@ -1,7 +1,15 @@
 import { combine, wallLength, type PlacementKind } from '@el-karta/core';
-import { POWER_DOMAIN, POWER_TYPES, SWITCH_VARIANTS, type PowerType } from '@el-karta/plugin-power';
+import {
+  EQUIPMENT_KINDS,
+  PLACEABLE_POWER_TYPES,
+  POWER_DOMAIN,
+  PowerProps,
+  SWITCH_VARIANTS,
+  isPanelType,
+  type PowerType,
+} from '@el-karta/plugin-power';
 import { PlugZap } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { PanelSection } from '@/ui/panel-section';
@@ -10,8 +18,12 @@ import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { DecimalField } from '@/features/floorplan/fields/decimal-field';
 import { FieldGrid } from '@/features/floorplan/fields/field';
 import { sharedValue } from '@/features/floorplan/fields/numbers';
-import { SelectionActions } from '@/features/floorplan/fields/panel-actions';
-import { SelectField } from '@/features/floorplan/fields/select-field';
+import { deleteItems } from '@/features/floorplan/canvas/commands';
+import {
+  DeleteButton,
+  DeselectButton,
+  SelectionActions,
+} from '@/features/floorplan/fields/panel-actions';
 import { joinSummary, metresText } from '@/features/floorplan/fields/summary';
 import { TextField } from '@/features/floorplan/fields/text-field';
 import { storeDevice } from '@/features/devices/device-edits';
@@ -19,6 +31,7 @@ import { DeviceTypeSelect } from '@/features/devices/device-type-select';
 import { deviceTypeName } from '@/features/devices/type-name';
 import {
   hasCount,
+  literalOptions,
   powerType,
   selectedPower,
   typesPlacedOn,
@@ -29,45 +42,26 @@ import {
   withProp,
   type PowerDevice,
 } from './power-edits';
+import { ChoiceField } from './choice-field';
+import { ConfirmDelete } from './confirm-delete';
+import { ControlLinks } from './connect-panels';
+import { pickerGroupOf, POWER_PICKER_GROUPS } from './power-groups';
 import { powerStore, usePowerStore } from './power-store';
+import { takesSource } from './source-options';
+import { SourcePicker } from './source-picker';
 
 const DIGITS = 2;
-const UNKNOWN = '';
-const MIXED = '__mixed';
+const RATINGS_3PHASE = literalOptions(PowerProps.outlet_3phase.shape.rating);
+const PANEL_PHASES = literalOptions(PowerProps.main_panel.shape.phases);
 
-/**
- * A labelled choice for an optional prop, with "unknown" for a prop nobody has set. `value` is
- * undefined when unknown, `mixed` when the selected devices differ.
- */
-function ChoiceField({
-  label,
-  options,
-  value,
-  mixed,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: string; label: string }[];
-  value: string | undefined;
-  mixed: boolean;
-  onChange: (value: string | undefined) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <SelectField
-      label={label}
-      value={mixed ? MIXED : (value ?? UNKNOWN)}
-      options={[
-        ...(mixed ? [{ value: MIXED, label: t('fields.mixed') }] : []),
-        { value: UNKNOWN, label: t('power.unknown') },
-        ...options,
-      ]}
-      onChange={(next) => {
-        if (next !== MIXED) onChange(next === UNKNOWN ? undefined : next);
-      }}
-    />
-  );
-}
+/** The type a selection shares the picker group of, or undefined when its types are in several. */
+const groupAnchor = (devices: readonly PowerDevice[]): PowerType | undefined => {
+  const first = devices[0];
+  const group = first && pickerGroupOf(first.type);
+  return first && group && devices.every((d) => group.types.some((t) => t === d.type))
+    ? first.type
+    : undefined;
+};
 
 /** What the power tool places, and how. */
 export function PowerToolPanel() {
@@ -85,7 +79,11 @@ export function PowerToolPanel() {
       <DeviceTypeSelect
         label={t('power.type')}
         domain={POWER_DOMAIN}
-        types={POWER_TYPES}
+        types={PLACEABLE_POWER_TYPES}
+        groups={POWER_PICKER_GROUPS.map((g) => ({
+          label: t(`power.groups.${g.id}`),
+          types: g.types,
+        }))}
         value={type}
         onChange={(next) => {
           powerStore.setState({ type: next, missed: false });
@@ -110,9 +108,11 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const selection = useEditorStore((s) => s.selection);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const devices = useMemo(() => (data ? selectedPower(data, selection) : []), [data, selection]);
   if (!data || devices.length === 0) return null;
   const single = devices.length === 1 ? devices[0] : undefined;
+  const panel = single && isPanelType(single.type) ? single : undefined;
   const type = sharedValue(devices.map((d) => d.type));
   const label = sharedValue(devices.map((d) => d.label));
   const placement = sharedPlacement(devices);
@@ -150,6 +150,46 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const offset = sharedValue(offsets);
   const count = sharedValue(devices.map((d) => d.count));
   const variant = propOf('variant');
+  const numberProp = (key: string) =>
+    sharedValue(devices.map((d) => d.props[key] as number | undefined));
+  const numberChoice = (key: 'rating' | 'phases', options: readonly number[]) => {
+    const shared = numberProp(key);
+    return (
+      <ChoiceField
+        label={t(`power.${key}`)}
+        options={options.map((n) => ({ value: String(n), label: t(`power.${key}Value`, { n }) }))}
+        value={shared.value === undefined ? undefined : String(shared.value)}
+        mixed={shared.mixed}
+        onChange={(value) => {
+          update((d) => withProp(d, key, value === undefined ? undefined : Number(value)));
+        }}
+      />
+    );
+  };
+  const numberField = (
+    key: 'slots' | 'mainFuse' | 'powerKw',
+    unit: string,
+    digits: number,
+    schema: { safeParse(value: unknown): { success: boolean } },
+  ) => {
+    const shared = numberProp(key);
+    return (
+      <DecimalField
+        label={t(`power.${key}`)}
+        unit={unit}
+        value={shared.value}
+        mixed={shared.mixed}
+        placeholder={t('power.unknown')}
+        digits={digits}
+        accept={(n) => schema.safeParse(n).success}
+        optional
+        onCommit={(n) => {
+          update((d) => withProp(d, key, n ?? undefined));
+        }}
+      />
+    );
+  };
+  const equipment = propOf('equipment');
 
   return (
     <PanelSection
@@ -162,20 +202,48 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           t('power.heightSummary', { height: metresText(t, height.value) }),
       ])}
       actions={
-        <SelectionActions
-          floorId={ctx.floorId}
-          items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
-          deleteLabel={
-            single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
-          }
-        />
+        panel ? (
+          <>
+            <DeleteButton
+              label={t('devices.delete')}
+              onDelete={() => {
+                setConfirming(panel.id);
+              }}
+            />
+            <DeselectButton />
+          </>
+        ) : (
+          <SelectionActions
+            floorId={ctx.floorId}
+            items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
+            deleteLabel={
+              single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
+            }
+          />
+        )
       }
     >
+      {panel && confirming === panel.id && (
+        <ConfirmDelete
+          text={t('power.confirmDeletePanel', {
+            count: Object.values(data.devices).filter(
+              (d) => d.placement.kind === 'container' && d.placement.parentId === panel.id,
+            ).length,
+          })}
+          onConfirm={() => {
+            setConfirming(null);
+            deleteItems(ctx.floorId, [{ collection: 'devices', id: panel.id }]);
+          }}
+          onCancel={() => {
+            setConfirming(null);
+          }}
+        />
+      )}
       {placement && (
         <DeviceTypeSelect
           label={t('power.type')}
           domain={POWER_DOMAIN}
-          types={typesPlacedOn(placement)}
+          types={typesPlacedOn(placement, groupAnchor(devices))}
           value={type.mixed ? undefined : type.value}
           onChange={(next: PowerType) => {
             update((d) => withPowerType(d, next));
@@ -190,6 +258,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           update((d) => ({ ...d, label: text }));
         }}
       />
+      {takesSource(devices) && <SourcePicker devices={devices} />}
       {type.value !== undefined && hasCount(type.value) && (
         <FieldGrid>
           <DecimalField
@@ -219,6 +288,33 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           }}
         />
       )}
+      {type.value === 'outlet_3phase' && (
+        <FieldGrid>
+          {numberChoice('rating', RATINGS_3PHASE)}
+          {yesNo('outdoor')}
+        </FieldGrid>
+      )}
+      {type.value === 'fixed_equipment' && (
+        <FieldGrid>
+          <ChoiceField
+            label={t('power.equipment')}
+            options={EQUIPMENT_KINDS.map((k) => ({ value: k, label: t(`power.equipments.${k}`) }))}
+            value={equipment.value as string | undefined}
+            mixed={equipment.mixed}
+            onChange={(value) => {
+              update((d) => withProp(d, 'equipment', value));
+            }}
+          />
+          {numberField('powerKw', t('power.kw'), 1, PowerProps.fixed_equipment.shape.powerKw)}
+        </FieldGrid>
+      )}
+      {type.value !== undefined && isPanelType(type.value) && (
+        <FieldGrid>
+          {numberField('slots', '', 0, PowerProps.main_panel.shape.slots)}
+          {numberField('mainFuse', t('power.ampere'), 0, PowerProps.main_panel.shape.mainFuse)}
+          {numberChoice('phases', PANEL_PHASES)}
+        </FieldGrid>
+      )}
       {placement === 'wall' && (
         <FieldGrid columns={2}>
           <DecimalField
@@ -245,6 +341,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           />
         </FieldGrid>
       )}
+      {single && <ControlLinks device={single} />}
     </PanelSection>
   );
 }

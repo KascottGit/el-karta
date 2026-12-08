@@ -25,6 +25,7 @@ const ctx = (): CanvasContext => ({
   itemAt: () => null,
   pxToWorld: (px) => px / 100,
   zoomToFit: () => {},
+  openFloor: () => {},
 });
 
 const at = (x: number, y: number, extra: Partial<CanvasPointer> = {}): CanvasPointer => ({

@@ -33,6 +33,7 @@ export const colorTokens = {
   issue: {
     error: pair('#dc2626', '#f87171'),
     warning: pair('#f59e0b', '#fbbf24'),
+    info: pair('#0284c7', '#38bdf8'),
   },
   suggestion: {
     high: pair('#7c3aed', '#a78bfa'),
@@ -78,6 +79,12 @@ export const colorTokens = {
     switch: pair('#0891b2', '#22d3ee'),
     ceilingLight: pair('#ca8a04', '#facc15'),
     wallLight: pair('#d97706', '#fbbf24'),
+    outlet3phase: pair('#9a3412', '#fed7aa'),
+    emergencyLight: pair('#16a34a', '#4ade80'),
+    junctionBox: pair('#7c3aed', '#a78bfa'),
+    equipment: pair('#db2777', '#f472b6'),
+    /** The ring around devices connected to the connect tool's source. */
+    member: pair('#65a30d', '#a3e635'),
     markerStroke: pair('#ffffff', '#0a0a0a'),
   },
   /** Aligning floors: the floor being placed and its reference floor (the 2D underlay, 3D tint). */

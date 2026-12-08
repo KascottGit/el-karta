@@ -349,7 +349,17 @@
     },
     "device": {
       "room-missing": "Rummet som enheten hör till finns inte.",
-      "zone-missing": "Zonen som enheten hör till finns inte."
+      "zone-missing": "Zonen som enheten hör till finns inte.",
+      "type-unknown": "Enhetstypen finns inte i någon aktiv modul.",
+      "placement-not-allowed": "Enhetstypen kan inte sitta så här.",
+      "props-invalid": "Enhetens egenskaper har ogiltiga värden."
+    },
+    "connection": {
+      "self-loop": "En koppling går från en port till samma port.",
+      "port-missing": "En koppling pekar på en port som inte finns.",
+      "wrong-document": "En koppling är sparad på fel plats.",
+      "kind-unknown": "Kopplingstypen finns inte i någon aktiv modul.",
+      "port-kind-mismatch": "Kopplingen passar inte ihop med portarna den går mellan."
     },
     "photo": {
       "position-rough": "Placeringen är uppskattad från fotot. Flytta enheten till rätt plats.",
@@ -364,6 +374,19 @@
       "count-not-countable": "AI:n angav ett antal för en enhet som inte räknas.",
       "count-invalid": "AI:n angav ett ogiltigt antal.",
       "unknown-prop": "AI:n angav en egenskap som inte går att se på foton."
+    },
+    "power": {
+      "unassigned_one": "{{count}} enhet saknar säkring eller grupp.",
+      "unassigned_other": "{{count}} enheter saknar säkring eller grupp.",
+      "multiple-sources_one": "{{count}} enhet matas från mer än en säkring.",
+      "multiple-sources_other": "{{count}} enheter matas från mer än en säkring.",
+      "light-no-switch_one": "{{count}} lampa har ingen brytare.",
+      "light-no-switch_other": "{{count}} lampor har ingen brytare.",
+      "panel-no-feeder_one": "{{count}} undercentral matas inte från någon säkring.",
+      "panel-no-feeder_other": "{{count}} undercentraler matas inte från någon säkring.",
+      "breaker-not-in-panel_one": "{{count}} säkring sitter inte i någon central.",
+      "breaker-not-in-panel_other": "{{count}} säkringar sitter inte i någon central.",
+      "phase-imbalance": "Faserna är ojämnt belastade (L1 {{l1}} A, L2 {{l2}} A, L3 {{l3}} A)."
     }
   },
   "background": {
@@ -581,7 +604,11 @@
         "outlet": "Vägguttag",
         "switch": "Strömbrytare",
         "ceiling_light": "Taklampa",
-        "wall_light": "Vägglampa"
+        "wall_light": "Vägglampa",
+        "outlet_3phase": "Trefasuttag",
+        "emergency_light": "Nödbelysning",
+        "junction_box": "Kopplingsdosa",
+        "fixed_equipment": "Fast installation"
       },
       "furnishing": {
         "desk": "Skrivbord",
@@ -633,7 +660,7 @@
     "name": "El",
     "tool": "Elenhet",
     "new": "Ny elenhet",
-    "hint": "Tryck vid en vägg för uttag, brytare och vägglampor, eller i ett rum för taklampor.",
+    "hint": "Tryck vid en vägg för uttag, brytare, lampor och centraler, eller i ett rum för taklampor.",
     "notOnWall": "Tryck närmare en vägg för att sätta enheten där.",
     "notInRoom": "Tryck inne i ett rum för att sätta taklampan där.",
     "selectedCount_one": "{{count}} elenhet markerad",
@@ -649,12 +676,112 @@
       "double": "Dubbel",
       "dimmer": "Dimmer"
     },
+    "groups": {
+      "outlets": "Uttag",
+      "lighting": "Belysning",
+      "switches": "Brytare",
+      "panels": "Centraler",
+      "other": "Övrigt"
+    },
+    "rating": "Märkström",
+    "ratingValue": "{{n}} A",
+    "slots": "Antal platser",
+    "mainFuse": "Huvudsäkring",
+    "phases": "Faser",
+    "phasesValue": "{{n}} faser",
+    "ampere": "A",
+    "kw": "kW",
+    "powerKw": "Effekt",
+    "equipment": "Typ av utrustning",
+    "equipments": {
+      "machine": "Maskin",
+      "charger": "Laddare",
+      "hvac": "Ventilation och värme",
+      "other": "Annat"
+    },
     "unknown": "Okänt",
     "yes": "Ja",
     "no": "Nej",
     "height": "Höjd över golv",
     "heightSummary": "{{height}} över golv",
-    "offset": "Avstånd längs väggen"
+    "offset": "Avstånd längs väggen",
+    "kinds": {
+      "circuit": "Grupp",
+      "feeder": "Matning",
+      "control": "Styrning"
+    },
+    "labelTemplates": {
+      "breaker": "Säkringsbeteckning"
+    },
+    "breakers": "Säkringar",
+    "confirmDelete": "Ta bort",
+    "cancel": "Avbryt",
+    "confirmDeletePanel_zero": "Ta bort centralen?",
+    "confirmDeletePanel_one": "Ta bort centralen och dess säkring? Enheterna på den blir utan säkring.",
+    "confirmDeletePanel_other": "Ta bort centralen och dess {{count}} säkringar? Enheterna på dem blir utan säkring.",
+    "breaker": {
+      "slot": "F{{n}}",
+      "rating": "{{rating}} A",
+      "poles": "{{poles}}-polig",
+      "loads_one": "{{count}} enhet",
+      "loads_other": "{{count}} enheter",
+      "count_zero": "Inga säkringar",
+      "count_one": "{{count}} säkring",
+      "count_other": "{{count}} säkringar",
+      "empty": "F{{n}} · Ledig",
+      "add": "Säkring",
+      "renumber": "Numrera om",
+      "back": "Tillbaka till centralen",
+      "delete": "Ta bort säkringen",
+      "confirmDelete_zero": "Ta bort säkringen?",
+      "confirmDelete_one": "Ta bort säkringen? Dess enhet blir utan säkring.",
+      "confirmDelete_other": "Ta bort säkringen? Dess {{count}} enheter blir utan säkring.",
+      "designation": "Beteckning",
+      "position": "Plats",
+      "polesLabel": "Poler",
+      "phase": "Fas",
+      "kind": "Säkringstyp",
+      "circuit": "Krets",
+      "loadsTitle": "Matar",
+      "noLoads": "Inga enheter är kopplade."
+    },
+    "connect": {
+      "tool": "Koppla",
+      "addLoads": "Lägg till enheter",
+      "chooseLights": "Välj lampor",
+      "done": "Klar",
+      "noSourceHint": "Tryck på en brytare för att välja vilka lampor den styr. Enheter till en säkring lägger du till från säkringen i centralen.",
+      "circuitHint": "Tryck på enheter för att koppla dem till säkringen, eller på en kopplad enhet för att ta bort den. Byt våning för att nå enheter där.",
+      "controlHint": "Tryck på lampor som brytaren ska styra, eller på en markerad lampa för att ta bort den. Byt våning för att nå lampor där.",
+      "lights_one": "{{count}} lampa",
+      "lights_other": "{{count}} lampor",
+      "refusals": {
+        "noSource": "Tryck på en brytare eller kopplingsdosa att koppla från.",
+        "source": "Det här är enheten du kopplar från.",
+        "noPowerIn": "Den här enheten kan inte matas från en säkring.",
+        "noControlIn": "Bara tak- och vägglampor kan styras av en brytare.",
+        "mainPanel": "En huvudcentral matas inte från en säkring.",
+        "ownPanel": "En central kan inte matas från sin egen säkring.",
+        "feedsSource": "Centralen matar redan säkringens central, så den kan inte matas härifrån."
+      }
+    },
+    "source": {
+      "circuit": "Grupp",
+      "feeder": "Matas från",
+      "none": "Ingen",
+      "panelGroup": "{{panel}} · {{floor}}"
+    },
+    "controls": "Styr",
+    "controlledBy": "Styrs av",
+    "noControls": "Styr inga lampor.",
+    "noSwitches": "Ingen brytare styr lampan.",
+    "tree": {
+      "action": "Centraler",
+      "close": "Stäng",
+      "empty": "Det finns inga centraler i projektet än.",
+      "unfed": "Utan matning",
+      "fedBy": "Matas från {{breaker}}"
+    }
   },
   "photos": {
     "name": "Foton",

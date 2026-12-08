@@ -2,7 +2,8 @@ import { validateModel, type Device, type Pt, type Room } from '@el-karta/core';
 import {
   POWER_DEFAULT_HEIGHTS,
   POWER_PORTS,
-  POWER_TYPES,
+  PLACEABLE_POWER_TYPES,
+  PowerProps,
   type PowerType,
 } from '@el-karta/plugin-power';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -22,6 +23,7 @@ import {
   withCount,
   withOffset,
   withPowerType,
+  typesPlacedOn,
   withProp,
   type PowerDevice,
 } from './power-edits';
@@ -98,7 +100,9 @@ describe('power tool', () => {
     expect('count' in outlet).toBe(false);
     expect(outlet.ports.map((p) => p.kind)).toEqual([POWER_PORTS.powerIn]);
     expect(editorStore.getState().selection).toEqual([{ collection: 'devices', id: outlet.id }]);
-    expect(validateModel(modelStore.getState().model!, registry)).toEqual([]);
+    // A new outlet has no group yet, which is a warning, not an error.
+    const issues = validateModel(modelStore.getState().model!, registry);
+    expect(issues.map((i) => i.code)).toEqual(['power.unassigned']);
     modelStore.getState().undo();
     expect(items()).toEqual([]);
   });
@@ -163,11 +167,11 @@ describe('power tool', () => {
 
 describe('power markers', () => {
   it('give every power type its own marker in 2D and 3D', () => {
-    const looks = POWER_TYPES.map((type) => deviceAppearance({ domain: 'power', type }));
+    const looks = PLACEABLE_POWER_TYPES.map((type) => deviceAppearance({ domain: 'power', type }));
     for (const theme of ['light', 'dark'] as const) {
       const c = canvasColorsFor(theme);
       const keys = looks.map((l) => `${l.shape}|${tintColor(c, l.tone)}`);
-      expect(new Set(keys).size).toBe(POWER_TYPES.length);
+      expect(new Set(keys).size).toBe(PLACEABLE_POWER_TYPES.length);
     }
   });
 });
@@ -269,5 +273,57 @@ describe('power edits', () => {
   it('clamp the offset to the wall', () => {
     expect(withOffset(data(), outlet, 9).placement).toMatchObject({ offset: 4 });
     expect(withOffset(data(), outlet, -1).placement).toMatchObject({ offset: 0 });
+  });
+});
+
+describe('new power types', () => {
+  it('places every placeable type where its placements allow, with its ports and valid empty props', () => {
+    for (const type of PLACEABLE_POWER_TYPES) {
+      const def = registry.deviceType('power', type)!;
+      powerStore.setState({ type });
+      const before = items().length;
+      const first = def.placements[0];
+      powerTool.onTap!(touch(first === 'wall' ? pt(1.5, 0.25) : pt(2, 2)), ctx());
+      expect(items(), type).toHaveLength(before + 1);
+      const placed = asPower(items().find((d) => d.type === type))!;
+      expect(placed.placement.kind, type).toBe(first);
+      expect(PowerProps[type].safeParse(placed.props).success, type).toBe(true);
+      expect(
+        placed.ports.map((p) => p.kind),
+        type,
+      ).toEqual(def.defaultPorts.map((p) => p.kind));
+    }
+  });
+
+  it('puts a panel on a wall at its default height, and on the floor away from every wall', () => {
+    place('main_panel', pt(1.5, 0.25));
+    expect(only().placement).toMatchObject({
+      kind: 'wall',
+      height: POWER_DEFAULT_HEIGHTS.main_panel,
+    });
+    place('sub_panel', pt(2, 2));
+    const equipment = asPower(items().find((d) => d.type === 'sub_panel'))!;
+    expect(equipment.placement).toMatchObject({ kind: 'floor' });
+    expect(equipment.roomId).toBe('kitchen');
+  });
+
+  it('offers a type only within its picker group and placement, and never a breaker', () => {
+    expect(typesPlacedOn('wall', 'outlet')).toEqual(['outlet', 'outlet_3phase']);
+    expect(typesPlacedOn('wall', 'wall_light')).toEqual(['wall_light', 'emergency_light']);
+    expect(typesPlacedOn('ceiling', 'ceiling_light')).toEqual(['ceiling_light', 'emergency_light']);
+    expect(typesPlacedOn('wall', 'main_panel')).toEqual(['main_panel', 'sub_panel']);
+    expect(typesPlacedOn('floor', 'fixed_equipment')).toEqual(['fixed_equipment']);
+    for (const kind of ['wall', 'ceiling', 'floor'] as const) {
+      expect(typesPlacedOn(kind)).not.toContain('breaker');
+    }
+  });
+
+  it('keeps the shared props when an outlet becomes a 3-phase outlet and drops the rest', () => {
+    place('outlet', pt(1.5, 0.25));
+    const outlet = withProp(withProp(only(), 'earthed', true), 'outdoor', true);
+    const changed = withPowerType(outlet, 'outlet_3phase');
+    expect(changed.props).toEqual({ outdoor: true });
+    expect('count' in changed).toBe(false);
+    expect(changed.placement).toMatchObject({ height: POWER_DEFAULT_HEIGHTS.outlet_3phase });
   });
 });

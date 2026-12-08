@@ -45,7 +45,8 @@ export interface EditorState {
   drawing: Drawing | null;
   /**
    * Clears selection and drawing for another floor, or selects `selection` there (a tap on another
-   * floor in 3D). The viewport stays, since floors are stacked.
+   * floor in 3D). On the open floor only a given `selection` changes anything. The viewport stays,
+   * since floors are stacked.
    */
   openFloor: (floorId: Id, selection?: readonly SelectionItem[]) => void;
   setTool: (tool: string) => void;
@@ -76,8 +77,9 @@ export function createEditorStore() {
       fitted: null,
       drawing: null,
 
-      openFloor: (floorId, selection = []) => {
-        if (get().floorId !== floorId) set({ floorId, selection, drawing: null });
+      openFloor: (floorId, selection) => {
+        if (get().floorId !== floorId) set({ floorId, selection: selection ?? [], drawing: null });
+        else if (selection) set({ selection, fitted: null });
       },
       setTool: (tool) => {
         set({ tool, drawing: null, fitted: null });

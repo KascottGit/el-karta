@@ -31,15 +31,24 @@ export interface ConnectionKindDef {
 export interface ContainerTypeDef {
   deviceType: string;
   accepts: readonly string[];
-  slotCount: (device: Device) => number;
+  /** Positions the container shows; `children` are the devices placed in it now. */
+  slotCount: (device: Device, children: readonly Device[]) => number;
 }
 
 export interface LabelTemplate {
   id: string;
   labelKey: string;
-  /** `{n}` is replaced by an auto-incremented number, e.g. `UC2-F{n}`. */
+  /** `{n}` is a number (a slot is `n` = slot + 1), `{parent}` the container's label: `{parent}-F{n}`. */
   pattern: string;
   deviceTypes: readonly string[];
+}
+
+/** The template filled in; a placeholder without a value is left as written. */
+export function fillLabel(pattern: string, values: { n?: number; parent?: string }): string {
+  return pattern.replace(/\{(n|parent)\}/g, (match, key: 'n' | 'parent') => {
+    const value = values[key];
+    return value === undefined ? match : String(value);
+  });
 }
 
 /**

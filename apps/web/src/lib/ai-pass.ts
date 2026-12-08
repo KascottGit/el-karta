@@ -79,11 +79,9 @@ export function passOutput<T>(response: AiRunResponse, schema: z.ZodType<T>): T 
 /** The issues left after an `invalid` run's retry, to be shown with what it suggested. */
 export const runIssues = (response: AiRunResponse): SuggestionIssue[] =>
   response.status === 'invalid'
-    ? response.issues.map(({ code, severity, params }) => ({
-        code,
-        severity,
-        ...(params ? { params } : {}),
-      }))
+    ? response.issues.flatMap(({ code, severity, params }) =>
+        severity === 'info' ? [] : [{ code, severity, ...(params ? { params } : {}) }],
+      )
     : [];
 
 export const isAbort = (error: unknown) =>

@@ -10,6 +10,7 @@ import { useRenderWindow } from '../canvas/use-render-window';
 import { wallBounds } from '../walls/wall-outline';
 import { useWallsStore } from '../walls/walls-store';
 import { IssueMarker } from '../validation/issue-marker';
+import { worstSeverity } from '../validation/severity';
 import { openingIssues, type OpeningIssue } from './opening-issues';
 import { OpeningShape } from './opening-shape';
 import { useOpeningsStore } from './openings-store';
@@ -86,7 +87,7 @@ export function OpeningsLayer({ ctx }: { ctx: CanvasContext }) {
               key={`issue:${opening.id}`}
               wall={wall}
               opening={opening}
-              severity={flagged.some((i) => i.severity === 'error') ? 'error' : 'warning'}
+              severity={worstSeverity(flagged) ?? 'warning'}
               colors={colors}
             />
           ) : null;

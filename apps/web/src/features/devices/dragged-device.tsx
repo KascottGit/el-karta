@@ -6,7 +6,7 @@ import { useCanvasColors } from '@/ui/theme/tokens';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { deviceAppearance, tintColor, type DeviceTint } from './appearance';
 import { useDraggedDevice } from './device-drag';
-import { deviceIssues, deviceTint } from './device-issues';
+import { deviceIssuesOn, deviceTint } from './device-issues';
 import type { DevicePreview } from './device-tool';
 import { deviceMark } from './device-marks';
 import { Footprint, Markers } from './device-shapes';
@@ -85,10 +85,11 @@ export function DevicePreviewGhost({
  */
 export function DraggedDevice({ ctx }: { ctx: CanvasContext }) {
   const floor = useModelStore((s) => s.model?.floors[ctx.floorId]);
+  const model = useModelStore((s) => s.model);
   const device = useDraggedDevice(ctx.floorId);
   const tint = useMemo(
-    () => (floor && device ? deviceTint(deviceIssues(floor), device) : undefined),
-    [floor, device],
+    () => (model && device ? deviceTint(deviceIssuesOn(model, ctx.floorId), device) : undefined),
+    [model, ctx.floorId, device],
   );
   if (!floor || !device) return null;
   return <DeviceGhost data={floor.data} device={device} tint={tint} selected />;
