@@ -856,6 +856,24 @@
     "otherFloors": "På andra våningar",
     "onFloor": "{{count}} på {{floor}}"
   },
-  "search": {},
+  "search": {
+    "open": "Sök",
+    "title": "Sök i projektet",
+    "field": "Sökord",
+    "placeholder": "Sök enhet, säkring, rum, ruta …",
+    "hint": "Sök på namn, typ, rum, säkring eller ruta, till exempel C4.",
+    "none": "Inga träffar.",
+    "close": "Stäng sökning",
+    "shown": "Visar {{shown}} av {{total}}",
+    "cellDevices_one": "{{count}} enhet",
+    "cellDevices_other": "{{count}} enheter",
+    "groups": {
+      "devices": "Enheter",
+      "breakers": "Säkringar",
+      "rooms": "Rum",
+      "zones": "Zoner",
+      "cells": "Rutor"
+    }
+  },
   "list": {}
 }
