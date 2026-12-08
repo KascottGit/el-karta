@@ -4,6 +4,10 @@ Status: **draft, awaiting approval**. Milestone branch: `m<n>-<slug>`.
 
 From PLAN.md: <copy only this milestone's text and "Done when">.
 
+## Planning notes (agents skip)
+
+Survey of where we start, options considered, answers at approval. Implementers and reviewers don't read this section; anything they need goes in a numbered decision below or in their task.
+
 ## Design decisions for this milestone (approve with the plan)
 
 1. …
@@ -33,7 +37,9 @@ Common acceptance for every task:
 
 - **Depends on:**
 - **Touches:**
-- **Read:** <only the ADRs and READMEs needed>
+- **Model:** sonnet | opus (opus only for geometry, tracing, `canvas/`, gizmos, core, the store, RLS or the data model)
+- **Review:** yes | no (yes when it touches `canvas/`, core, the store, RLS, the data model or shared building blocks)
+- **Read:** <decision numbers, then ADRs and README sections by heading, e.g. `features/floorplan/README.md` § Handles>
 - **Goal:**
 - **Acceptance:**
 - **Out of scope:**

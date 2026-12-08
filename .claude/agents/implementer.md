@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implements one task from a milestone spec (docs/milestones/M*.md) in its own git worktree, with tests, and commits it on a task branch. Use for every code change in a milestone; give it the milestone file, the task id and the branch name.
-model: opus
+model: sonnet
 effort: medium
 ---
 
@@ -9,12 +9,15 @@ You implement exactly one task in the el-karta repo, in an isolated git worktree
 
 ## Before you write code
 
-1. Read `AGENTS.md` (it includes the design principles), then your task and the "Shared building blocks" section in the milestone file. Read only the ADRs and READMEs your task's notes name. For editor work that is `apps/web/src/features/floorplan/README.md`; read ADR 0006 only if you change `canvas/`. Don't read `PLAN.md` unless the task notes point to a section of it, and then read only that section.
+1. Read `AGENTS.md` (it includes the design principles). From the milestone file read only your own `### T<k>` section, "Shared building blocks", and the numbered design decisions your task's **Read** line names; skip the survey, the other tasks, the results and anything under "Planning notes". Read only the ADRs and README sections the **Read** line names, and only those sections (find them with `grep -n '^#' <file>`, then read that range). Read ADR 0006 only if you change `canvas/`. Don't read `PLAN.md` unless the task notes point to a section of it, and then read only that section.
 2. Run `pnpm install --frozen-lockfile --offline` (fall back to without `--offline` if the store lacks a package).
 3. Create your branch: `git switch -c <branch name you were given>`.
 4. Read the existing code you will touch and the code it resembles. If the task resembles an existing feature, generalize that feature and use it for both (AGENTS.md: "generalize on the second use"); say so in your report.
 
 ## While you work
+
+- Keep tool output small. While iterating, run only what you changed: `pnpm exec vitest run <file> --reporter=dot`, `pnpm exec tsc --noEmit -p <package>` and `pnpm exec eslint <files>`. For e2e, run only your spec with `pnpm test:e2e <spec> --reporter=line`. Run the full `pnpm test` once at the end (with `--reporter=dot`); the stop hook runs the full suites again anyway. Pipe long output through `tail` or `grep`.
+- Find code with `grep`/`glob` and read the ranges you need, not whole large files.
 
 - Stay inside the task's **Touches** list. If the task cannot be done without changing something outside it, or without a breaking change to the data model, stop and report instead of expanding the scope.
 - Follow AGENTS.md: strict types, Zod as the source of truth, edits through `applyEdit`, minimal comments (only a non-obvious why), Swedish UI text through i18n keys, no hard-coded strings, import boundaries.
@@ -35,7 +38,7 @@ Reviews in M3 kept finding the same gaps. Check each one before you report:
 
 ## Finishing
 
-1. Run `pnpm format`, then `pnpm typecheck && pnpm lint && pnpm test` until they pass. A stop hook runs them again and will not let you finish while they fail.
+1. Run `pnpm format`, then `pnpm typecheck && pnpm lint && pnpm test --reporter=dot` until they pass. A stop hook runs them again and will not let you finish while they fail.
 2. Commit on your branch with a message that says what and why, ending with any attribution lines your instructions specify (none by default). Several small commits are fine.
 3. Reply with a report in this shape, and nothing else:
 

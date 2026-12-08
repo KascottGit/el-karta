@@ -33,3 +33,12 @@ M3 hit the usage limit several times, mostly from four parallel Opus agents, and
 - **Read less.** Agents read AGENTS.md (which now carries the design principles) and the task's named docs, not all of PLAN.md.
 - **Re-review only when needed.** After fixes, the orchestrator verifies the diff itself. A second full review only happens when a blocker touched shared infrastructure.
 - **Session per milestone.** One orchestrator session per milestone; the next milestone starts fresh from the milestone file and the PR.
+
+## Amendment after M9e: models, reviews and output
+
+M9e (seven tasks, every one reviewed, all agents on Opus) used up the 5-hour limit quickly. From M10 on:
+
+- **Sonnet by default.** `implementer` and `reviewer` run on Sonnet. A task marked **Model: opus** in its milestone file (geometry, tracing, `canvas/`, gizmos, core, the store, RLS, the data model) gets an Opus implementer.
+- **Review only risky tasks.** Tasks marked **Review: yes** get a reviewer; for the rest, the orchestrator checks the diff against the acceptance criteria and relies on the pre-finish checklist and the stop hook.
+- **Read only your task.** Milestone files grew to 17–28 KB with the survey and results. Agents read their own task, "Shared building blocks" and the decisions their **Read** line names; the survey goes under "Planning notes (agents skip)". README and ADR references name a section, and agents read only that section.
+- **Small output.** Agents run targeted tests with quiet reporters while working and the full suites once at the end; the stop hook runs them again.
