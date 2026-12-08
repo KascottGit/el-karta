@@ -128,7 +128,7 @@ test('the CSV has the filtered rows, semicolons and a BOM', async ({ page }) => 
   await sheet.getByRole('button', { name: 'Exportera CSV' }).tap();
   const file = await download;
   expect(file.suggestedFilename()).toMatch(/-gruppforteckning\.csv$/);
-  const text = await readFile((await file.path()), 'utf8');
+  const text = await readFile(await file.path(), 'utf8');
   expect(text.startsWith('﻿')).toBe(true);
   const lines = text.trimEnd().split('\r\n');
   expect(lines[0]).toBe('﻿Beteckning;Märkström (A);Poler/fas;Typ;Krets;Enheter;Rum;Våningar');

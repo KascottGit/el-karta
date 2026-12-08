@@ -26,7 +26,7 @@ const row = (
 ): CircuitRow => ({
   slot,
   breaker: b,
-  props: (b?.props ?? {}),
+  props: b?.props ?? {},
   loads: b ? [{ device: b, floorId: 'f' }] : [],
   rooms,
   floors,
