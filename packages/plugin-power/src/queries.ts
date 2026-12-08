@@ -191,3 +191,21 @@ export function panelTree(model: Model): PanelTree {
 
 const byLabel = (a: { panel: Device }, b: { panel: Device }) =>
   a.panel.label.localeCompare(b.panel.label, 'sv', { numeric: true });
+
+/**
+ * Everything the device powers, however deep: a panel's breakers, what a breaker or junction box
+ * feeds, and so on down. Feeding the device from any of them would close a loop.
+ */
+export function downstreamOf(model: Model, deviceId: Id): Set<Id> {
+  const found = new Set<Id>();
+  const queue = [deviceId];
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    const reached = [...breakersOf(model, next), ...loadsOf(model, next).map((l) => l.device)];
+    for (const device of reached) {
+      if (device.id === deviceId || found.has(device.id)) continue;
+      found.add(device.id);
+      queue.push(device.id);
+    }
+  }
+  return found;
+}

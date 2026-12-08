@@ -6,7 +6,7 @@ import {
   POWER_PORTS,
   type PanelNode,
 } from '@el-karta/plugin-power';
-import { hasPowerPort, panelsFedBy } from './connect-tool';
+import { hasPowerPort, panelsFedBy } from './feeding';
 import type { PowerDevice } from './power-edits';
 
 export interface BreakerGroup {

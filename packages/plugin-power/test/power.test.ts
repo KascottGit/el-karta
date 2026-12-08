@@ -14,6 +14,7 @@ import {
   addBreaker,
   breakersOf,
   controlledBy,
+  downstreamOf,
   controls,
   loadsOf,
   moveBreaker,
@@ -189,5 +190,25 @@ describe('breaker labels', () => {
     const id = newId();
     const added = run(b.build(), addBreaker(panel.id, id, newId));
     expect(findDevice(added, id)?.device.label).toBe('F1');
+  });
+});
+
+describe('downstreamOf', () => {
+  it('follows panels, breakers and junction boxes down, and stops at loops', () => {
+    const b = new ModelBuilder();
+    const main = b.device(0, 'main_panel', wall, ['power-in'], { label: 'C' });
+    const f1 = b.device(0, 'breaker', { kind: 'container', parentId: main.id, slot: 0 }, [
+      'power-out',
+    ]);
+    const j1 = b.device(0, 'junction_box', wall, ['power-in', 'power-out']);
+    const j2 = b.device(0, 'junction_box', wall, ['power-in', 'power-out']);
+    const outlet = b.device(0, 'outlet', wall, ['power-in']);
+    b.connect('circuit', f1, 'power-out', j1, 'power-in');
+    b.connect('circuit', j1, 'power-out', j2, 'power-in');
+    b.connect('circuit', j2, 'power-out', outlet, 'power-in');
+    b.connect('circuit', j2, 'power-out', j1, 'power-in');
+    const model = b.build();
+    expect(downstreamOf(model, main.id)).toEqual(new Set([f1.id, j1.id, j2.id, outlet.id]));
+    expect(downstreamOf(model, j2.id)).toEqual(new Set([j1.id, outlet.id]));
   });
 });

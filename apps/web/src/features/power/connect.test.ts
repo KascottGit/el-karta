@@ -1,3 +1,4 @@
+import { ModelBuilder } from '../../../../../packages/core/test/builder';
 import { findDevice, generateProject, type Device, type Id, type Model } from '@el-karta/core';
 import {
   breakersOf,
@@ -19,11 +20,11 @@ import {
   connectRings,
   connectTool,
   finishConnect,
-  panelsFedBy,
   refusalFor,
   startConnect,
   tapDevice,
 } from './connect-tool';
+import { panelsFedBy } from './feeding';
 import { sourceGroups, takesSource } from './source-options';
 import { asPower } from './power-edits';
 
@@ -324,5 +325,18 @@ describe('source picker options', () => {
     expect(takesSource([power(firstOf(0, 'outlet')), power(firstOf(1, 'sub_panel'))])).toBe(true);
     expect(takesSource([power(mainPanel())])).toBe(false);
     expect(takesSource([])).toBe(false);
+  });
+});
+
+describe('loops through junction boxes', () => {
+  it('refuses feeding a junction box from one it feeds', () => {
+    const b = new ModelBuilder();
+    const wall = { kind: 'wall', wallId: 'w', offset: 0, height: 1, side: 'left' } as const;
+    const j1 = b.device(0, 'junction_box', wall, ['power-in', 'power-out']);
+    const j2 = b.device(0, 'junction_box', wall, ['power-in', 'power-out']);
+    b.connect('circuit', j1, 'power-out', j2, 'power-in');
+    const built = b.build();
+    expect(refusalFor(built, { id: j2.id, kind: 'circuit' }, j1)).toBe('feedsSource');
+    expect(refusalFor(built, { id: j1.id, kind: 'circuit' }, j2)).toBeNull();
   });
 });

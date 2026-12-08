@@ -9,7 +9,8 @@ import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { joinSummary } from '@/features/floorplan/fields/summary';
 import { deviceTypeName } from '@/features/devices/type-name';
 import { useConnectStore } from './connect-store';
-import { finishConnect, hasPowerPort, membersOf, startConnect } from './connect-tool';
+import { finishConnect, membersOf, startConnect } from './connect-tool';
+import { hasPowerPort } from './feeding';
 import { DeviceList } from './device-list';
 import type { PowerDevice } from './power-edits';
 

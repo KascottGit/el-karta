@@ -7,12 +7,10 @@ import {
   type Pt,
 } from '@el-karta/core';
 import {
-  breakersOf,
   controls,
-  isPanel,
+  downstreamOf,
   loadsOf,
   panelOf,
-  POWER_DOMAIN,
   POWER_PORTS,
   toggleMember,
   type Link,
@@ -24,6 +22,7 @@ import type { SelectionItem } from '@/features/floorplan/canvas/selection';
 import { DEFAULT_TOOL, editorStore } from '@/features/floorplan/editor-store';
 import { deviceMarks } from '@/features/devices/device-marks';
 import { openBreaker } from './breaker-view-store';
+import { hasPowerPort } from './feeding';
 import {
   CONNECT_TOOL,
   connectStore,
@@ -33,40 +32,6 @@ import {
 } from './connect-store';
 
 const newUuid = () => crypto.randomUUID();
-
-export const hasPowerPort = (device: Device, kind: string) =>
-  device.ports.some((p) => p.domain === POWER_DOMAIN && p.kind === kind);
-
-/**
- * The panel and every panel it feeds, through its breakers, however deep. Feeding any of them from
- * one of their own breakers would close a loop.
- */
-export function panelsFedBy(model: Model, panelId: Id): Set<Id> {
-  const found = new Set<Id>([panelId]);
-  const queue = [panelId];
-  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
-    for (const breaker of breakersOf(model, next)) {
-      for (const { device } of loadsOf(model, breaker.id)) {
-        if (isPanel(device) && !found.has(device.id)) {
-          found.add(device.id);
-          queue.push(device.id);
-        }
-      }
-    }
-  }
-  return found;
-}
-
-/** Whether `breakerId` may feed the panel: it is not in it or in a panel the panel feeds. */
-export function mayFeed(
-  model: Model,
-  panelId: Id,
-  breakerId: Id,
-  fed = panelsFedBy(model, panelId),
-) {
-  const home = panelOf(model, breakerId);
-  return !home || !fed.has(home.id);
-}
 
 /** The devices connected to the source: what a breaker feeds, or the lights a switch controls. */
 export const membersOf = (model: Model, source: ConnectSource): Link[] =>
@@ -85,10 +50,9 @@ export function refusalFor(
     return hasPowerPort(device, POWER_PORTS.controlIn) ? null : 'noControlIn';
   }
   if (!hasPowerPort(device, POWER_PORTS.powerIn)) return 'noPowerIn';
-  if (!isPanel(device)) return null;
   if (device.type === 'main_panel') return 'mainPanel';
   if (panelOf(model, source.id)?.id === device.id) return 'ownPanel';
-  return mayFeed(model, device.id, source.id) ? null : 'feedsSource';
+  return downstreamOf(model, device.id).has(source.id) ? 'feedsSource' : null;
 }
 
 /** The source a tap on a device starts the tool from, when it was started from the toolbar. */
