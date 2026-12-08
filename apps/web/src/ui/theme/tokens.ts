@@ -83,6 +83,8 @@ export const colorTokens = {
     emergencyLight: pair('#16a34a', '#4ade80'),
     junctionBox: pair('#7c3aed', '#a78bfa'),
     equipment: pair('#db2777', '#f472b6'),
+    /** The ring around devices connected to the connect tool's source. */
+    member: pair('#65a30d', '#a3e635'),
     markerStroke: pair('#ffffff', '#0a0a0a'),
   },
   /** Aligning floors: the floor being placed and its reference floor (the 2D underlay, 3D tint). */

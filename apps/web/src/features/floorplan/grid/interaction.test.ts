@@ -16,6 +16,7 @@ const ctx: CanvasContext = {
   itemAt: () => null,
   pxToWorld: (px) => px,
   zoomToFit: () => {},
+  openFloor: () => {},
 };
 const grid = evenGrid({
   origin: { x: 0, y: 0 },

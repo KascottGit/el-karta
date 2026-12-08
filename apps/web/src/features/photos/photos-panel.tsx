@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { wallLength, type FloorData, type Id } from '@el-karta/core';
 import type { Attachment } from '@el-karta/data-supabase';
 import { useQueryClient } from '@tanstack/react-query';
@@ -167,7 +168,7 @@ function PickButtons({ disabled, onFile }: { disabled: boolean; onFile: (file: F
 }
 
 function groupTitle(
-  t: ReturnType<typeof useTranslation>['t'],
+  t: TFunction,
   data: FloorData,
   wallId: Id | null,
   selectedWallId: Id | undefined,

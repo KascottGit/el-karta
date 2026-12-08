@@ -11,5 +11,4 @@ export const areaColors = (c: CanvasColors) => ({
   draftFill: c.selection.draftFill,
   handle: c.handle.resize,
   midpoint: c.selection.translucent,
-  noticeBackground: c.canvas.noticeBackground,
 });

@@ -1,4 +1,4 @@
-import type { Device, Id } from '@el-karta/core';
+import type { Device } from '@el-karta/core';
 import {
   addBreaker,
   breakersOf,
@@ -7,7 +7,7 @@ import {
   renumberBreakers,
 } from '@el-karta/plugin-power';
 import { Zap } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
@@ -17,6 +17,7 @@ import { useEditorStore } from '@/features/floorplan/editor-store';
 import { SlotContainer } from '@/features/containers/slot-container';
 import { breakerLine } from './breaker-label';
 import { BreakerPanel } from './breaker-panel';
+import { closeBreaker, openBreaker, useBreakerView } from './breaker-view-store';
 import { selectedPanel, selectedPower } from './power-edits';
 
 const newUuid = () => crypto.randomUUID();
@@ -38,23 +39,17 @@ export function PanelView({ ctx }: { ctx: CanvasContext }) {
 function PanelBreakers({ panel }: { panel: Device }) {
   const { t } = useTranslation();
   const model = useModelStore((s) => s.model);
-  const [open, setOpen] = useState<Id | null>(null);
+  const open = useBreakerView((s) => (s.open?.panelId === panel.id ? s.open.breakerId : null));
   const def = panelContainers.find((c) => c.deviceType === panel.type);
-  if (!model || !def) return null;
-  const breakers = breakersOf(model, panel.id);
-  const openBreaker = open !== null && breakers.some((b) => b.id === open) ? open : null;
+  const breakers = useMemo(() => (model ? breakersOf(model, panel.id) : []), [model, panel.id]);
+  const shown = open !== null && breakers.some((b) => b.id === open) ? open : null;
   // Forget a breaker that went away, so it does not reopen if an undo or redo brings it back.
-  if (open !== null && openBreaker === null) setOpen(null);
-  if (openBreaker !== null) {
-    return (
-      <BreakerPanel
-        panelId={panel.id}
-        breakerId={openBreaker}
-        onBack={() => {
-          setOpen(null);
-        }}
-      />
-    );
+  useEffect(() => {
+    if (open !== null && shown === null) closeBreaker();
+  }, [open, shown]);
+  if (!model || !def) return null;
+  if (shown !== null) {
+    return <BreakerPanel panelId={panel.id} breakerId={shown} onBack={closeBreaker} />;
   }
   const apply = modelStore.getState().apply;
   return (
@@ -70,7 +65,7 @@ function PanelBreakers({ panel }: { panel: Device }) {
         renderItem={(breaker) => breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
         emptyLabel={(slot) => t('power.breaker.empty', { n: slot + 1 })}
         onOpen={(breaker) => {
-          setOpen(breaker.id);
+          openBreaker(panel.id, breaker.id);
         }}
         addLabel={t('power.breaker.add')}
         onAdd={() => {

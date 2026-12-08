@@ -39,6 +39,12 @@ const byType: Readonly<Record<string, DeviceAppearance>> = {
   'power:wall_light': { shape: 'triangle', tone: 'wallLight' },
 };
 
+/**
+ * The ring a domain's connect tool draws around the devices connected to its source; nothing is
+ * drawn between them, since the route is unknown (principle 9).
+ */
+export const MEMBER_TONE = 'member' satisfies DeviceTone;
+
 export function deviceAppearance(device: Pick<Device, 'domain' | 'type'>): DeviceAppearance {
   return byType[`${device.domain}:${device.type}`] ?? byDomain[device.domain] ?? FALLBACK;
 }

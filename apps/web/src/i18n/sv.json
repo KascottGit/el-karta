@@ -744,7 +744,37 @@
       "circuit": "Krets",
       "loadsTitle": "Matar",
       "noLoads": "Inga enheter är kopplade."
-    }
+    },
+    "connect": {
+      "tool": "Koppla",
+      "addLoads": "Lägg till enheter",
+      "chooseLights": "Välj lampor",
+      "done": "Klar",
+      "noSourceHint": "Tryck på en brytare för att välja vilka lampor den styr. Enheter till en säkring lägger du till från säkringen i centralen.",
+      "circuitHint": "Tryck på enheter för att koppla dem till säkringen, eller på en kopplad enhet för att ta bort den. Byt våning för att nå enheter där.",
+      "controlHint": "Tryck på lampor som brytaren ska styra, eller på en markerad lampa för att ta bort den. Byt våning för att nå lampor där.",
+      "lights_one": "{{count}} lampa",
+      "lights_other": "{{count}} lampor",
+      "refusals": {
+        "noSource": "Tryck på en brytare eller kopplingsdosa att koppla från.",
+        "source": "Det här är enheten du kopplar från.",
+        "noPowerIn": "Den här enheten kan inte matas från en säkring.",
+        "noControlIn": "Bara tak- och vägglampor kan styras av en brytare.",
+        "mainPanel": "En huvudcentral matas inte från en säkring.",
+        "ownPanel": "En central kan inte matas från sin egen säkring.",
+        "feedsSource": "Centralen matar redan säkringens central, så den kan inte matas härifrån."
+      }
+    },
+    "source": {
+      "circuit": "Grupp",
+      "feeder": "Matas från",
+      "none": "Ingen",
+      "panelGroup": "{{panel}} · {{floor}}"
+    },
+    "controls": "Styr",
+    "controlledBy": "Styrs av",
+    "noControls": "Styr inga lampor.",
+    "noSwitches": "Ingen brytare styr lampan."
   },
   "photos": {
     "name": "Foton",

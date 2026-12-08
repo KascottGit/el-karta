@@ -12,6 +12,7 @@ const ctxHitting = (hit: SelectionItem | null): CanvasContext => ({
   itemAt: () => hit,
   pxToWorld: (px) => px,
   zoomToFit: () => {},
+  openFloor: () => {},
 });
 
 const tap = (extra: Partial<CanvasPointer> = {}): CanvasPointer => ({

@@ -39,6 +39,7 @@ export const testCtx = (floorId: string): CanvasContext => ({
   itemAt: () => null,
   pxToWorld: (px) => px / 100,
   zoomToFit: () => {},
+  openFloor: () => {},
 });
 
 export const pointer = (world: Pt, extra: Partial<CanvasPointer> = {}): CanvasPointer => ({
