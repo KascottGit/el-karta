@@ -8,6 +8,7 @@
       "Bash(pnpm test *)",
       "Bash(pnpm test:integration)",
       "Bash(pnpm test:e2e)",
+      "Bash(pnpm test:e2e *)",
       "Bash(pnpm test:db)",
       "Bash(pnpm build)",
       "Bash(pnpm perf)",
