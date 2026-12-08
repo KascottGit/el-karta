@@ -164,15 +164,16 @@ test.describe('on a phone', () => {
     const { ids, first, other } = await setup(page);
     await select(page, ids);
     await expectStableViewport(page, async (check) => {
-      await page.getByRole('button', { name: 'Kopiera', exact: true }).dispatchEvent('click');
+      const more = page
+        .getByRole('toolbar', { name: 'Verktyg' })
+        .getByRole('button', { name: 'Mer', exact: true });
+      await more.tap();
+      await page.getByRole('menuitem', { name: 'Kopiera', exact: true }).tap();
       await switchFloor(page, other);
       await centreView(page);
       expect(await readSelection(page)).toEqual([]);
 
-      await page
-        .getByRole('toolbar', { name: 'Verktyg' })
-        .getByRole('button', { name: 'Mer', exact: true })
-        .tap();
+      await more.tap();
       await page.getByRole('menuitem', { name: 'Klistra in', exact: true }).tap();
       await check('paste tool active');
 

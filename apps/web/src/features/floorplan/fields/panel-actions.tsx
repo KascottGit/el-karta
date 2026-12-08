@@ -2,7 +2,6 @@ import type { Id } from '@el-karta/core';
 import { Trash2, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { IconButton } from '@/ui/icon-button';
-import { ClipboardButtons } from '@/features/devices/clipboard-buttons';
 import { editorStore } from '../editor-store';
 import type { SelectionItem } from '../canvas/selection';
 import { deleteItems } from '../canvas/commands';
@@ -32,7 +31,7 @@ export function DeselectButton() {
   );
 }
 
-/** Copy and paste (for devices), delete and deselect: the header actions of every selection panel. */
+/** Delete and deselect, the header actions of every selection panel. */
 export function SelectionActions({
   floorId,
   items,
@@ -44,7 +43,6 @@ export function SelectionActions({
 }) {
   return (
     <>
-      <ClipboardButtons floorId={floorId} items={items} />
       <DeleteButton
         label={deleteLabel}
         onDelete={() => {

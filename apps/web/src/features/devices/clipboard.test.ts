@@ -1,6 +1,6 @@
 import type { Device, FloorData, Pt, Room } from '@el-karta/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { setMouseWorld } from '@/features/floorplan/canvas/mouse-position';
+import { setMouseScreen } from '@/features/floorplan/canvas/mouse-position';
 import { editorStore } from '@/features/floorplan/editor-store';
 import { pointer, projectWith, pt, testCtx, wall } from '@/features/floorplan/walls/test-fixtures';
 import { modelStore } from '@/model/store';
@@ -33,6 +33,10 @@ const outletAt = (id: string, offset: number): Device => ({
 });
 const sites = (copies: { device: Device }[]) => copies.map((c) => c.device.placement);
 const REACH = 0.3;
+const mouseAt = (p: Pt) => {
+  editorStore.getState().setViewport({ x: 0, y: 0, scale: 1 });
+  setMouseScreen(p);
+};
 const ids = () => {
   let n = 0;
   return () => `n${n++}`;
@@ -109,7 +113,7 @@ describe('copy and paste', () => {
     editorStore.getState().openFloor(floorId);
     setClipboard(null);
     setClipboardNotice(null);
-    setMouseWorld(null);
+    setMouseScreen(null);
   });
 
   const selectAll = () => {
@@ -123,7 +127,7 @@ describe('copy and paste', () => {
     copySelection(floorId);
     expect(clipboardStore.getState().clipboard).toEqual({ floorId, ids: ['a', 'b', 'c'] });
     editorStore.getState().openFloor(otherId);
-    setMouseWorld(pt(3, 0.1));
+    mouseAt(pt(3, 0.1));
     pasteAtPointerOrStart(testCtx(otherId));
     expect(devices(floorId)).toHaveLength(3);
     expect(offsets(otherId)).toEqual([2, 3, 4]);
@@ -160,7 +164,7 @@ describe('copy and paste', () => {
   it('says how many were skipped, and stores nothing when none fit', () => {
     selectAll();
     copySelection(floorId);
-    setMouseWorld(pt(3, 2.5));
+    mouseAt(pt(3, 2.5));
     pasteAtPointerOrStart(testCtx(floorId));
     expect(devices()).toHaveLength(3);
     expect(clipboardStore.getState().notice).toMatchObject({ kind: 'skipped', count: 3 });
@@ -172,7 +176,7 @@ describe('copy and paste', () => {
     modelStore.getState().apply((draft) => {
       delete draft.floors[floorId]!.data.devices['a'];
     });
-    setMouseWorld(pt(3, 0.1));
+    mouseAt(pt(3, 0.1));
     pasteAtPointerOrStart(testCtx(floorId));
     expect(devices()).toHaveLength(4);
     expect(clipboardStore.getState().notice).toMatchObject({ kind: 'skipped', count: 1 });
