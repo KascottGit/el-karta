@@ -875,5 +875,35 @@
       "cells": "Rutor"
     }
   },
-  "list": {}
+  "list": {
+    "open": "Gruppförteckning",
+    "title": "Gruppförteckning {{panel}}",
+    "printedLine": "{{project}} · {{date}}",
+    "close": "Stäng gruppförteckningen",
+    "csv": "Exportera CSV",
+    "print": "Skriv ut",
+    "free": "Ledig",
+    "none": "Inga säkringar matchar.",
+    "count_one": "{{count}} rad",
+    "count_other": "{{count}} rader",
+    "table": "Säkringar i {{panel}}",
+    "filters": {
+      "text": "Krets eller rum",
+      "phase": "Fas",
+      "kind": "Säkringstyp",
+      "any": "Alla",
+      "unlabelled": "Utan märkning",
+      "showFree": "Visa lediga"
+    },
+    "columns": {
+      "designation": "Beteckning",
+      "rating": "Märkström (A)",
+      "phase": "Poler/fas",
+      "kind": "Typ",
+      "circuit": "Krets",
+      "loads": "Enheter",
+      "rooms": "Rum",
+      "floors": "Våningar"
+    }
+  }
 }

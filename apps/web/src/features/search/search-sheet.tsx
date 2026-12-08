@@ -6,6 +6,7 @@ import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { isEditableTarget } from '@/features/floorplan/canvas/use-editor-keyboard';
 import { modelStore } from '@/model/store';
 import { IconButton } from '@/ui/icon-button';
+import { SheetDialog } from '@/ui/sheet-dialog';
 import { Input } from '@/ui/input';
 import { pickResult } from './pick-result';
 import { runSearch, searchIndexFor, GROUP_LIMIT } from './search-index';
@@ -144,18 +145,14 @@ export function SearchSheet({
   }, []);
 
   return (
-    <Dialog.Root open={open} onOpenChange={setSearchOpen}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/30" />
-        <Dialog.Content
-          aria-describedby={undefined}
-          data-testid="search-sheet"
-          className="fixed inset-0 z-50 flex flex-col bg-background pt-[env(safe-area-inset-top)] outline-none md:inset-x-auto md:top-16 md:bottom-auto md:left-1/2 md:max-h-[70dvh] md:w-[32rem] md:-translate-x-1/2 md:rounded-xl md:border md:pt-0 md:shadow-lg"
-        >
-          <Dialog.Title className="sr-only">{t('search.title')}</Dialog.Title>
-          <Results providers={providers} ctx={ctx} />
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <SheetDialog
+      open={open}
+      onOpenChange={setSearchOpen}
+      title={t('search.title')}
+      testId="search-sheet"
+      className="md:inset-x-auto md:top-16 md:bottom-auto md:left-1/2 md:max-h-[70dvh] md:w-[32rem] md:-translate-x-1/2 md:rounded-xl md:border md:pt-0 md:shadow-lg"
+    >
+      <Results providers={providers} ctx={ctx} />
+    </SheetDialog>
   );
 }
