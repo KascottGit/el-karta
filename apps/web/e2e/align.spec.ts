@@ -162,13 +162,16 @@ test('on a phone, a floor drawn turned and shifted is aligned to the floor below
     await expect(panel).toContainText('Vrids 30');
     await expect(panel).not.toContainText('skalor stämmer inte');
     const level = panel.getByLabel('Golvnivå');
+    // The elevation is its own edit, saved on commit like any field.
     await level.fill('3,1');
     await level.press('Enter');
+    await expect.poll(async () => (await readPlacement(page)).elevation).toBe(3.1);
     await panel.getByRole('button', { name: 'Sätt ovanpå referensen' }).tap();
-    // Plan 2 already starts on top of Plan 1.
-    await expect(level).toHaveValue(String(unaligned.elevation).replace('.', ','));
+    // Plan 2 starts on top of Plan 1.
+    await expect.poll(async () => (await readPlacement(page)).elevation).toBe(unaligned.elevation);
     await level.fill('3,1');
     await level.press('Enter');
+    await expect.poll(async () => (await readPlacement(page)).elevation).toBe(3.1);
     await panel.getByRole('button', { name: 'Linjera', exact: true }).tap();
     await expect(panel).toContainText('Våningen är linjerad.');
   });
@@ -186,8 +189,10 @@ test('on a phone, a floor drawn turned and shifted is aligned to the floor below
   });
 
   await page.getByRole('button', { name: 'Ångra', exact: true }).tap();
-  // One step back restores both the placement and the elevation.
-  await expect.poll(() => readPlacement(page)).toEqual(unaligned);
+  // One step back undoes the alignment; the elevation was an edit of its own.
+  await expect
+    .poll(() => readPlacement(page))
+    .toEqual({ placement: unaligned.placement, elevation: 3.1 });
   await page.getByRole('button', { name: 'Gör om', exact: true }).tap();
   await expect.poll(async () => (await readPlacement(page)).placement).toEqual(aligned);
 

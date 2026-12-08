@@ -3,7 +3,6 @@ import {
   distance,
   normalizeDegrees,
   rescaleFloor,
-  setFloorElevation,
   setFloorFrame,
   toBuilding,
   type Edit,
@@ -16,13 +15,11 @@ import { alignmentFrom, type AlignPicks, type Alignment } from './align-store';
 export interface AlignChoice {
   /** Grow this floor by the pairs' `scaleRatio` about the fit's pivot first, so they meet exactly. */
   rescale: boolean;
-  /** The new elevation, or null to keep it. */
-  elevation: number | null;
 }
 
 /**
- * One edit for the whole alignment: this floor's new placement, the optional rescale and the new
- * elevation, so one undo restores them all. Null when the picks give no alignment.
+ * One edit for the whole alignment: this floor's new placement and the optional rescale, so one
+ * undo restores both. Null when the picks give no alignment.
  */
 export function alignEdit(
   floorId: Id,
@@ -37,8 +34,6 @@ export function alignEdit(
   // midpoint, so the fit stays the same, and now the pairs meet exactly.
   if (choice.rescale) edits.push(rescaleFloor(floorId, alignment.scaleRatio, alignment.pivot));
   edits.push(setFloorFrame(floorId, alignment.frame));
-  if (choice.elevation !== null && choice.elevation !== floor.elevation)
-    edits.push(setFloorElevation(floorId, choice.elevation));
   return combine(...edits);
 }
 

@@ -4,7 +4,7 @@ import { modelStore } from '@/model/store';
 import { editorStore } from '../editor-store';
 import { setSnapping } from '../snapping/snapping';
 import { pointer, projectWith, pt, testCtx, wall } from '../walls/test-fixtures';
-import { alignStateFor, alignStore, resetAlign, updateAlign } from './align-store';
+import { alignStateFor, alignStore, resetAlign } from './align-store';
 import { alignEdit } from './apply';
 import { ALIGN_TOOL, alignPickHandle, alignTool } from './tools';
 
@@ -71,10 +71,7 @@ describe('align tool', () => {
     pickCorners(drawn);
     expect(picks()).toEqual([drawn[0], CORNERS[0], drawn[2], CORNERS[2]]);
 
-    const edit = alignEdit(upperId, floor(upperId).data, picks(), {
-      rescale: false,
-      elevation: null,
-    })!;
+    const edit = alignEdit(upperId, floor(upperId).data, picks(), { rescale: false })!;
     modelStore.getState().apply(edit);
     const placement = floor(upperId).data.placement!;
     expect(placement.rotation).toBeCloseTo(TRUE_FRAME.rotation, 9);
@@ -130,14 +127,23 @@ describe('align tool', () => {
     });
     pickCorners(drawn);
     const data = floor(upperId).data;
-    const choice = { rescale: true, elevation: 3.1 };
+    const choice = { rescale: true };
     modelStore.getState().apply(alignEdit(upperId, data, picks(), choice)!);
     expectCornersMeet(1e-9);
     expect(floor(upperId).data.scale?.metresPerPixel).toBeCloseTo(0.0105, 9);
-    expect(floor(upperId).data.elevation).toBe(3.1);
 
     modelStore.getState().undo();
     expect(floor(upperId).data).toEqual(data);
+  });
+
+  it('gives no edit until four picks that are far enough apart', () => {
+    const drawn = load();
+    tap(near(drawn[0]!));
+    tap(near(CORNERS[0]!));
+    tap(near(drawn[2]!));
+    expect(alignEdit(upperId, floor(upperId).data, picks(), { rescale: false })).toBeNull();
+    const tooClose = [drawn[0]!, CORNERS[0]!, drawn[0]!, CORNERS[2]!];
+    expect(alignEdit(upperId, floor(upperId).data, tooClose, { rescale: false })).toBeNull();
   });
 
   it('clears the picks on Escape, and leaves the tool on a second Escape', () => {
@@ -161,12 +167,11 @@ describe('align tool', () => {
     expect(alignStore.getState().snap).toBeNull();
   });
 
-  it('forgets the picks and the typed elevation when the tool is left', () => {
+  it('forgets the picks when the tool is left', () => {
     const drawn = load();
     tap(near(drawn[0]!));
-    updateAlign(upperId, { elevation: 2.7 });
     alignTool.onDeactivate!(ctx());
-    expect(alignStateFor(upperId)).toMatchObject({ picks: [], elevation: null });
+    expect(alignStateFor(upperId)).toMatchObject({ picks: [] });
   });
 });
 

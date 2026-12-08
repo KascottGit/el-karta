@@ -26,13 +26,11 @@ export interface AlignState {
   floorId: Id | null;
   referenceFloorId: Id | null;
   picks: AlignPicks;
-  /** The elevation typed in the panel, applied with the alignment; null keeps the floor's. */
-  elevation: number | null;
   /** Where the next pick, or the marker being dragged, snaps to. */
   snap: Snap | null;
 }
 
-const EMPTY = { floorId: null, referenceFloorId: null, picks: [], elevation: null, snap: null };
+const EMPTY = { floorId: null, referenceFloorId: null, picks: [], snap: null };
 
 export const alignStore = createStore<AlignState>()(() => EMPTY);
 

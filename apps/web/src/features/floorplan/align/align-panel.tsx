@@ -1,3 +1,4 @@
+import { setFloorElevation } from '@el-karta/core';
 import { Layers } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -37,20 +38,23 @@ export function AlignPanel({ ctx }: { ctx: CanvasContext }) {
   const referenceId = useReference(floorId);
   const reference = referenceId ? model?.floors[referenceId] : undefined;
   const picks = useAlign((s) => (s.floorId === floorId ? s.picks : NO_PICKS));
-  const pendingElevation = useAlign((s) => (s.floorId === floorId ? s.elevation : null));
   const [applied, setApplied] = useState<string | null>(null);
 
   const alignment = floor ? alignmentFrom(floor.data.placement, picks) : null;
   const change = floor && alignment ? alignmentChange(floor.data, picks, alignment) : null;
-  const elevation = pendingElevation ?? floor?.data.elevation;
 
   const apply = (rescale: boolean) => {
     if (!floor || !referenceId) return;
-    const edit = alignEdit(floorId, floor.data, picks, { rescale, elevation: pendingElevation });
+    const edit = alignEdit(floorId, floor.data, picks, { rescale });
     if (!edit) return;
     modelStore.getState().apply(edit);
-    updateAlign(floorId, { picks: [], elevation: null, snap: null });
+    updateAlign(floorId, { picks: [], snap: null });
     setApplied(floorId);
+  };
+
+  const setElevation = (value: number | null) => {
+    if (value === null || !floor || value === floor.data.elevation) return;
+    modelStore.getState().apply(setFloorElevation(floorId, value));
   };
 
   const summary = joinSummary([
@@ -76,14 +80,12 @@ export function AlignPanel({ ctx }: { ctx: CanvasContext }) {
         <div className="min-w-0 flex-1">
           <DecimalField
             label={t('align.elevation')}
-            value={elevation}
+            value={floor?.data.elevation}
             digits={2}
             signed
             unit={t('fields.metres')}
             onCommit={(value) => {
-              updateAlign(floorId, {
-                elevation: value === floor?.data.elevation ? null : value,
-              });
+              setElevation(value);
             }}
           />
         </div>
@@ -91,8 +93,7 @@ export function AlignPanel({ ctx }: { ctx: CanvasContext }) {
           className="h-11"
           variant="outline"
           onClick={() => {
-            const top = reference.data.elevation + reference.data.height;
-            updateAlign(floorId, { elevation: top === floor?.data.elevation ? null : top });
+            setElevation(reference.data.elevation + reference.data.height);
           }}
         >
           {t('align.elevationFromReference')}
