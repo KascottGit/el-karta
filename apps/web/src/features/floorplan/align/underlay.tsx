@@ -1,4 +1,5 @@
-import { relativeFrame, type FloorData, type FloorFrame } from '@el-karta/core';
+import type { FloorData, FloorFrame } from '@el-karta/core';
+import { underlayFrame } from './picking';
 import type Konva from 'konva';
 import { useMemo } from 'react';
 import { Group, Shape } from 'react-konva';
@@ -41,7 +42,7 @@ const roomPolygons = (rooms: FloorData['rooms']): Polygons =>
 
 /**
  * While the align tool is active, the reference floor's walls (and its rooms as faint outlines),
- * placed in this floor's plan by `relativeFrame` as one group transform. While the underlay is
+ * placed in this floor's plan by `underlayFrame` as one group transform. While the underlay is
  * dragged it follows the previewed placement.
  */
 export function Underlay({ ctx }: { ctx: CanvasContext }) {
@@ -53,7 +54,7 @@ export function Underlay({ ctx }: { ctx: CanvasContext }) {
   );
   const draft = useAlign((s) => (s.floorId === ctx.floorId ? s.fineTune?.placement : undefined));
   if (!active || !floor || !reference) return null;
-  const frame = relativeFrame(reference.placement, draft ?? floor.placement);
+  const frame = underlayFrame(floor, reference, draft ?? floor.placement);
   return <UnderlayShapes frame={frame} reference={reference} />;
 }
 

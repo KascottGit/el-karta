@@ -53,7 +53,7 @@ let session: Session | null = null;
 /** The underlay's centre in this floor's plan, as the handles are drawn. */
 export function underlayCentre(floor: FloorData, reference: FloorData, placement?: FloorFrame) {
   const centre = wallsCentre(reference.walls);
-  const frame = underlayFrame(placement ? { ...floor, placement } : floor, reference);
+  const frame = underlayFrame(floor, reference, placement ?? floor.placement);
   return centre && { centre: toBuilding(frame, centre), rotation: frame.rotation };
 }
 

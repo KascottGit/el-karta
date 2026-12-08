@@ -427,7 +427,7 @@
   "align": {
     "tool": "Linjera våning",
     "title": "Linjera våning",
-    "hint": "Tryck på två punkter på den här våningen och samma två punkter på referensvåningen, till exempel två ytterhörn.",
+    "hint": "Tryck på två punkter på den här våningen och samma två punkter på referensvåningen, till exempel två ytterhörn. Finjustera sedan genom att dra eller vrida referensen.",
     "reference": "Referensvåning",
     "noReference": "Det finns ingen annan våning i byggnaden att linjera mot.",
     "elevation": "Golvnivå",

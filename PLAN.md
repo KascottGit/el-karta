@@ -397,7 +397,7 @@ Every run: select context → call the model with structured output → parse wi
 
 ## Milestones
 
-Done: M0–M4, M9, M9b, M9c, M9e, provider review, M11. **Order from here:** M9d → M4b → M5 → M6 → M7 → M8 → M10 → M12 → M13 → M14 → M15 → M16. M9 and M11 came first, so each says what it pulls forward from the milestones it skipped.
+Done: M0–M4, M9, M9b, M9c, M9d (awaiting the check on our own house), M9e, provider review, M11. **Order from here:** M4b → M5 → M6 → M7 → M8 → M10 → M12 → M13 → M14 → M15 → M16. M9 and M11 came first, so each says what it pulls forward from the milestones it skipped.
 
 ### M0 – Scaffold
 pnpm monorepo with the structure above; Node and pnpm versions pinned (`.nvmrc`, `packageManager`). Vite + React + TS strict, Tailwind + shadcn/ui, React Router, i18next, ESLint with import-boundary rules + Prettier, Vitest, PWA. `AGENTS.md` (conventions, commands, boundaries, "minimal comments" rule), `CLAUDE.md` pointing to it, `docs/decisions/` with ADR 0001 recording this stack. GitHub Actions: CI (typecheck, lint, test, build) on every push, and deploy to GitHub Pages from `main` as described under Hosting. Dependabot configured. Supabase CLI initialised, local stack runs, `.env.example` committed, `.env.local` git-ignored.

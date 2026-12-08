@@ -1,6 +1,6 @@
 # M9d – Align floors
 
-Status: **approved; T0, T1, T3 done**. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9d/t<k>-<slug>` merge into it).
+Status: **implemented**; results below. Waits for the person's check on their own house (Done when). Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9d/t<k>-<slug>` merge into it).
 
 From PLAN.md: each floor is drawn on its own plan image, so its plan coordinates have their own origin and rotation, and floors that are stacked in 3D don't line up. Add a per-floor placement in the building and a tool to set it.
 
@@ -106,3 +106,18 @@ Common acceptance for every task:
 ## Order and parallelism
 
 One agent at a time (ADR 0005). T0 → T1 → T3 → T2 → T4. T3 could pair with T1 (disjoint Touches), but runs after it to stay within the plan limits.
+
+## Results (T4)
+
+- **Built:** T0 (schema v2 with `FloorData.placement`, `core/geometry/floor-frame.ts`, edits `setFloorFrame` / `setFloorElevation` / `rescaleFloor`, ADR 0013), T1 (the "Linjera våning" tool: reference floor, faded underlay, four snapped picks, scale check at 1 %, "Skala om denna våning", one edit), T3 (floors drawn at their placement in 3D; picking, gizmos, dev hook and zoom to fit through the floor's frame; both floors shown and tinted while aligning), T2 (move and turn handles on the underlay with snapping to corners, parallel walls and 0,1° steps; one edit per drag).
+- **Changed at review:** the elevation field saves on commit as its own edit instead of only with an alignment (it silently did nothing otherwise); the 3D mesh cache drops a floor's entry when its meshes are disposed; `underlayFrame` is the one place the underlay's frame is computed; the panel hint mentions fine-tuning.
+- **Bug found on the way:** running the 3D gizmo suite on a placed floor showed that `handleAxis` ignored the floor group's rotation; fixed in T3.
+- **Suites:** `pnpm typecheck`, `pnpm lint`, `pnpm test` (165 files, 1332 tests), `pnpm build` and `pnpm test:db` pass. `pnpm test:e2e`: 95 passed, 3 failed; the three are `ai-import.spec.ts` (×2) and `photos.spec.ts`, which need the `ai-pass` edge function, and in this cloud container the edge runtime cannot load its npm dependencies (the container's HTTPS proxy certificate is not trusted inside the edge-runtime Docker image). M9d does not touch the function. `pnpm test:integration` fails its `ai-pass` half for the same reason; the repository half passes. Every align and 3D spec passes, on phone and desktop.
+- **Performance:** on the large synthetic project, mapping the underlay's walls takes about 0,4 ms, snapping a pick about 0,03 ms, and each fine-tune pointer move about 0,3–0,5 ms. Changing only a placement rebuilds no 3D geometry.
+
+## Follow-ups (known, not in this milestone)
+
+- The 3D view follows the stored placement, not the live fine-tune draft while a handle is dragged.
+- The rotate knob uses the `resize` dot look, like the furniture and background knobs; a `rotate` action in `HANDLE_LOOK` would give all three a dedicated glyph.
+- `areaDot` is a generic dot spot used outside `areas/`; it could move to `canvas/`.
+- Run the AI e2e specs where the edge runtime can reach npm (locally or in CI).

@@ -12,8 +12,12 @@ import {
 import { pickIsOnUnderlay, type AlignPicks } from './align-store';
 
 /** Maps the reference floor's plan into this floor's plan, where the underlay is drawn. */
-export const underlayFrame = (floor: FloorData, reference: FloorData): FloorFrame =>
-  relativeFrame(reference.placement, floor.placement);
+/** Where the underlay is drawn in this floor's plan; `placement` previews another one for this floor. */
+export const underlayFrame = (
+  floor: FloorData,
+  reference: FloorData,
+  placement: FloorFrame | undefined = floor.placement,
+): FloorFrame => relativeFrame(reference.placement, placement);
 
 let mapped: {
   walls: FloorData['walls'];
