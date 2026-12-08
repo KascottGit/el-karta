@@ -1,40 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
-import { readOpenFloor, readSelection, worldToPage } from './app-modules';
-import { deviceAt, type Device, type Wall } from './devices-fixtures';
+import { expect, test } from '@playwright/test';
+import { readSelection } from './app-modules';
 import { openSynthetic, selectTool } from './editor';
 import { expectStableViewport } from './layout';
-
-type PowerDevice = Device & { props: Record<string, unknown> };
-interface Floor {
-  walls: Record<string, Wall>;
-  devices: Record<string, PowerDevice>;
-}
-
-const readFloor = (page: Page) => readOpenFloor<Floor>(page, ['walls', 'devices']);
-const propsOf = async (page: Page, id: string) => (await readFloor(page)).devices[id]?.props;
-
-/** Taps along the walls, clear of every device, until a device of a new id appears. */
-async function placeOnWall(page: Page): Promise<PowerDevice> {
-  const before = await readFloor(page);
-  const marks = Object.values(before.devices).flatMap((d) => deviceAt(before.walls, d) ?? []);
-  const toPage = await worldToPage(page);
-  for (const wall of Object.values(before.walls)) {
-    for (const t of [0.5, 0.3, 0.7]) {
-      const at = {
-        x: wall.a.x + (wall.b.x - wall.a.x) * t,
-        y: wall.a.y + (wall.b.y - wall.a.y) * t,
-      };
-      if (marks.some((m) => Math.hypot(m.x - at.x, m.y - at.y) < 0.6)) continue;
-      const p = toPage(at);
-      await page.touchscreen.tap(p.x, p.y);
-      const added = Object.values((await readFloor(page)).devices).find(
-        (d) => !(d.id in before.devices),
-      );
-      if (added) return added;
-    }
-  }
-  throw new Error('no wall to place on');
-}
+import { placeOnWall, propsOf } from './power';
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });

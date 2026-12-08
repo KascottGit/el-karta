@@ -1,5 +1,6 @@
 import { wallLength, type Device, type FloorData, type PlacementKind } from '@el-karta/core';
 import {
+  isPanel,
   PLACEABLE_POWER_TYPES,
   POWER_DOMAIN,
   POWER_TYPES,
@@ -29,6 +30,17 @@ export const selectedPower = (
     const device = s.collection === 'devices' ? asPower(floor.devices[s.id]) : null;
     return device ? [device] : [];
   });
+
+/** The panel (main or sub) when it is the only selected power device. */
+export const selectedPanel = (devices: readonly Device[]): Device | undefined => {
+  const only = devices.length === 1 ? devices[0] : undefined;
+  return only && isPanel(only) ? only : undefined;
+};
+
+/** The values of an optional numeric literal prop in the plugin's schema (ratings, phases). */
+export const literalOptions = (schema: { unwrap(): { values: ReadonlySet<number> } }) => [
+  ...schema.unwrap().values,
+];
 
 export function powerType(type: PowerType): DeviceTypeRef {
   const def = registry.deviceType(POWER_DOMAIN, type);

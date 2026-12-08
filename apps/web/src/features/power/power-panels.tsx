@@ -9,7 +9,7 @@ import {
   type PowerType,
 } from '@el-karta/plugin-power';
 import { PlugZap } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { PanelSection } from '@/ui/panel-section';
@@ -18,7 +18,12 @@ import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { DecimalField } from '@/features/floorplan/fields/decimal-field';
 import { FieldGrid } from '@/features/floorplan/fields/field';
 import { sharedValue } from '@/features/floorplan/fields/numbers';
-import { SelectionActions } from '@/features/floorplan/fields/panel-actions';
+import { deleteItems } from '@/features/floorplan/canvas/commands';
+import {
+  DeleteButton,
+  DeselectButton,
+  SelectionActions,
+} from '@/features/floorplan/fields/panel-actions';
 import { SelectField } from '@/features/floorplan/fields/select-field';
 import { joinSummary, metresText } from '@/features/floorplan/fields/summary';
 import { TextField } from '@/features/floorplan/fields/text-field';
@@ -27,6 +32,7 @@ import { DeviceTypeSelect } from '@/features/devices/device-type-select';
 import { deviceTypeName } from '@/features/devices/type-name';
 import {
   hasCount,
+  literalOptions,
   powerType,
   selectedPower,
   typesPlacedOn,
@@ -37,6 +43,7 @@ import {
   withProp,
   type PowerDevice,
 } from './power-edits';
+import { ConfirmDelete } from './confirm-delete';
 import { pickerGroupOf, POWER_PICKER_GROUPS } from './power-groups';
 import { powerStore, usePowerStore } from './power-store';
 
@@ -48,7 +55,7 @@ const MIXED = '__mixed';
  * A labelled choice for an optional prop, with "unknown" for a prop nobody has set. `value` is
  * undefined when unknown, `mixed` when the selected devices differ.
  */
-function ChoiceField({
+export function ChoiceField({
   label,
   options,
   value,
@@ -77,11 +84,6 @@ function ChoiceField({
     />
   );
 }
-
-/** The values of an optional numeric literal prop in the plugin's schema (ratings, phases). */
-const literalOptions = (schema: { unwrap(): { values: ReadonlySet<number> } }) => [
-  ...schema.unwrap().values,
-];
 
 const RATINGS_3PHASE = literalOptions(PowerProps.outlet_3phase.shape.rating);
 const PANEL_PHASES = literalOptions(PowerProps.main_panel.shape.phases);
@@ -140,9 +142,11 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const selection = useEditorStore((s) => s.selection);
+  const [confirming, setConfirming] = useState<string | null>(null);
   const devices = useMemo(() => (data ? selectedPower(data, selection) : []), [data, selection]);
   if (!data || devices.length === 0) return null;
   const single = devices.length === 1 ? devices[0] : undefined;
+  const panel = single && isPanelType(single.type) ? single : undefined;
   const type = sharedValue(devices.map((d) => d.type));
   const label = sharedValue(devices.map((d) => d.label));
   const placement = sharedPlacement(devices);
@@ -232,15 +236,43 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           t('power.heightSummary', { height: metresText(t, height.value) }),
       ])}
       actions={
-        <SelectionActions
-          floorId={ctx.floorId}
-          items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
-          deleteLabel={
-            single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
-          }
-        />
+        panel ? (
+          <>
+            <DeleteButton
+              label={t('devices.delete')}
+              onDelete={() => {
+                setConfirming(panel.id);
+              }}
+            />
+            <DeselectButton />
+          </>
+        ) : (
+          <SelectionActions
+            floorId={ctx.floorId}
+            items={devices.map((d) => ({ collection: 'devices', id: d.id }))}
+            deleteLabel={
+              single ? t('devices.delete') : t('devices.deleteMany', { count: devices.length })
+            }
+          />
+        )
       }
     >
+      {panel && confirming === panel.id && (
+        <ConfirmDelete
+          text={t('power.confirmDeletePanel', {
+            count: Object.values(data.devices).filter(
+              (d) => d.placement.kind === 'container' && d.placement.parentId === panel.id,
+            ).length,
+          })}
+          onConfirm={() => {
+            setConfirming(null);
+            deleteItems(ctx.floorId, [{ collection: 'devices', id: panel.id }]);
+          }}
+          onCancel={() => {
+            setConfirming(null);
+          }}
+        />
+      )}
       {placement && (
         <DeviceTypeSelect
           label={t('power.type')}

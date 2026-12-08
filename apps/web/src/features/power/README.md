@@ -10,3 +10,9 @@ The editor side of `@el-karta/plugin-power` (outlets incl. 3-phase, switches, wa
 Type names are the shared `devices.types.power.<type>` keys; UI text is under `power.*`.
 
 A device loses its `count` when it stops being an outlet, and the panel can set the count back to unknown.
+
+## Panels and breakers (T3)
+
+- `panel-view.tsx`: a selected panel gets a "Säkringar" section, the generic `features/containers/` `SlotContainer` with power's row text (`breakerLine`). Tapping a breaker swaps the section for `breaker-panel.tsx` in the same side panel (back button returns), so a phone's sheet needs no second panel. Breakers are not selected on the plan (container children have no marker); which one is open is local state of the panel view, keyed by panel.
+- `breaker-panel.tsx`: designation, slot (a select listing every position; an occupied one swaps via `moveBreaker`), `rating`, `poles`, `phase` (hidden at 3 poles, which clears it), `kind`, `circuit`, and the loads with floor and room. Props come from the `PowerProps.breaker` schema values; every one can be "Okänt".
+- Adding (`addBreaker`) and renumbering (`renumberBreakers`) are one `applyEdit` each. Deleting a panel or a breaker asks first (`confirm-delete.tsx`) and is one edit (`removeDevice` takes children and connections along). The Delete key on a selected panel does not ask; it is one undo.

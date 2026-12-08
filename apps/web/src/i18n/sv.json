@@ -713,12 +713,37 @@
     "labelTemplates": {
       "breaker": "Säkringsbeteckning"
     },
+    "breakers": "Säkringar",
+    "confirmDelete": "Ta bort",
+    "cancel": "Avbryt",
+    "confirmDeletePanel_zero": "Ta bort centralen?",
+    "confirmDeletePanel_one": "Ta bort centralen och dess säkring? Enheterna på den blir utan säkring.",
+    "confirmDeletePanel_other": "Ta bort centralen och dess {{count}} säkringar? Enheterna på dem blir utan säkring.",
     "breaker": {
       "slot": "F{{n}}",
       "rating": "{{rating}} A",
       "poles": "{{poles}}-polig",
       "loads_one": "{{count}} enhet",
-      "loads_other": "{{count}} enheter"
+      "loads_other": "{{count}} enheter",
+      "count_zero": "Inga säkringar",
+      "count_one": "{{count}} säkring",
+      "count_other": "{{count}} säkringar",
+      "empty": "F{{n}} · Ledig",
+      "add": "Säkring",
+      "renumber": "Numrera om",
+      "back": "Tillbaka till centralen",
+      "delete": "Ta bort säkringen",
+      "confirmDelete_zero": "Ta bort säkringen?",
+      "confirmDelete_one": "Ta bort säkringen? Dess enhet blir utan säkring.",
+      "confirmDelete_other": "Ta bort säkringen? Dess {{count}} enheter blir utan säkring.",
+      "designation": "Beteckning",
+      "position": "Plats",
+      "polesLabel": "Poler",
+      "phase": "Fas",
+      "kind": "Säkringstyp",
+      "circuit": "Krets",
+      "loadsTitle": "Matar",
+      "noLoads": "Inga enheter är kopplade."
     }
   },
   "photos": {
