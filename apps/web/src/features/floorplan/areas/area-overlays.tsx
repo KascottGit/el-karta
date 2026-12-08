@@ -1,15 +1,15 @@
 import { type Id, type Pt } from '@el-karta/core';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Circle, Label, Line, Tag, Text } from 'react-konva';
+import { Circle, Line } from 'react-konva';
 import { useModelStore } from '@/model/store';
 import { useCanvasColors } from '@/ui/theme/tokens';
 import { useEditorStore, type Drawing } from '../editor-store';
 import type { CanvasContext } from '../canvas/extension';
 import { handle } from '../canvas/hit';
 import { HandleGlyph } from '../canvas/handle-shapes';
+import { CanvasNotice } from '../canvas/canvas-notice';
 import { ScreenLabel } from '../canvas/screen-label';
-import { canvasFont } from '../canvas/theme';
 import { SnapMarker } from '../snapping/snap-marker';
 import { AREA_COLLECTIONS, type AreaCollection } from './area-edits';
 import { midpointHandle, vertexHandle } from './area-handles';
@@ -21,8 +21,6 @@ import { areaDot, showsMidpoint } from './midpoint';
 
 const VERTEX_PX = 6;
 const MIDPOINT_PX = 4;
-const NOTICE_MARGIN_PX = 12;
-const NOTICE_MAX_WIDTH_PX = 420;
 
 /**
  * The polygon being drawn, the room the fill tool would make, an area being reshaped, the snap
@@ -104,41 +102,11 @@ function ReshapedArea({
   );
 }
 
-/**
- * Why the last action did nothing, as a banner across the top of the canvas. It is laid out in
- * screen pixels and wraps to the canvas width, so it fits a phone.
- */
+/** Why the last action did nothing. */
 function AreaNotice() {
-  const c = useCanvasColors();
-  const colors = areaColors(c);
   const { t } = useTranslation();
   const notice = useAreasUi((s) => s.notice);
-  const viewport = useEditorStore((s) => (notice ? s.viewport : null));
-  const canvasWidth = useEditorStore((s) => s.size.width);
-  if (!notice || !viewport) return null;
-  const width = Math.min(canvasWidth - 2 * NOTICE_MARGIN_PX, NOTICE_MAX_WIDTH_PX);
-  if (width <= 0) return null;
-  const left = (canvasWidth - width) / 2;
-  return (
-    <Label
-      x={(left - viewport.x) / viewport.scale}
-      y={(NOTICE_MARGIN_PX - viewport.y) / viewport.scale}
-      scaleX={1 / viewport.scale}
-      scaleY={1 / viewport.scale}
-      listening={false}
-    >
-      <Tag fill={colors.noticeBackground} stroke={c.issue.error} strokeWidth={1} cornerRadius={6} />
-      <Text
-        text={t(notice, { count: 1 })}
-        width={width}
-        padding={8}
-        wrap="word"
-        fontSize={13}
-        fontFamily={canvasFont}
-        fill={c.issue.error}
-      />
-    </Label>
-  );
+  return <CanvasNotice text={notice && t(notice, { count: 1 })} />;
 }
 
 function DraftPolygon({ drawing, scale }: { drawing: Drawing; scale: number }) {

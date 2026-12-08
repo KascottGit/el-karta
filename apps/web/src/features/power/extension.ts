@@ -1,6 +1,10 @@
 import type { EditorExtension } from '@/features/floorplan/canvas/extension';
 import type { EditorState } from '@/features/floorplan/editor-store';
 import type { ModelState } from '@/model/store';
+import { ConnectOverlay } from './connect-overlay';
+import { ConnectToolPanel } from './connect-panels';
+import { CONNECT_TOOL } from './connect-store';
+import { connectTool } from './connect-tool';
 import { PanelView } from './panel-view';
 import { PowerPreview } from './power-preview';
 import { selectedPanel, selectedPower } from './power-edits';
@@ -18,14 +22,24 @@ const hasPanelSelected = (editor: EditorState, model: ModelState) => {
 };
 
 /**
- * Outlets, switches and lights (`plugin-power`): placing them and their side panel. The generic
- * devices layer draws them and moves the selected ones along walls and ceilings.
+ * Outlets, switches, lights and panels (`plugin-power`): placing them, their side panel, and
+ * connecting them to breakers and switches. The generic devices layer draws them and moves the
+ * selected ones along walls and ceilings.
  */
 export const powerExtension: EditorExtension = {
   id: 'power',
-  tools: [powerTool],
-  layers: [{ id: 'power-preview', layer: 'overlays', order: 7, Component: PowerPreview }],
+  tools: [powerTool, connectTool],
+  layers: [
+    { id: 'power-preview', layer: 'overlays', order: 7, Component: PowerPreview },
+    { id: 'power-connect', layer: 'overlays', order: 8, Component: ConnectOverlay },
+  ],
   panels: [
+    {
+      id: 'power-connect',
+      order: 35,
+      visible: (editor) => editor.tool === CONNECT_TOOL,
+      Component: ConnectToolPanel,
+    },
     {
       id: 'power-tool',
       order: 36,

@@ -32,6 +32,8 @@ export interface CanvasContext {
   /** Converts a distance in screen pixels to metres at the current zoom, for snap and hit tolerances. */
   pxToWorld(px: number): number;
   zoomToFit(): void;
+  /** Opens another floor, as the floor switcher does, with `selection` selected there. */
+  openFloor(floorId: Id, selection?: readonly SelectionItem[]): void;
 }
 
 export interface CanvasPointer {

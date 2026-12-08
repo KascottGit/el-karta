@@ -24,7 +24,6 @@ import {
   DeselectButton,
   SelectionActions,
 } from '@/features/floorplan/fields/panel-actions';
-import { SelectField } from '@/features/floorplan/fields/select-field';
 import { joinSummary, metresText } from '@/features/floorplan/fields/summary';
 import { TextField } from '@/features/floorplan/fields/text-field';
 import { storeDevice } from '@/features/devices/device-edits';
@@ -43,48 +42,15 @@ import {
   withProp,
   type PowerDevice,
 } from './power-edits';
+import { ChoiceField } from './choice-field';
 import { ConfirmDelete } from './confirm-delete';
+import { ControlLinks } from './connect-panels';
 import { pickerGroupOf, POWER_PICKER_GROUPS } from './power-groups';
 import { powerStore, usePowerStore } from './power-store';
+import { takesSource } from './source-options';
+import { SourcePicker } from './source-picker';
 
 const DIGITS = 2;
-const UNKNOWN = '';
-const MIXED = '__mixed';
-
-/**
- * A labelled choice for an optional prop, with "unknown" for a prop nobody has set. `value` is
- * undefined when unknown, `mixed` when the selected devices differ.
- */
-export function ChoiceField({
-  label,
-  options,
-  value,
-  mixed,
-  onChange,
-}: {
-  label: string;
-  options: readonly { value: string; label: string }[];
-  value: string | undefined;
-  mixed: boolean;
-  onChange: (value: string | undefined) => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <SelectField
-      label={label}
-      value={mixed ? MIXED : (value ?? UNKNOWN)}
-      options={[
-        ...(mixed ? [{ value: MIXED, label: t('fields.mixed') }] : []),
-        { value: UNKNOWN, label: t('power.unknown') },
-        ...options,
-      ]}
-      onChange={(next) => {
-        if (next !== MIXED) onChange(next === UNKNOWN ? undefined : next);
-      }}
-    />
-  );
-}
-
 const RATINGS_3PHASE = literalOptions(PowerProps.outlet_3phase.shape.rating);
 const PANEL_PHASES = literalOptions(PowerProps.main_panel.shape.phases);
 
@@ -292,6 +258,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           update((d) => ({ ...d, label: text }));
         }}
       />
+      {takesSource(devices) && <SourcePicker devices={devices} />}
       {type.value !== undefined && hasCount(type.value) && (
         <FieldGrid>
           <DecimalField
@@ -374,6 +341,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
           />
         </FieldGrid>
       )}
+      {single && <ControlLinks device={single} />}
     </PanelSection>
   );
 }

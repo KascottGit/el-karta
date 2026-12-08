@@ -17,6 +17,7 @@ const ctx = (floorId: Id): CanvasContext => ({
   itemAt: () => null,
   pxToWorld: (px) => px / 100,
   zoomToFit: () => {},
+  openFloor: () => {},
 });
 
 const tap = (world: Pt, kind: CanvasPointer['kind'] = 'touch'): CanvasPointer => ({

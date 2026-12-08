@@ -26,6 +26,7 @@ const ctx: CanvasContext = {
   itemAt: () => null,
   pxToWorld: (px) => px,
   zoomToFit: () => {},
+  openFloor: () => {},
 };
 
 beforeEach(() => {

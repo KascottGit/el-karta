@@ -1,4 +1,4 @@
-import type { Device, Id } from '@el-karta/core';
+import type { Id } from '@el-karta/core';
 import {
   BREAKER_KINDS,
   PHASES,
@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { findDevice } from '@el-karta/core';
 import { modelStore, useModelStore } from '@/model/store';
+import { Button } from '@/ui/button';
 import { IconButton } from '@/ui/icon-button';
 import { PanelSection } from '@/ui/panel-section';
 import { deleteItems } from '@/features/floorplan/canvas/commands';
@@ -21,12 +22,13 @@ import { SelectField } from '@/features/floorplan/fields/select-field';
 import { joinSummary } from '@/features/floorplan/fields/summary';
 import { TextField } from '@/features/floorplan/fields/text-field';
 import { storeDevice } from '@/features/devices/device-edits';
-import { deviceRoomName } from '@/features/devices/device-selection';
 import { deviceTypeName } from '@/features/devices/type-name';
 import { breakerLine } from './breaker-label';
 import { ConfirmDelete } from './confirm-delete';
+import { startConnect } from './connect-tool';
+import { DeviceList } from './device-list';
 import { asPower, literalOptions, withProp } from './power-edits';
-import { ChoiceField } from './power-panels';
+import { ChoiceField } from './choice-field';
 
 const RATINGS = literalOptions(PowerProps.breaker.shape.rating);
 const POLES = literalOptions(PowerProps.breaker.shape.poles);
@@ -180,35 +182,21 @@ export function BreakerPanel({
           update('circuit', text === '' ? undefined : text);
         }}
       />
-      <LoadList loads={loads.map((l) => l.device)} />
+      <DeviceList
+        title={t('power.breaker.loadsTitle')}
+        devices={loads.map((l) => l.device)}
+        empty={t('power.breaker.noLoads')}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() => {
+          startConnect({ id: breakerId, kind: 'circuit' });
+        }}
+      >
+        {t('power.connect.addLoads')}
+      </Button>
     </PanelSection>
-  );
-}
-
-function LoadList({ loads }: { loads: readonly Device[] }) {
-  const { t } = useTranslation();
-  const model = useModelStore((s) => s.model);
-  return (
-    <div className="flex flex-col gap-1">
-      <h3 className="text-sm font-medium">{t('power.breaker.loadsTitle')}</h3>
-      {loads.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('power.breaker.noLoads')}</p>
-      ) : (
-        <ul className="flex flex-col divide-y rounded-md border text-sm">
-          {loads.map((device) => {
-            const floor = model && findDevice(model, device.id)?.floor;
-            return (
-              <li key={device.id} className="flex min-h-11 items-center px-3">
-                {joinSummary([
-                  device.label || deviceTypeName(device),
-                  floor?.name,
-                  floor && deviceRoomName(floor, device),
-                ])}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
   );
 }
