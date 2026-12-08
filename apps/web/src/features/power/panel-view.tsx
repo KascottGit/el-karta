@@ -6,8 +6,8 @@ import {
   panelContainers,
   renumberBreakers,
 } from '@el-karta/plugin-power';
-import { Zap } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { ListOrdered, Zap } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
@@ -18,6 +18,7 @@ import { SlotContainer } from '@/features/containers/slot-container';
 import { breakerLine } from './breaker-label';
 import { BreakerPanel } from './breaker-panel';
 import { closeChild, useOpenChild } from '@/features/containers/open-child-store';
+import { CircuitListSheet } from '@/features/list/circuit-list-sheet';
 import { focusDevice } from '@/features/linked/focus-device';
 import { LinkMark } from '@/features/linked/link-mark';
 import { useLinkRoles } from '@/features/linked/use-link-roles';
@@ -43,6 +44,7 @@ function PanelBreakers({ panel, ctx }: { panel: Device; ctx: CanvasContext }) {
   const { t } = useTranslation();
   const roles = useLinkRoles();
   const model = useModelStore((s) => s.model);
+  const [listOpen, setListOpen] = useState(false);
   const open = useOpenChild((s) => (s.open?.containerId === panel.id ? s.open.childId : null));
   const def = panelContainers.find((c) => c.deviceType === panel.type);
   const breakers = useMemo(() => (model ? breakersOf(model, panel.id) : []), [model, panel.id]);
@@ -92,6 +94,18 @@ function PanelBreakers({ panel, ctx }: { panel: Device; ctx: CanvasContext }) {
           {t('power.breaker.renumber')}
         </Button>
       )}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() => {
+          setListOpen(true);
+        }}
+      >
+        <ListOrdered aria-hidden />
+        {t('list.open')}
+      </Button>
+      <CircuitListSheet panel={panel} ctx={ctx} open={listOpen} onOpenChange={setListOpen} />
     </PanelSection>
   );
 }
