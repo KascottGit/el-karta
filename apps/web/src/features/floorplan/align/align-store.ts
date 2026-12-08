@@ -7,7 +7,9 @@ import {
   type Id,
   type Model,
   type Pt,
+  type Snap,
 } from '@el-karta/core';
+import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 
 /** Above this, `|scaleRatio − 1|` means the two floors' plan scales disagree (decision 6). */
@@ -24,17 +26,43 @@ export interface AlignState {
   floorId: Id | null;
   referenceFloorId: Id | null;
   picks: AlignPicks;
+  /** The elevation typed in the panel, applied with the alignment; null keeps the floor's. */
+  elevation: number | null;
+  /** Where the next pick, or the marker being dragged, snaps to. */
+  snap: Snap | null;
 }
 
-export const alignStore = createStore<AlignState>()(() => ({
-  floorId: null,
-  referenceFloorId: null,
-  picks: [],
-}));
+const EMPTY = { floorId: null, referenceFloorId: null, picks: [], elevation: null, snap: null };
+
+export const alignStore = createStore<AlignState>()(() => EMPTY);
+
+export const useAlign = <T>(selector: (state: AlignState) => T): T =>
+  useStore(alignStore, selector);
 
 export const resetAlign = () => {
-  alignStore.setState({ floorId: null, referenceFloorId: null, picks: [] });
+  alignStore.setState(EMPTY);
 };
+
+/** The store's state for `floorId`: what it holds if it is about that floor, else a fresh start. */
+export function alignStateFor(floorId: Id): AlignState {
+  const state = alignStore.getState();
+  return state.floorId === floorId ? state : { ...EMPTY, floorId };
+}
+
+/** Changes the state for `floorId`, starting afresh if the store held another floor's. */
+export function updateAlign(floorId: Id, change: Partial<Omit<AlignState, 'floorId'>>) {
+  alignStore.setState({ ...alignStateFor(floorId), ...change });
+}
+
+/** The `chosen` reference floor if it is still a candidate, else the default one. */
+export const resolveReference = (model: Model, floorId: Id, chosen: Id | null): Id | null =>
+  chosen && referenceCandidates(model, floorId).some((f) => f.id === chosen)
+    ? chosen
+    : defaultReference(model, floorId);
+
+/** The reference floor `floorId` is aligned to now. */
+export const referenceOf = (model: Model, floorId: Id): Id | null =>
+  resolveReference(model, floorId, alignStateFor(floorId).referenceFloorId);
 
 /** Floors this floor can be aligned to: the others of its building, bottom first. */
 export const referenceCandidates = (model: Model, floorId: Id) => {

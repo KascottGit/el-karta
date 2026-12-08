@@ -443,7 +443,10 @@
     "restart": "Börja om",
     "tooClose": "Punkterna ligger för nära varandra. Välj punkter längre isär.",
     "move": "Flytta referensen",
-    "rotate": "Vrid referensen"
+    "rotate": "Vrid referensen",
+    "against": "Mot {{name}}",
+    "angleValue": "{{value}}°",
+    "applied": "Våningen är linjerad."
   },
   "fields": {
     "mixed": "Olika",
