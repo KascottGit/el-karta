@@ -914,7 +914,17 @@
       "hint": "Håll in för att markera flera.",
       "keys": "Dra en ruta för att markera, med Skift lägger du till."
     },
-    "naming": {},
+    "naming": {
+      "title": "Namnge",
+      "pattern": "Mall",
+      "start": "Börja på",
+      "step": "Steg",
+      "order": "Ordning",
+      "orderRow": "Längs raden",
+      "orderSelection": "Markeringsordning",
+      "preview": "{{first}} … {{last}}",
+      "apply": "Namnge {{count}} enheter"
+    },
     "array": {},
     "clipboard": {}
   }

@@ -1,7 +1,8 @@
 import type { EditorExtension } from '@/features/floorplan/canvas/extension';
 import { union } from '@/features/floorplan/canvas/rect';
+import { NamingPanel } from './naming-panel';
 import { DevicePanel } from './device-panel';
-import { hasDeviceSelected } from './device-selection';
+import { hasDeviceSelected, hasDevicesSelected } from './device-selection';
 import { deviceMarks, markBounds } from './device-marks';
 import { DevicesLayer } from './devices-layer';
 import { deviceMove } from './device-move';
@@ -28,5 +29,9 @@ export const devicesExtension: EditorExtension = {
     { id: 'device-move-handles', layer: 'overlays', order: 24, Component: DeviceMoveHandles },
   ],
   handles: [deviceMove],
-  panels: [{ id: 'device-props', order: 40, visible: hasDeviceSelected, Component: DevicePanel }],
+  panels: [
+    { id: 'device-props', order: 40, visible: hasDeviceSelected, Component: DevicePanel },
+    // Below the selection summary (80), so the first panel's header stays the one at peek.
+    { id: 'device-naming', order: 85, visible: hasDevicesSelected, Component: NamingPanel },
+  ],
 };
