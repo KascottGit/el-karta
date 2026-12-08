@@ -75,6 +75,7 @@ export function floorMeshes(floor: FloorRecord): FloorMeshes {
 export const buildCounts = (): Readonly<Record<Id, number>> => Object.fromEntries(builds);
 
 export function disposeFloorMeshes(meshes: FloorMeshes) {
+  for (const [id, entry] of latest) if (entry.meshes === meshes) latest.delete(id);
   meshes.walls.geometry.dispose();
   meshes.openings.geometry.dispose();
   meshes.slabs.geometry.dispose();
