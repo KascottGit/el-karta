@@ -1,8 +1,11 @@
 import { combine, wallLength, type PlacementKind } from '@el-karta/core';
 import {
+  EQUIPMENT_KINDS,
   PLACEABLE_POWER_TYPES,
   POWER_DOMAIN,
+  PowerProps,
   SWITCH_VARIANTS,
+  isPanelType,
   type PowerType,
 } from '@el-karta/plugin-power';
 import { PlugZap } from 'lucide-react';
@@ -34,6 +37,7 @@ import {
   withProp,
   type PowerDevice,
 } from './power-edits';
+import { pickerGroupOf, POWER_PICKER_GROUPS } from './power-groups';
 import { powerStore, usePowerStore } from './power-store';
 
 const DIGITS = 2;
@@ -74,6 +78,23 @@ function ChoiceField({
   );
 }
 
+/** The values of an optional numeric literal prop in the plugin's schema (ratings, phases). */
+const literalOptions = (schema: { unwrap(): { values: ReadonlySet<number> } }) => [
+  ...schema.unwrap().values,
+];
+
+const RATINGS_3PHASE = literalOptions(PowerProps.outlet_3phase.shape.rating);
+const PANEL_PHASES = literalOptions(PowerProps.main_panel.shape.phases);
+
+/** The type a selection shares the picker group of, or undefined when its types are in several. */
+const groupAnchor = (devices: readonly PowerDevice[]): PowerType | undefined => {
+  const first = devices[0];
+  const group = first && pickerGroupOf(first.type);
+  return first && group && devices.every((d) => group.types.some((t) => t === d.type))
+    ? first.type
+    : undefined;
+};
+
 /** What the power tool places, and how. */
 export function PowerToolPanel() {
   const { t } = useTranslation();
@@ -91,6 +112,10 @@ export function PowerToolPanel() {
         label={t('power.type')}
         domain={POWER_DOMAIN}
         types={PLACEABLE_POWER_TYPES}
+        groups={POWER_PICKER_GROUPS.map((g) => ({
+          label: t(`power.groups.${g.id}`),
+          types: g.types,
+        }))}
         value={type}
         onChange={(next) => {
           powerStore.setState({ type: next, missed: false });
@@ -155,6 +180,46 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
   const offset = sharedValue(offsets);
   const count = sharedValue(devices.map((d) => d.count));
   const variant = propOf('variant');
+  const numberProp = (key: string) =>
+    sharedValue(devices.map((d) => d.props[key] as number | undefined));
+  const numberChoice = (key: 'rating' | 'phases', options: readonly number[]) => {
+    const shared = numberProp(key);
+    return (
+      <ChoiceField
+        label={t(`power.${key}`)}
+        options={options.map((n) => ({ value: String(n), label: t(`power.${key}Value`, { n }) }))}
+        value={shared.value === undefined ? undefined : String(shared.value)}
+        mixed={shared.mixed}
+        onChange={(value) => {
+          update((d) => withProp(d, key, value === undefined ? undefined : Number(value)));
+        }}
+      />
+    );
+  };
+  const numberField = (
+    key: 'slots' | 'mainFuse' | 'powerKw',
+    unit: string,
+    digits: number,
+    schema: { safeParse(value: unknown): { success: boolean } },
+  ) => {
+    const shared = numberProp(key);
+    return (
+      <DecimalField
+        label={t(`power.${key}`)}
+        unit={unit}
+        value={shared.value}
+        mixed={shared.mixed}
+        placeholder={t('power.unknown')}
+        digits={digits}
+        accept={(n) => schema.safeParse(n).success}
+        optional
+        onCommit={(n) => {
+          update((d) => withProp(d, key, n ?? undefined));
+        }}
+      />
+    );
+  };
+  const equipment = propOf('equipment');
 
   return (
     <PanelSection
@@ -180,7 +245,7 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
         <DeviceTypeSelect
           label={t('power.type')}
           domain={POWER_DOMAIN}
-          types={typesPlacedOn(placement)}
+          types={typesPlacedOn(placement, groupAnchor(devices))}
           value={type.mixed ? undefined : type.value}
           onChange={(next: PowerType) => {
             update((d) => withPowerType(d, next));
@@ -223,6 +288,33 @@ export function PowerPropsPanel({ ctx }: { ctx: CanvasContext }) {
             update((d) => withProp(d, 'variant', value));
           }}
         />
+      )}
+      {type.value === 'outlet_3phase' && (
+        <FieldGrid>
+          {numberChoice('rating', RATINGS_3PHASE)}
+          {yesNo('outdoor')}
+        </FieldGrid>
+      )}
+      {type.value === 'fixed_equipment' && (
+        <FieldGrid>
+          <ChoiceField
+            label={t('power.equipment')}
+            options={EQUIPMENT_KINDS.map((k) => ({ value: k, label: t(`power.equipments.${k}`) }))}
+            value={equipment.value as string | undefined}
+            mixed={equipment.mixed}
+            onChange={(value) => {
+              update((d) => withProp(d, 'equipment', value));
+            }}
+          />
+          {numberField('powerKw', t('power.kw'), 1, PowerProps.fixed_equipment.shape.powerKw)}
+        </FieldGrid>
+      )}
+      {type.value !== undefined && isPanelType(type.value) && (
+        <FieldGrid>
+          {numberField('slots', '', 0, PowerProps.main_panel.shape.slots)}
+          {numberField('mainFuse', t('power.ampere'), 0, PowerProps.main_panel.shape.mainFuse)}
+          {numberChoice('phases', PANEL_PHASES)}
+        </FieldGrid>
       )}
       {placement === 'wall' && (
         <FieldGrid columns={2}>

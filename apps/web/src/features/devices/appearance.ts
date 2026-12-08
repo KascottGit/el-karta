@@ -29,6 +29,10 @@ const byDomain: Readonly<Record<string, DeviceAppearance>> = {
 const byType: Readonly<Record<string, DeviceAppearance>> = {
   'power:main_panel': { shape: 'square', tone: 'mainPanel' },
   'power:sub_panel': { shape: 'square', tone: 'subPanel' },
+  'power:outlet_3phase': { shape: 'circle', tone: 'outlet3phase' },
+  'power:emergency_light': { shape: 'triangle', tone: 'emergencyLight' },
+  'power:junction_box': { shape: 'square', tone: 'junctionBox' },
+  'power:fixed_equipment': { shape: 'diamond', tone: 'equipment' },
   'power:outlet': { shape: 'circle', tone: 'outlet' },
   'power:switch': { shape: 'diamond', tone: 'switch' },
   'power:ceiling_light': { shape: 'triangle', tone: 'ceilingLight' },

@@ -660,7 +660,7 @@
     "name": "El",
     "tool": "Elenhet",
     "new": "Ny elenhet",
-    "hint": "Tryck vid en vägg för uttag, brytare och vägglampor, eller i ett rum för taklampor.",
+    "hint": "Tryck vid en vägg för uttag, brytare, lampor och centraler, eller i ett rum för taklampor.",
     "notOnWall": "Tryck närmare en vägg för att sätta enheten där.",
     "notInRoom": "Tryck inne i ett rum för att sätta taklampan där.",
     "selectedCount_one": "{{count}} elenhet markerad",
@@ -675,6 +675,29 @@
       "single": "Enkel",
       "double": "Dubbel",
       "dimmer": "Dimmer"
+    },
+    "groups": {
+      "outlets": "Uttag",
+      "lighting": "Belysning",
+      "switches": "Brytare",
+      "panels": "Centraler",
+      "other": "Övrigt"
+    },
+    "rating": "Märkström",
+    "ratingValue": "{{n}} A",
+    "slots": "Antal platser",
+    "mainFuse": "Huvudsäkring",
+    "phases": "Faser",
+    "phasesValue": "{{n}} faser",
+    "ampere": "A",
+    "kw": "kW",
+    "powerKw": "Effekt",
+    "equipment": "Typ av utrustning",
+    "equipments": {
+      "machine": "Maskin",
+      "charger": "Laddare",
+      "hvac": "Ventilation och värme",
+      "other": "Annat"
     },
     "unknown": "Okänt",
     "yes": "Ja",
