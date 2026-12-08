@@ -15,32 +15,24 @@ export type NamingOrder = 'row' | 'selection';
 export const ROW_TOLERANCE = 0.05;
 
 /**
- * Item ids read along the longest extent of their positions, then along the other axis: a wide
- * selection is read left to right, a tall one top to bottom (plan y grows downward), and items
- * within `ROW_TOLERANCE` of each other along the first axis are read by the second. Equal
- * positions keep their given order. Items without a position come last, in their given order.
+ * Item ids in reading order: rows top to bottom (plan y grows downward), each left to right. Items
+ * within `ROW_TOLERANCE` of the row above in y are on that row, so a row, a column and a grid
+ * (read row by row) all number the way a person reads the plan. Equal positions keep their given
+ * order. Items without a position come last, in their given order.
  */
 export function alongRow(items: readonly { id: Id; at: Pt | null }[]): Id[] {
   const placed = items.flatMap((item, index) =>
     item.at ? [{ id: item.id, at: item.at, index }] : [],
   );
   const unplaced = items.filter((item) => !item.at).map((item) => item.id);
-  if (placed.length === 0) return unplaced;
-  const xs = placed.map((p) => p.at.x);
-  const ys = placed.map((p) => p.at.y);
-  const wide = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
-  const first = (p: { at: Pt }) => (wide ? p.at.x : p.at.y);
-  const second = (p: { at: Pt }) => (wide ? p.at.y : p.at.x);
-  const sorted = [...placed].sort((a, b) => first(a) - first(b) || a.index - b.index);
-  const groups: (typeof sorted)[] = [];
+  const sorted = [...placed].sort((a, b) => a.at.y - b.at.y || a.index - b.index);
+  const rows: (typeof sorted)[] = [];
   for (const p of sorted) {
-    const group = groups[groups.length - 1];
-    if (group && first(p) - first(group[group.length - 1]!) <= ROW_TOLERANCE) group.push(p);
-    else groups.push([p]);
+    const row = rows[rows.length - 1];
+    if (row && p.at.y - row[row.length - 1]!.at.y <= ROW_TOLERANCE) row.push(p);
+    else rows.push([p]);
   }
-  const ordered = groups.flatMap((g) =>
-    g.sort((a, b) => second(a) - second(b) || a.index - b.index),
-  );
+  const ordered = rows.flatMap((row) => row.sort((a, b) => a.at.x - b.at.x || a.index - b.index));
   return [...ordered.map((p) => p.id), ...unplaced];
 }
 

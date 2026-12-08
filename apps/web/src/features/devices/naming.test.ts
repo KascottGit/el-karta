@@ -14,18 +14,15 @@ describe('alongRow', () => {
     expect(alongRow([at('c', 0, 3), at('a', 0, 1), at('b', 0, 2)])).toEqual(['a', 'b', 'c']);
   });
 
-  it('reads a grid wider than tall by column, then down', () => {
-    const grid = [at('d', 2, 1), at('a', 0, 0), at('c', 2, 0), at('b', 0, 1), at('e', 4, 0)];
-    expect(alongRow(grid)).toEqual(['a', 'b', 'c', 'd', 'e']);
+  it('reads a grid row by row, wide or tall', () => {
+    const wide = [at('e', 2, 1), at('a', 0, 0), at('c', 4, 0), at('d', 0, 1), at('b', 2, 0)];
+    expect(alongRow(wide)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    const tall = [at('d', 1, 2), at('a', 0, 0), at('c', 0, 2), at('b', 1, 0), at('e', 0, 4)];
+    expect(alongRow(tall)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 
-  it('reads a grid taller than wide by row, then across', () => {
-    const grid = [at('d', 1, 2), at('a', 0, 0), at('c', 0, 2), at('b', 1, 0), at('e', 0, 4)];
-    expect(alongRow(grid)).toEqual(['a', 'b', 'c', 'd', 'e']);
-  });
-
-  it('treats nearly equal positions as a tie and keeps the given order for equal ones', () => {
-    expect(alongRow([at('b', 1.02, 1), at('a', 1, 2), at('c', 5, 0)])).toEqual(['b', 'a', 'c']);
+  it('treats nearly equal heights as one row and keeps the given order for equal positions', () => {
+    expect(alongRow([at('b', 2, 1.04), at('a', 1, 1), at('c', 0, 2)])).toEqual(['a', 'b', 'c']);
     expect(alongRow([at('x', 1, 1), at('y', 1, 1), at('z', 4, 1)])).toEqual(['x', 'y', 'z']);
   });
 
