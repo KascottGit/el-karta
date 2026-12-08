@@ -4,6 +4,7 @@
 
 - `slots.ts`: `slotRows(count, children)` gives one row per position in order, plus a row for any used position past `count` so nothing is hidden; `firstEmptySlot(rows, count)` is the lowest free position within `count`.
 - `slot-container.tsx`: the list. The caller supplies the row content (`renderItem`), the empty row's text (`emptyLabel`), `onOpen` for a tap and `onAdd`; the add button is hidden when no position is free.
+- `open-child-store.ts`: which child the selected container’s side panel shows instead of its list (`openChild(containerId, childId)`, `closeChild`). UI state only; selecting anything without that container closes it. The connect tool, search and the linked focus open a breaker through it.
 
 This folder must not import a domain (`@el-karta/plugin-*`, `features/power`, ...); `containers.test.ts` checks it. Domain actions (renumbering, moving) live in the domain's own panel next to the list.
 

@@ -1,4 +1,4 @@
-import type { DeviceTypeDef, PortDef } from '@el-karta/core';
+import { CONTAINS, type DeviceTypeDef, type PortDef } from '@el-karta/core';
 import { z } from 'zod';
 
 export const POWER_DOMAIN = 'power';
@@ -97,6 +97,13 @@ export const POWER_PORTS = {
 
 export const POWER_KINDS = { circuit: 'circuit', feeder: 'feeder', control: 'control' } as const;
 export type PowerKind = (typeof POWER_KINDS)[keyof typeof POWER_KINDS];
+
+/** Power flows through circuits and feeders, and from a panel to its breakers; control is not traced. */
+export const POWER_TRACE_KINDS: readonly string[] = [
+  POWER_KINDS.circuit,
+  POWER_KINDS.feeder,
+  CONTAINS,
+];
 
 const ports = (...kinds: string[]): PortDef[] => kinds.map((kind) => ({ kind }));
 

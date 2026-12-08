@@ -17,7 +17,7 @@ import { useEditorStore } from '@/features/floorplan/editor-store';
 import { SlotContainer } from '@/features/containers/slot-container';
 import { breakerLine } from './breaker-label';
 import { BreakerPanel } from './breaker-panel';
-import { closeBreaker, openBreaker, useBreakerView } from './breaker-view-store';
+import { closeChild, openChild, useOpenChild } from '@/features/containers/open-child-store';
 import { selectedPanel, selectedPower } from './power-edits';
 
 const newUuid = () => crypto.randomUUID();
@@ -39,17 +39,17 @@ export function PanelView({ ctx }: { ctx: CanvasContext }) {
 function PanelBreakers({ panel }: { panel: Device }) {
   const { t } = useTranslation();
   const model = useModelStore((s) => s.model);
-  const open = useBreakerView((s) => (s.open?.panelId === panel.id ? s.open.breakerId : null));
+  const open = useOpenChild((s) => (s.open?.containerId === panel.id ? s.open.childId : null));
   const def = panelContainers.find((c) => c.deviceType === panel.type);
   const breakers = useMemo(() => (model ? breakersOf(model, panel.id) : []), [model, panel.id]);
   const shown = open !== null && breakers.some((b) => b.id === open) ? open : null;
   // Forget a breaker that went away, so it does not reopen if an undo or redo brings it back.
   useEffect(() => {
-    if (open !== null && shown === null) closeBreaker();
+    if (open !== null && shown === null) closeChild();
   }, [open, shown]);
   if (!model || !def) return null;
   if (shown !== null) {
-    return <BreakerPanel panelId={panel.id} breakerId={shown} onBack={closeBreaker} />;
+    return <BreakerPanel panelId={panel.id} breakerId={shown} onBack={closeChild} />;
   }
   const apply = modelStore.getState().apply;
   return (
@@ -65,7 +65,7 @@ function PanelBreakers({ panel }: { panel: Device }) {
         renderItem={(breaker) => breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
         emptyLabel={(slot) => t('power.breaker.empty', { n: slot + 1 })}
         onOpen={(breaker) => {
-          openBreaker(panel.id, breaker.id);
+          openChild(panel.id, breaker.id);
         }}
         addLabel={t('power.breaker.add')}
         onAdd={() => {
