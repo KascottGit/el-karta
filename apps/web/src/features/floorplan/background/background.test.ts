@@ -5,10 +5,11 @@ import {
   distance,
   generateProject,
   imageToWorld,
+  normalizeDegrees,
 } from '@el-karta/core';
 import { describe, expect, it, vi } from 'vitest';
 import { classifyPlanFile, imageBounds } from './plan-file';
-import { measuredScale, normalizeDegrees, placeBackground, rotatedAboutCenter } from './placement';
+import { measuredScale, placeBackground, rotatedAboutCenter } from './placement';
 import { createSignedUrlCache } from '@/lib/signed-urls';
 
 describe('plan files', () => {

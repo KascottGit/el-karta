@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { FloorData, FloorRecord, ProjectData, ProjectRecord } from '../schemas/index.ts';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 type Doc = Record<string, unknown>;
 /** Migrates a document from the version it is keyed under to the next one. */
@@ -39,8 +39,11 @@ export function createMigrator<T>(options: {
   };
 }
 
-const floorSteps: Record<number, MigrationStep> = {};
-const projectSteps: Record<number, MigrationStep> = {};
+const unchanged: MigrationStep = (doc) => doc;
+
+/** 1 → 2: floors gained the optional `placement` (absent = identity); projects share the version. */
+const floorSteps: Record<number, MigrationStep> = { 1: unchanged };
+const projectSteps: Record<number, MigrationStep> = { 1: unchanged };
 
 export const migrateFloorData = createMigrator({
   schema: FloorData,

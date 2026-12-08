@@ -16,9 +16,19 @@ export const ProjectData = z.object({
 });
 export type ProjectData = z.infer<typeof ProjectData>;
 
+/**
+ * Where a floor's plan frame lies in its building: plan point `p` is at
+ * `offset + R(rotation) · p`, `rotation` in degrees, clockwise on screen (x right, y down), about
+ * the plan origin, as for the background. Map points only with `core/geometry/floor-frame.ts`.
+ */
+export const FloorFrame = z.object({ offset: Pt, rotation: z.number() });
+export type FloorFrame = z.infer<typeof FloorFrame>;
+
 export const FloorData = z.object({
   schemaVersion: z.int().positive(),
   elevation: z.number(),
+  /** Absent: the floor's plan frame is the building frame (ADR 0013). */
+  placement: FloorFrame.optional(),
   height: z.number().positive(),
   scale: z
     .object({

@@ -1,11 +1,19 @@
 import type { Draft } from 'immer';
-import type { FloorBackground, FloorScale } from '../geometry/background.ts';
+import {
+  backgroundPlacement,
+  DEFAULT_METRES_PER_PIXEL,
+  transformAbout,
+  worldToImage,
+  type FloorBackground,
+  type FloorScale,
+} from '../geometry/background.ts';
 import { indexModel } from '../model.ts';
 import type {
   Building,
   Connection,
   Device,
   FloorData,
+  FloorFrame,
   FloorRecord,
   Grid,
   Id,
@@ -319,4 +327,41 @@ export const scaleFloor =
         if (segment.floorId === floorId) segment.points = segment.points.map(at3);
       }
     }
+  };
+
+/** Sets or (with null) removes where the floor's plan frame lies in its building (ADR 0013). */
+export const setFloorFrame =
+  (floorId: Id, frame: FloorFrame | null): Edit =>
+  (draft) => {
+    const { data } = floorOf(draft, floorId);
+    if (frame) data.placement = frame;
+    else delete data.placement;
+  };
+
+export const setFloorElevation =
+  (floorId: Id, elevation: number): Edit =>
+  (draft) => {
+    if (!Number.isFinite(elevation))
+      throw new EditError(`Elevation must be finite, got ${elevation}`);
+    floorOf(draft, floorId).data.elevation = elevation;
+  };
+
+/**
+ * Grows the floor's drawing (`scaleFloor`) and its plan image together by `factor` about `pivot`, so
+ * the image stays under the drawing: for a floor whose plan scale turned out wrong against another
+ * floor. Without a scale the image's default one is grown, and the result is a `user` scale.
+ */
+export const rescaleFloor =
+  (floorId: Id, factor: number, pivot: Pt): Edit =>
+  (draft, base) => {
+    scaleFloor(floorId, factor, pivot)(draft, base);
+    const { data } = floorOf(draft, floorId);
+    const placement = backgroundPlacement(data.background, data.scale);
+    const metresPerPixel = (placement?.metresPerPixel ?? DEFAULT_METRES_PER_PIXEL) * factor;
+    if (placement && data.background) {
+      const grown = transformAbout(placement, worldToImage(placement, pivot), { metresPerPixel });
+      data.background.offset = grown.offset;
+    }
+    if (data.scale) data.scale.metresPerPixel = metresPerPixel;
+    else if (data.background) data.scale = { source: 'user', metresPerPixel };
   };
