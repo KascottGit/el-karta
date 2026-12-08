@@ -852,7 +852,10 @@
   "hint": {
     "dismiss": "Dölj tipset"
   },
-  "linked": {},
+  "linked": {
+    "otherFloors": "På andra våningar",
+    "onFloor": "{{count}} på {{floor}}"
+  },
   "search": {},
   "list": {}
 }

@@ -1,6 +1,8 @@
 import { findDevice, type Device } from '@el-karta/core';
 import { useModelStore } from '@/model/store';
 import { joinSummary } from '@/features/floorplan/fields/summary';
+import { LinkMark } from '@/features/linked/link-mark';
+import { useLinkRoles } from '@/features/linked/use-link-roles';
 import { deviceRoomName } from '@/features/devices/device-selection';
 import { deviceTypeName } from '@/features/devices/type-name';
 
@@ -18,6 +20,7 @@ export function DeviceList({
   empty: string;
 }) {
   const model = useModelStore((s) => s.model);
+  const roles = useLinkRoles();
   return (
     <section aria-label={title} className="flex flex-col gap-1">
       <h3 className="text-sm font-medium">{title}</h3>
@@ -29,11 +32,13 @@ export function DeviceList({
             const floor = model && findDevice(model, device.id)?.floor;
             return (
               <li key={device.id} className="flex min-h-11 items-center px-3">
-                {joinSummary([
-                  device.label || deviceTypeName(device),
-                  floor?.name,
-                  floor && deviceRoomName(floor, device),
-                ])}
+                <LinkMark role={roles.get(device.id) === 'focus' ? 'focus' : undefined}>
+                  {joinSummary([
+                    device.label || deviceTypeName(device),
+                    floor?.name,
+                    floor && deviceRoomName(floor, device),
+                  ])}
+                </LinkMark>
               </li>
             );
           })}
