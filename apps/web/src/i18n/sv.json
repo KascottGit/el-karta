@@ -904,6 +904,13 @@
       "loads": "Enheter",
       "rooms": "Rum",
       "floors": "Våningar"
-    }
+    },
+    "import": {}
+  },
+  "bulk": {
+    "select": {},
+    "naming": {},
+    "array": {},
+    "clipboard": {}
   }
 }

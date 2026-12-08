@@ -44,14 +44,6 @@ export interface LabelTemplate {
   deviceTypes: readonly string[];
 }
 
-/** The template filled in; a placeholder without a value is left as written. */
-export function fillLabel(pattern: string, values: { n?: number; parent?: string }): string {
-  return pattern.replace(/\{(n|parent)\}/g, (match, key: 'n' | 'parent') => {
-    const value = values[key];
-    return value === undefined ? match : String(value);
-  });
-}
-
 /**
  * What photo detection (M11) may report for one device type. Text is English, for the prompt; the
  * type's placements and default height come from its `DeviceTypeDef`.

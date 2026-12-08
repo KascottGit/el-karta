@@ -3,6 +3,7 @@ import {
   removeConnection,
   removeDevice,
   removeSpaceItem,
+  type Device,
   type Edit,
   type FloorCollection,
   type FloorRecord,
@@ -34,6 +35,23 @@ export const toggleItem = (
   item: SelectionItem,
 ): SelectionItem[] =>
   isSelected(selection, item) ? selection.filter((s) => !sameItem(s, item)) : [...selection, item];
+
+/** `selection` with `items` added after it, each once. */
+export const addItems = (
+  selection: readonly SelectionItem[],
+  items: readonly SelectionItem[],
+): SelectionItem[] => {
+  const next = [...selection];
+  for (const item of items) if (!isSelected(next, item)) next.push(item);
+  return next;
+};
+
+/** The selected devices that are on the floor, in selection order. */
+export const selectionDevices = (
+  floor: Pick<FloorRecord, 'data'>,
+  selection: readonly SelectionItem[],
+): Device[] =>
+  selection.flatMap((s) => (s.collection === 'devices' ? (floor.data.devices[s.id] ?? []) : []));
 
 /** Ids of the selected items in one collection, for renderers to highlight. */
 export const selectedIds = (
