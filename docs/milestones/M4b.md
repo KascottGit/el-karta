@@ -1,6 +1,6 @@
 # M4b – Tune the floor-plan prompts on built layouts
 
-Status: **draft, awaiting approval**. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m4b/t<k>-<slug>` merge into it).
+Status: **on hold** until full facits exist (draft plan, not yet approved; the questions under Planning notes are still open). Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m4b/t<k>-<slug>` merge into it).
 
 From PLAN.md: The floor-plan pass's prompts were written before we had full ground truth. Now a layout traced or corrected in the app can be exported as a full facit ("Exportera facit"), so the prompts can be tuned against exactly what a person built.
 
