@@ -1,11 +1,17 @@
 import type { Pt } from '@el-karta/core';
+import { editorStore } from '../editor-store';
+import { screenToWorld } from './viewport';
 
-let at: Pt | null = null;
+let screen: Pt | null = null;
 
-/** Set by the pointer dispatch: where a mouse or pen is over the canvas, null otherwise. */
-export const setMouseWorld = (p: Pt | null) => {
-  at = p;
+/** Set by the pointer dispatch: where a mouse or pen is over the canvas, in pixels; null otherwise. */
+export const setMouseScreen = (p: Pt | null) => {
+  screen = p;
 };
 
-/** The mouse's plan position while it is over the canvas, for shortcuts that act "at the pointer". */
-export const mouseWorld = (): Pt | null => at;
+/**
+ * The mouse's plan position while it is over the canvas, for shortcuts that act "at the pointer".
+ * Kept in pixels and converted when read, so a pan or zoom under a still mouse is followed.
+ */
+export const mouseWorld = (): Pt | null =>
+  screen && screenToWorld(editorStore.getState().viewport, screen);

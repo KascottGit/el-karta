@@ -213,6 +213,9 @@ describe('pointer dispatch', () => {
     const { dispatch, mouse, touch } = setup();
     dispatch.move(mouse(40, 30, { buttons: 0 }));
     expect(mouseWorld()).toEqual({ x: 40, y: 30 });
+    editorStore.getState().setViewport({ x: 10, y: -20, scale: 2 });
+    expect(mouseWorld()).toEqual({ x: 15, y: 25 });
+    editorStore.getState().setViewport({ x: 0, y: 0, scale: 1 });
     dispatch.leave(mouse(-1, 50, { buttons: 0 }));
     expect(mouseWorld()).toBeNull();
     dispatch.move(mouse(40, 30, { buttons: 0 }));

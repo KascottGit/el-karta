@@ -35,19 +35,35 @@ function run(command: KeyCommand, ctx: CanvasContext, registry: ResolvedExtensio
   }
 }
 
+/**
+ * Handles one key press; true when the editor took it (the caller then prevents the default). A
+ * Ctrl/Cmd shortcut action (copy, paste) only takes the key when it is enabled and no text is
+ * selected outside a field, so the browser's own copy still works in those cases.
+ */
+export function handleEditorKey(
+  e: KeyboardEvent,
+  ctx: CanvasContext,
+  registry: ResolvedExtensions,
+): boolean {
+  if (registry.tool(editorStore.getState().tool).onKeyDown?.(e, ctx)) return true;
+  const command = resolveKey(e, registry.shortcuts);
+  if (!command) return false;
+  if (command.kind === 'action' && (e.ctrlKey || e.metaKey)) {
+    const action = registry.actions.find((a) => a.id === command.id);
+    const enabled = action?.enabled?.(editorStore.getState(), modelStore.getState()) ?? true;
+    const textSelected = !(window.getSelection()?.isCollapsed ?? true);
+    if (!action || !enabled || textSelected) return false;
+  }
+  run(command, ctx, registry);
+  return true;
+}
+
 /** Editor shortcuts on the window, except while typing in a field. The active tool sees each key first. */
 export function useEditorKeyboard(ctx: CanvasContext, registry: ResolvedExtensions) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isEditableTarget(e.target)) return;
-      if (registry.tool(editorStore.getState().tool).onKeyDown?.(e, ctx)) {
-        e.preventDefault();
-        return;
-      }
-      const command = resolveKey(e, registry.shortcuts);
-      if (!command) return;
-      e.preventDefault();
-      run(command, ctx, registry);
+      if (handleEditorKey(e, ctx, registry)) e.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
