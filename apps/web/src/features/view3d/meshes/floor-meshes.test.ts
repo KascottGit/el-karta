@@ -1,4 +1,11 @@
-import { applyEdit, generateProject, putSpaceItem, type Model } from '@el-karta/core';
+import {
+  applyEdit,
+  generateProject,
+  putSpaceItem,
+  setFloorElevation,
+  setFloorFrame,
+  type Model,
+} from '@el-karta/core';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { canvasColorsFor } from '@/ui/theme/tokens';
@@ -28,6 +35,23 @@ describe('floorMeshes', () => {
     ).model;
     for (const floor of Object.values(next.floors)) floorMeshes(floor);
     expect(buildsOf(next)).toEqual(before.map((n, i) => (i === 2 ? n + 1 : n)));
+  });
+
+  it('is not rebuilt when only the floor’s placement changes', () => {
+    const model = generateProject('small', 14);
+    const floor = Object.values(model.floors)[1]!;
+    const meshes = floorMeshes(floor);
+    const built = buildCounts()[floor.id];
+    let next = model;
+    for (const frame of [{ offset: { x: 3, y: -2 }, rotation: 12.5 }, null]) {
+      next = applyEdit(next, setFloorFrame(floor.id, frame)).model;
+      expect(next.floors[floor.id]!.data).not.toBe(floor.data);
+      expect(floorMeshes(next.floors[floor.id]!)).toBe(meshes);
+    }
+    expect(buildCounts()[floor.id]).toBe(built);
+
+    const elevated = applyEdit(next, setFloorElevation(floor.id, 9)).model;
+    expect(floorMeshes(elevated.floors[floor.id]!)).not.toBe(meshes);
   });
 
   it('is not rebuilt by highlighting a selection', () => {

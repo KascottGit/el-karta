@@ -1,8 +1,16 @@
+import { toBuilding } from '@el-karta/core';
 import { describe, expect, it } from 'vitest';
 import { stackedBounds } from './bounds';
 import { buildFloorGeometry } from './floor';
 import { roomSlabs } from './rooms';
-import { floorBases } from './stacking';
+import {
+  directionFromDrawn,
+  directionToDrawn,
+  drawnFrame,
+  floorBases,
+  fromDrawn,
+  toDrawn,
+} from './stacking';
 import { FloorFixture, pt } from './test-fixtures';
 
 const level = (id: string, elevation: number, height: number) => ({
@@ -70,11 +78,54 @@ describe('stackedBounds', () => {
     const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 3, z: 2.5 } };
     expect(
       stackedBounds([
-        { bounds: box, base: 0 },
-        { bounds: null, base: 100 },
-        { bounds: { ...box, max: { x: 6, y: 3, z: 2.5 } }, base: 5.3 },
+        { bounds: box, frame: drawnFrame(undefined, 0) },
+        { bounds: null, frame: drawnFrame(undefined, 100) },
+        { bounds: { ...box, max: { x: 6, y: 3, z: 2.5 } }, frame: drawnFrame(undefined, 5.3) },
       ]),
     ).toEqual({ min: { x: 0, y: 0, z: 0 }, max: { x: 6, y: 3, z: 7.8 } });
     expect(stackedBounds([])).toBeNull();
+  });
+
+  it('places each floor’s bounds by its placement', () => {
+    const box = { min: { x: 0, y: 0, z: 0 }, max: { x: 4, y: 2, z: 2.5 } };
+    // Turned a quarter clockwise on screen: plan +x runs along building +y.
+    const placed = drawnFrame({ offset: { x: 10, y: 1 }, rotation: 90 }, 3);
+    const bounds = stackedBounds([{ bounds: box, frame: placed }])!;
+    expect(bounds.min.x).toBeCloseTo(8);
+    expect(bounds.max.x).toBeCloseTo(10);
+    expect(bounds.min.y).toBeCloseTo(1);
+    expect(bounds.max.y).toBeCloseTo(5);
+    expect([bounds.min.z, bounds.max.z]).toEqual([3, 5.5]);
+  });
+});
+
+describe('a drawn frame', () => {
+  const frame = drawnFrame({ offset: { x: 2, y: -1 }, rotation: 30 }, 2.8);
+
+  it('puts a floor-local point where core puts it in the building, raised to its base', () => {
+    const p = { x: 3, y: 1.5, z: 0.9 };
+    const drawn = toDrawn(frame, p);
+    const building = toBuilding(frame.placement, p);
+    expect(drawn.x).toBeCloseTo(building.x);
+    expect(drawn.y).toBeCloseTo(building.y);
+    expect(drawn.z).toBeCloseTo(3.7);
+    const back = fromDrawn(frame, drawn);
+    expect(back.x).toBeCloseTo(p.x);
+    expect(back.y).toBeCloseTo(p.y);
+    expect(back.z).toBeCloseTo(p.z);
+  });
+
+  it('turns directions without moving them', () => {
+    const d = directionToDrawn(frame, { x: 1, y: 0, z: 0.5 });
+    expect(d.x).toBeCloseTo(Math.cos(Math.PI / 6));
+    expect(d.y).toBeCloseTo(Math.sin(Math.PI / 6));
+    expect(d.z).toBe(0.5);
+    const back = directionFromDrawn(frame, d);
+    expect(back.x).toBeCloseTo(1);
+    expect(back.y).toBeCloseTo(0);
+  });
+
+  it('is the identity without a placement at base 0', () => {
+    expect(toDrawn(drawnFrame(undefined, 0), { x: 1, y: 2, z: 3 })).toEqual({ x: 1, y: 2, z: 3 });
   });
 });

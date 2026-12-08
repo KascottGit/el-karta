@@ -63,3 +63,17 @@ export function visibleFloors(model: Model, currentId: Id, choice: FloorChoice):
   const current = model.floors[currentId];
   return current ? [current] : [];
 }
+
+/**
+ * The floors the view draws: while the align tool works on the current floor with `reference`,
+ * that floor and its reference whatever the menu says; otherwise `visibleFloors`.
+ */
+export function drawnFloors(
+  model: Model,
+  currentId: Id,
+  choice: FloorChoice,
+  reference: Id | null,
+): FloorRecord[] {
+  if (!reference) return visibleFloors(model, currentId, choice);
+  return buildingFloors(model, currentId).filter((f) => f.id === currentId || f.id === reference);
+}

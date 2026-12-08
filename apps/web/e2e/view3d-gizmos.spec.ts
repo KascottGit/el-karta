@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { EDITOR_STORE, readOpenFloor, readSelection, type Pt } from './app-modules';
+import { EDITOR_STORE, MODEL_STORE, readOpenFloor, readSelection, type Pt } from './app-modules';
 import { finger, mouse, touch, type Input } from './input';
 import { clearOfOverlays } from './layout';
 import { setWallHandleMode, type WallHandleMode } from './walls-view';
 import {
   gizmoHandleOnPage,
   view3dBox,
+  view3dBuilds,
   view3dCanvas,
   type HandleName,
   type View3dItem,
@@ -399,6 +400,54 @@ test.describe('on a phone', () => {
     await input.button('Zooma till allt');
 
     await thickenWall(page, input, clear);
+    await moveWallThenOrbit(page, input, clear);
+  });
+
+  test('on a floor turned and shifted in the building, a tap selects a wall and its gizmo moves it as on any floor', async ({
+    page,
+  }) => {
+    await page.goto('/dev/synthetic/small?view=3d');
+    const box = await view3dBox(page);
+    const input = await finger(page);
+    const { floorId, walls } = await readFloor(page);
+    const wallAt = () =>
+      page.evaluate((i) => window.__view3d?.screenPosition(i) ?? null, {
+        floorId,
+        collection: 'walls' as const,
+        id: Object.keys(walls)[0]!,
+      });
+    const before = await wallAt();
+    expect(before).not.toBeNull();
+    const builds = await view3dBuilds(page);
+    await page.evaluate(
+      async ([url, id]) => {
+        type Draft = { floors: Record<string, { data: Record<string, unknown> }> };
+        const { modelStore } = (await import(/* @vite-ignore */ url)) as {
+          modelStore: { getState(): { apply(edit: (draft: Draft) => void): void } };
+        };
+        modelStore.getState().apply((draft) => {
+          draft.floors[id]!.data['placement'] = { offset: { x: 14, y: -9 }, rotation: 47 };
+        });
+      },
+      [MODEL_STORE, floorId] as const,
+    );
+    // The floor is drawn elsewhere, but only where it lies changed: its geometry is not rebuilt.
+    await expect
+      .poll(async () => {
+        const now = await wallAt();
+        return now ? dist(now, before!) : Infinity;
+      })
+      .toBeGreaterThan(20);
+    expect(await view3dBuilds(page)).toEqual(builds);
+    await input.button('Zooma till allt');
+
+    const free = await clearOfOverlays(page);
+    const clear: Clear = (p) =>
+      free(p) &&
+      p.x > box.x + 20 &&
+      p.x < box.x + box.width - 20 &&
+      p.y > box.y + 70 &&
+      p.y < box.y + box.height * 0.45;
     await moveWallThenOrbit(page, input, clear);
   });
 });

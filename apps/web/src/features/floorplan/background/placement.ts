@@ -3,6 +3,7 @@ import {
   combine,
   imageToWorld,
   metresPerPixelFrom,
+  normalizeDegrees,
   setBackground,
   setScale,
   transformAbout,
@@ -16,12 +17,6 @@ import {
 import { imageCenter, type ImageSize } from './plan-file';
 
 type BackgroundData = Pick<FloorData, 'background' | 'scale'>;
-
-/** Degrees in (-180, 180], so typed and dragged rotations read the same way. */
-export function normalizeDegrees(degrees: number): number {
-  const turned = ((((degrees + 180) % 360) + 360) % 360) - 180;
-  return turned === -180 ? 180 : turned;
-}
 
 /** Stores a moved or turned placement. The scale is unchanged, so only the image moves. */
 export function placeBackground(

@@ -1,5 +1,6 @@
 import {
   imageToWorld,
+  normalizeDegrees,
   type BackgroundPlacement,
   type FloorRecord,
   type Id,
@@ -15,7 +16,7 @@ import { readyImageSize } from './images';
 import { imageCenter } from './plan-file';
 import { rescaleOffer, type RescaleOffer } from './rescale';
 import { emitScaleMeasured } from './scale-events';
-import { measuredScale, normalizeDegrees, placeBackground, rotatedAboutCenter } from './placement';
+import { measuredScale, placeBackground, rotatedAboutCenter } from './placement';
 import { cancelUpload } from './upload';
 
 export const BACKGROUND_TOOL = 'background';

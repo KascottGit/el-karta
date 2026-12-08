@@ -41,17 +41,33 @@ function build(floor: FloorRecord): FloorMeshes {
   };
 }
 
+/** Fields of `FloorData` the meshes do not depend on: where the floor lies is the group's transform. */
+const NOT_DRAWN: ReadonlySet<string> = new Set<keyof FloorData>(['placement']);
+
+const sameDrawn = (a: FloorData, b: FloorData) => {
+  const p: Readonly<Record<string, unknown>> = a;
+  const q: Readonly<Record<string, unknown>> = b;
+  return [...new Set([...Object.keys(p), ...Object.keys(q)])].every(
+    (key) => NOT_DRAWN.has(key) || p[key] === q[key],
+  );
+};
+
+/** Each floor's latest data and meshes, so a change to a field that is not drawn reuses them. */
+const latest = new Map<Id, { data: FloorData; meshes: FloorMeshes }>();
+
 /**
- * A floor's meshes, built only when its data changes. Immer keeps the data of unchanged floors
- * identical, so an edit rebuilds only the floor it touched, and nothing else (the selection, the
- * visible floors) ever rebuilds them.
+ * A floor's meshes, built only when its drawn data changes. Immer keeps the data of unchanged
+ * floors identical, so an edit rebuilds only the floor it touched, and nothing else (the
+ * selection, the visible floors, the floor's placement) ever rebuilds them.
  */
 export function floorMeshes(floor: FloorRecord): FloorMeshes {
   let meshes = cache.get(floor.data);
   if (!meshes) {
-    meshes = build(floor);
+    const last = latest.get(floor.id);
+    meshes = last && sameDrawn(last.data, floor.data) ? last.meshes : build(floor);
     cache.set(floor.data, meshes);
   }
+  latest.set(floor.id, { data: floor.data, meshes });
   return meshes;
 }
 
@@ -59,6 +75,7 @@ export function floorMeshes(floor: FloorRecord): FloorMeshes {
 export const buildCounts = (): Readonly<Record<Id, number>> => Object.fromEntries(builds);
 
 export function disposeFloorMeshes(meshes: FloorMeshes) {
+  for (const [id, entry] of latest) if (entry.meshes === meshes) latest.delete(id);
   meshes.walls.geometry.dispose();
   meshes.openings.geometry.dispose();
   meshes.slabs.geometry.dispose();

@@ -18,15 +18,17 @@ import {
   type PointerInput,
   pointerInput,
 } from '@/features/floorplan/canvas/gestures';
+import { ALIGN_TOOL } from '@/features/floorplan/align/tools';
+import { useReference } from '@/features/floorplan/align/use-reference';
 import { editorStore, useEditorStore } from '@/features/floorplan/editor-store';
 import { useModelStore } from '@/model/store';
 import { useCanvasColors } from '@/ui/theme/tokens';
 import { fitCamera } from './camera';
 import { setView3dDevHook } from './dev-hook';
-import { visibleFloors, useView3dStore } from './floor-visibility';
+import { drawnFloors, useView3dStore } from './floor-visibility';
 import { stackedBounds } from './geometry/bounds';
-import { floorBases } from './geometry/stacking';
-import { materials, paintMaterials } from './materials';
+import { drawnFrame, floorBases } from './geometry/stacking';
+import { materials, paintMaterials, type WallTint } from './materials';
 import {
   buildCounts,
   disposeFloorMeshes,
@@ -34,7 +36,8 @@ import {
   type FloorMeshes,
 } from './meshes/floor-meshes';
 import { highlightGeometry } from './meshes/highlight';
-import { floorObjects, paintFloorObjects } from './meshes/objects';
+import { floorObjects, paintFloorObjects, tintWalls } from './meshes/objects';
+import { placeObject } from './meshes/placement';
 import { GizmoController } from './gizmos/controller';
 import { Gizmo } from './gizmos/gizmo';
 import { usePreviewData } from './gizmos/preview-store';
@@ -86,10 +89,12 @@ const Highlight = memo(function Highlight({
 const FloorObject = memo(function FloorObject({
   floorId,
   base,
+  tint,
   registry,
 }: {
   floorId: Id;
   base: number;
+  tint: WallTint | null;
   registry: SceneRegistry;
 }) {
   const committed = useModelStore((s) => s.model?.floors[floorId]);
@@ -100,6 +105,8 @@ const FloorObject = memo(function FloorObject({
   );
   const meshes = useMemo(() => (floor ? floorMeshes(floor) : null), [floor]);
   const objects = useMemo(() => (meshes ? floorObjects(meshes) : []), [meshes]);
+  const placement = floor?.data.placement;
+  const frame = useMemo(() => drawnFrame(placement, base), [placement, base]);
   const group = useRef<Group>(null);
   const invalidate = useThree((s) => s.invalidate);
   const colors = useCanvasColors();
@@ -110,13 +117,19 @@ const FloorObject = memo(function FloorObject({
   }, [objects, colors, invalidate]);
 
   useLayoutEffect(() => {
+    tintWalls(objects, tint);
+    invalidate();
+  }, [objects, tint, invalidate]);
+
+  useLayoutEffect(() => {
     if (!meshes || !group.current) return;
-    registry.floors.set(floorId, { group: group.current, base, meshes, pickables: objects });
+    placeObject(group.current, frame);
+    registry.floors.set(floorId, { group: group.current, frame, meshes, pickables: objects });
     invalidate();
     return () => {
       registry.floors.delete(floorId);
     };
-  }, [registry, floorId, base, meshes, objects, invalidate]);
+  }, [registry, floorId, frame, meshes, objects, invalidate]);
 
   useEffect(
     () => () => {
@@ -134,7 +147,7 @@ const FloorObject = memo(function FloorObject({
 
   if (!meshes) return null;
   return (
-    <group ref={group} position={[0, base, 0]}>
+    <group ref={group}>
       {objects.map((o) => (
         <primitive key={o.uuid} object={o} dispose={null} />
       ))}
@@ -148,7 +161,10 @@ const FloorObject = memo(function FloorObject({
 function fitToFloors(state: RootState, registry: SceneRegistry, controls: Controls | null) {
   const { camera, size, invalidate } = state;
   const bounds = stackedBounds(
-    [...registry.floors.values()].map((e) => ({ bounds: e.meshes.geometry.bounds, base: e.base })),
+    [...registry.floors.values()].map((e) => ({
+      bounds: e.meshes.geometry.bounds,
+      frame: e.frame,
+    })),
   );
   if (!bounds || !controls || size.height === 0 || !('fov' in camera)) return false;
   const view = fitCamera(bounds, size.width / size.height, camera.fov);
@@ -319,6 +335,7 @@ function Interaction({
       },
       builds: buildCounts,
       highlighted: () => registry.highlighted(),
+      drawnFloors: () => registry.drawnFloors(),
       gizmoHandle: (name) => {
         const at = gizmos.handlePosition(get(), name);
         return at && { ...at, axis: gizmos.handleAxis(get(), name) };
@@ -343,9 +360,12 @@ export function Scene({
   const model = useModelStore((s) => s.model);
   const choice = useView3dStore((s) => s.floors);
   const exploded = useView3dStore((s) => s.exploded);
+  const aligning = useEditorStore((s) => s.tool === ALIGN_TOOL);
+  const reference = useReference(floorId);
+  const alignedTo = aligning ? reference : null;
   const visible = useMemo(
-    () => (model ? visibleFloors(model, floorId, choice) : []),
-    [model, floorId, choice],
+    () => (model ? drawnFloors(model, floorId, choice, alignedTo) : []),
+    [model, floorId, choice, alignedTo],
   );
   const bases = useMemo(() => floorBases(visible, exploded), [visible, exploded]);
   const [registry] = useState(() => new SceneRegistry());
@@ -372,6 +392,7 @@ export function Scene({
           key={floor.id}
           floorId={floor.id}
           base={bases.get(floor.id) ?? 0}
+          tint={alignedTo === null ? null : floor.id === floorId ? 'floor' : 'reference'}
           registry={registry}
         />
       ))}

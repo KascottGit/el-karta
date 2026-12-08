@@ -424,6 +424,31 @@
       "keep": "Behåll som det är"
     }
   },
+  "align": {
+    "tool": "Linjera våning",
+    "title": "Linjera våning",
+    "hint": "Tryck på två punkter på den här våningen och samma två punkter på referensvåningen, till exempel två ytterhörn. Finjustera sedan genom att dra eller vrida referensen.",
+    "reference": "Referensvåning",
+    "noReference": "Det finns ingen annan våning i byggnaden att linjera mot.",
+    "elevation": "Golvnivå",
+    "elevationFromReference": "Sätt ovanpå referensen",
+    "pickHere": "Tryck på punkt {{n}} på den här våningen.",
+    "pickThere": "Tryck på samma punkt {{n}} på referensvåningen.",
+    "result": "Vrids {{angle}} och flyttas {{shift}}.",
+    "distances": "Avstånd: {{here}} här, {{there}} på referensen.",
+    "scaleMismatch": "Avstånden skiljer sig med {{percent}}: våningarnas skalor stämmer inte.",
+    "rescale": "Skala om denna våning",
+    "alignAnyway": "Linjera ändå",
+    "apply": "Linjera",
+    "restart": "Börja om",
+    "tooClose": "Punkterna ligger för nära varandra. Välj punkter längre isär.",
+    "move": "Flytta referensen",
+    "rotate": "Vrid referensen",
+    "against": "Mot {{name}}",
+    "angleValue": "{{value}}°",
+    "applied": "Våningen är linjerad.",
+    "parallel": "Parallell"
+  },
   "fields": {
     "mixed": "Olika",
     "metres": "m",

@@ -80,6 +80,11 @@ export const colorTokens = {
     wallLight: pair('#d97706', '#fbbf24'),
     markerStroke: pair('#ffffff', '#0a0a0a'),
   },
+  /** Aligning floors: the floor being placed and its reference floor (the 2D underlay, 3D tint). */
+  align: {
+    floor: pair('#0d9488', '#2dd4bf'),
+    reference: pair('#7c3aed', '#a78bfa'),
+  },
   scene: {
     background: pair('#f1f5f9', '#111113'),
     wall: pair('#f8fafc', '#a1a1aa'),

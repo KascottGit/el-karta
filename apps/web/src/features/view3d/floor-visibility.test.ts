@@ -1,6 +1,6 @@
 import { generateProject, type Model } from '@el-karta/core';
 import { describe, expect, it } from 'vitest';
-import { buildingFloors, createView3dStore, visibleFloors } from './floor-visibility';
+import { buildingFloors, createView3dStore, drawnFloors, visibleFloors } from './floor-visibility';
 
 const names = (floors: { name: string }[]) => floors.map((f) => f.name);
 
@@ -41,6 +41,25 @@ describe('visibleFloors', () => {
     expect(visibleFloors(model, 'other', { kind: 'some', ids: [first!.id] })).toEqual([
       model.floors['other'],
     ]);
+  });
+});
+
+describe('drawnFloors', () => {
+  const model = generateProject('medium', 3);
+  const floors = buildingFloors(model, Object.keys(model.floors)[0]!);
+  const [first, second, third] = floors;
+
+  it('shows the aligned floor and its reference, bottom first, whatever the menu says', () => {
+    for (const choice of [{ kind: 'current' }, { kind: 'all' }] as const)
+      expect(drawnFloors(model, second!.id, choice, first!.id)).toEqual([first, second]);
+    expect(drawnFloors(model, first!.id, { kind: 'some', ids: [second!.id] }, third!.id)).toEqual([
+      first,
+      third,
+    ]);
+  });
+
+  it('follows the menu without a reference', () => {
+    expect(drawnFloors(model, second!.id, { kind: 'all' }, null)).toEqual(floors);
   });
 });
 

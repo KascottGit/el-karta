@@ -1,6 +1,7 @@
 import type { Pt, Vec3 } from '@el-karta/core';
 import { Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import { CAMERA_FOV } from '../camera';
+import type { DrawnFrame } from '../geometry/stacking';
 import { toThree } from '../meshes/merged';
 import { glyphHit } from '@/features/floorplan/canvas/handle-layout';
 import { HANDLE_LOOK } from '@/ui/theme/handles';
@@ -111,9 +112,15 @@ export function screenHandles(
 
 const raycaster = new Raycaster();
 
-/** The pointer ray at `(x, y)` canvas pixels, in plan coordinates of a floor drawn at `base`. */
-export function pointerRay(camera: Camera, size: Size, x: number, y: number, base: number): Ray {
+/** The pointer ray at `(x, y)` canvas pixels, in the local plan coordinates of a floor drawn in `frame`. */
+export function pointerRay(
+  camera: Camera,
+  size: Size,
+  x: number,
+  y: number,
+  frame: DrawnFrame,
+): Ray {
   camera.updateMatrixWorld();
   raycaster.setFromCamera(new Vector2((x / size.width) * 2 - 1, 1 - (y / size.height) * 2), camera);
-  return planRay(raycaster.ray.origin, raycaster.ray.direction, base);
+  return planRay(raycaster.ray.origin, raycaster.ray.direction, frame);
 }

@@ -65,6 +65,7 @@ Boundaries are enforced by ESLint (`tooling/eslint/boundaries.js`) and tested in
 ## Data model rules
 
 - Plan coordinates are metres, x right, y down (same as plan images); z is up. Wall `side: 'left'` is left of the a→b direction in those coordinates.
+- Each floor's geometry is in its own plan frame; `FloorData.placement` says where that frame lies in the building (ADR 0013). Map between a floor and the building, or between two floors, only with `core/geometry/floor-frame.ts`.
 - Every collection in a floor or project document is a record keyed by item id (ADR 0002). Replace array fields (polygons, ports) whole in edits.
 - All model changes go through edit operations (`packages/core/src/edits`) applied with `applyEdit`, so they produce Immer patches for undo/redo and sync.
 - Patches from anywhere else (undo, redo, remote changes) are applied with `applyModelPatches`, and the graph follows with `LiveGraph.update(next, patches)`. Never rebuild the index or graph per edit; see ADR 0003.

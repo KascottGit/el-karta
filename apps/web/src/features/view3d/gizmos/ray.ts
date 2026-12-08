@@ -1,4 +1,5 @@
 import type { Pt, Vec3 } from '@el-karta/core';
+import { directionFromDrawn, fromDrawn, type DrawnFrame } from '../geometry/stacking';
 
 /** A pointer ray in plan coordinates (metres, x right, y down, z up from the floor). `dir` is a unit vector. */
 export interface Ray {
@@ -41,16 +42,17 @@ export function hitLevel(ray: Ray, z: number): Pt | null {
 }
 
 /**
- * A three.js world ray as a plan ray on a floor drawn at height `base`: three.js `(x, y, z)` is plan
- * `(x, z, y)` (see `../README.md`), and plan z is measured from the floor.
+ * A three.js world ray as a plan ray in the local coordinates of a floor drawn in `frame`: three.js
+ * `(x, y, z)` is scene plan `(x, z, y)` (see `../README.md`), which the frame maps to the floor's
+ * own plan, with z measured from the floor.
  */
 export const planRay = (
   origin: { x: number; y: number; z: number },
   dir: { x: number; y: number; z: number },
-  base: number,
+  frame: DrawnFrame,
 ): Ray => ({
-  origin: { x: origin.x, y: origin.z, z: origin.y - base },
-  dir: { x: dir.x, y: dir.z, z: dir.y },
+  origin: fromDrawn(frame, { x: origin.x, y: origin.z, z: origin.y }),
+  dir: directionFromDrawn(frame, { x: dir.x, y: dir.z, z: dir.y }),
 });
 
 /** How many metres one CSS pixel covers at `depth` metres in front of a camera with vertical field of view `fov` degrees. */
