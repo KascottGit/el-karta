@@ -43,6 +43,8 @@ function PanelBreakers({ panel }: { panel: Device }) {
   if (!model || !def) return null;
   const breakers = breakersOf(model, panel.id);
   const openBreaker = open !== null && breakers.some((b) => b.id === open) ? open : null;
+  // Forget a breaker that went away, so it does not reopen if an undo or redo brings it back.
+  if (open !== null && openBreaker === null) setOpen(null);
   if (openBreaker !== null) {
     return (
       <BreakerPanel

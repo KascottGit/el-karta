@@ -62,7 +62,7 @@ export function SlotContainer({
         )}
       </ul>
       {canAdd && (
-        <Button type="button" variant="outline" onClick={onAdd}>
+        <Button type="button" variant="outline" className="min-h-11" onClick={onAdd}>
           <Plus aria-hidden />
           {addLabel}
         </Button>

@@ -181,3 +181,13 @@ describe('panelTree', () => {
     expect(panelTree(model).unfed.map((n) => n.panel.id)).toEqual([sub.id]);
   });
 });
+
+describe('breaker labels', () => {
+  it('leave out the panel name while the panel has none', () => {
+    const b = new ModelBuilder();
+    const panel = b.device(0, 'main_panel', wall, ['power-in'], { label: '' });
+    const id = newId();
+    const added = run(b.build(), addBreaker(panel.id, id, newId));
+    expect(findDevice(added, id)?.device.label).toBe('F1');
+  });
+});

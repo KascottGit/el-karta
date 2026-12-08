@@ -75,7 +75,7 @@ test.describe('on a phone', () => {
       await page.getByRole('button', { name: 'Numrera om' }).tap();
       await expect
         .poll(async () => (await breakersIn(page, panel.id)).map((b) => b.label))
-        .toEqual(['-F1', '-F2', '-F3']);
+        .toEqual(['F1', 'F2', 'F3']);
 
       await list.getByRole('button', { name: /^F2/ }).tap();
       await breaker.getByRole('button', { name: 'Ta bort säkringen' }).tap();

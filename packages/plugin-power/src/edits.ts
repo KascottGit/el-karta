@@ -93,8 +93,11 @@ export const toggleMember =
     addConnection(connection(POWER_KINDS.control, from, to, newId))(draft, base);
   };
 
+/** `C-F3`, or just `F3` while the panel has no name. */
 const breakerLabel = (panel: Device, slot: number) =>
-  fillLabel(breakerLabelTemplate.pattern, { n: slot + 1, parent: panel.label });
+  panel.label.trim() === ''
+    ? `F${String(slot + 1)}`
+    : fillLabel(breakerLabelTemplate.pattern, { n: slot + 1, parent: panel.label });
 
 /** A new breaker in the panel's first free slot, named after the panel and slot (`C-F3`). */
 export const addBreaker =
