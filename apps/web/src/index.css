@@ -131,3 +131,20 @@
     @apply font-sans;
   }
 }
+
+/* Printing the circuit list: only the sheet marked `data-print-area` is printed (ui/sheet-dialog.tsx). */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body > *:not([data-print-area]) {
+    display: none !important;
+  }
+}

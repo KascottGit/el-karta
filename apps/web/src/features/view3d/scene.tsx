@@ -21,6 +21,7 @@ import {
 import { ALIGN_TOOL } from '@/features/floorplan/align/tools';
 import { useReference } from '@/features/floorplan/align/use-reference';
 import { editorStore, useEditorStore } from '@/features/floorplan/editor-store';
+import { useLinked, type FloorLinks } from '@/features/linked/use-linked';
 import { useModelStore } from '@/model/store';
 import { useCanvasColors } from '@/ui/theme/tokens';
 import { fitCamera } from './camera';
@@ -35,7 +36,7 @@ import {
   floorMeshes,
   type FloorMeshes,
 } from './meshes/floor-meshes';
-import { highlightGeometry } from './meshes/highlight';
+import { highlightGeometry, linkHighlights, type LinkTone } from './meshes/highlight';
 import { floorObjects, paintFloorObjects, tintWalls } from './meshes/objects';
 import { placeObject } from './meshes/placement';
 import { GizmoController } from './gizmos/controller';
@@ -76,10 +77,54 @@ const Highlight = memo(function Highlight({
     <mesh
       geometry={highlight.geometry}
       material={materials().highlight}
-      renderOrder={1}
+      renderOrder={2}
       dispose={null}
     />
   ) : null;
+});
+
+/** The ids of a floor's linked devices as a value, so a new but equal set builds nothing. */
+const linksKey = (links: FloorLinks | undefined) =>
+  links ? JSON.stringify({ path: links.path, circuit: links.circuit, control: links.control }) : '';
+
+/**
+ * The focus's linked devices on one floor, one mesh per tone under the selection highlight. Every
+ * drawn floor shows its part of the set; only these meshes change with the focus.
+ */
+const LinkHighlights = memo(function LinkHighlights({
+  floorId,
+  meshes,
+  registry,
+}: {
+  floorId: Id;
+  meshes: FloorMeshes;
+  registry: SceneRegistry;
+}) {
+  const key = linksKey(useLinked()?.byFloor.get(floorId));
+  const highlights = useMemo(
+    () => (key ? linkHighlights(meshes, JSON.parse(key) as Record<LinkTone, readonly Id[]>) : []),
+    [meshes, key],
+  );
+  const invalidate = useThree((s) => s.invalidate);
+
+  useLayoutEffect(() => {
+    registry.linkHighlights.set(floorId, highlights);
+    invalidate();
+    return () => {
+      registry.linkHighlights.delete(floorId);
+      for (const h of highlights) h.geometry.dispose();
+    };
+  }, [registry, floorId, highlights, invalidate]);
+
+  return highlights.map((h) => (
+    <mesh
+      key={h.tone}
+      geometry={h.geometry}
+      material={materials().link[h.tone]}
+      renderOrder={1}
+      dispose={null}
+    />
+  ));
 });
 
 /**
@@ -151,6 +196,7 @@ const FloorObject = memo(function FloorObject({
       {objects.map((o) => (
         <primitive key={o.uuid} object={o} dispose={null} />
       ))}
+      <LinkHighlights floorId={floorId} meshes={meshes} registry={registry} />
       <Highlight floorId={floorId} meshes={meshes} registry={registry} />
       {floor && <Gizmo floorId={floorId} data={floor.data} registry={registry} />}
     </group>
@@ -335,6 +381,7 @@ function Interaction({
       },
       builds: buildCounts,
       highlighted: () => registry.highlighted(),
+      linked: () => registry.linked(),
       drawnFloors: () => registry.drawnFloors(),
       gizmoHandle: (name) => {
         const at = gizmos.handlePosition(get(), name);

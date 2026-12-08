@@ -851,5 +851,59 @@
   },
   "hint": {
     "dismiss": "Dölj tipset"
+  },
+  "linked": {
+    "otherFloors": "På andra våningar",
+    "onFloor": "{{count}} på {{floor}}"
+  },
+  "search": {
+    "open": "Sök",
+    "title": "Sök i projektet",
+    "field": "Sökord",
+    "placeholder": "Sök enhet, säkring, rum, ruta …",
+    "hint": "Sök på namn, typ, rum, säkring eller ruta, till exempel C4.",
+    "none": "Inga träffar.",
+    "close": "Stäng sökning",
+    "shown": "Visar {{shown}} av {{total}}",
+    "cellDevices_one": "{{count}} enhet",
+    "cellDevices_other": "{{count}} enheter",
+    "groups": {
+      "devices": "Enheter",
+      "breakers": "Säkringar",
+      "rooms": "Rum",
+      "zones": "Zoner",
+      "cells": "Rutor"
+    }
+  },
+  "list": {
+    "open": "Gruppförteckning",
+    "title": "Gruppförteckning {{panel}}",
+    "printedLine": "{{project}} · {{date}}",
+    "close": "Stäng gruppförteckningen",
+    "csv": "Exportera CSV",
+    "print": "Skriv ut",
+    "free": "Ledig",
+    "none": "Inga säkringar matchar.",
+    "count_one": "{{count}} rad",
+    "count_other": "{{count}} rader",
+    "table": "Säkringar i {{panel}}",
+    "filters": {
+      "text": "Krets eller rum",
+      "phase": "Fas",
+      "kind": "Säkringstyp",
+      "any": "Alla",
+      "unlabelled": "Utan märkning",
+      "showFree": "Visa lediga"
+    },
+    "columns": {
+      "designation": "Beteckning",
+      "rating": "Märkström (A)",
+      "phase": "Poler/fas",
+      "kind": "Typ",
+      "circuit": "Krets",
+      "loads": "Enheter",
+      "rooms": "Rum",
+      "floors": "Våningar"
+    }
   }
 }

@@ -1,14 +1,18 @@
 import type { Id } from '@el-karta/core';
 import { ChevronLeft } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { AppMenu } from '@/app/app-menu';
 import { FloorSwitcher } from '@/features/projects/floor-switcher';
+import { SearchButton, SearchSheet } from '@/features/search/search-sheet';
 import { iconButton } from '@/ui/icon-button';
 import { useToastOffset } from '@/ui/sonner';
 import { SegmentedControl, SegmentedItem } from '@/ui/toggle-group';
 import { useIsDesktop } from '@/ui/use-media-query';
+import { resolveExtensions, type CanvasContext } from './canvas/extension';
+import { editorStore } from './editor-store';
+import { extensions } from './extensions';
 import { SaveStatus } from './save/save-status';
 import { useViewMode, VIEW_MODES, type ViewMode } from './view-mode';
 
@@ -52,6 +56,22 @@ export interface OpenFloor {
   onOpenFloor: (floorId: Id) => void;
 }
 
+const searchProviders = resolveExtensions(extensions).search;
+
+/** The search sheet; picking a result opens its floor as the floor switcher does. */
+function FloorSearch({ onOpenFloor }: Pick<OpenFloor, 'onOpenFloor'>) {
+  const ctx = useMemo<Pick<CanvasContext, 'openFloor'>>(
+    () => ({
+      openFloor: (id, selection) => {
+        editorStore.getState().openFloor(id, selection);
+        onOpenFloor(id);
+      },
+    }),
+    [onOpenFloor],
+  );
+  return <SearchSheet providers={searchProviders} ctx={ctx} />;
+}
+
 /**
  * The editor's top bar: one row of fixed-size slots, 48 px under the safe area, so nothing in it
  * can move the canvas (ADR 0012). Back and the menu are always there, so every state of an editor
@@ -73,6 +93,8 @@ export function EditorTopBar({ backTo, floor }: { backTo: string; floor?: OpenFl
         <>
           <FloorSwitcher {...floor} />
           <ViewSwitch />
+          <SearchButton />
+          <FloorSearch onOpenFloor={floor.onOpenFloor} />
         </>
       ) : (
         <div className="flex-1" />

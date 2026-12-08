@@ -7,6 +7,12 @@ export interface View3dItem {
   id: Id;
 }
 
+export interface View3dLinkedDevice {
+  floorId: Id;
+  tone: 'path' | 'circuit' | 'control';
+  id: Id;
+}
+
 /**
  * Dev-only hook the e2e tests use to find where an item is drawn in the 3D view, since a WebGL
  * canvas has no DOM nodes to locate. The 3D view sets it while mounted in a dev build.
@@ -18,6 +24,8 @@ export interface View3dDevHook {
   builds: () => Readonly<Record<Id, number>>;
   /** The selected items the 3D view currently highlights. */
   highlighted: () => View3dItem[];
+  /** The devices of the focus's linked set the 3D view highlights, on every drawn floor. */
+  linked: () => View3dLinkedDevice[];
   /**
    * The floors drawn now, each with the tint of its walls: the floor being aligned (`floor`), its
    * reference floor (`reference`), or null when plain.

@@ -87,6 +87,12 @@ export const colorTokens = {
     member: pair('#65a30d', '#a3e635'),
     markerStroke: pair('#ffffff', '#0a0a0a'),
   },
+  /** Rings around what the focused device is joined to (`features/linked/`). */
+  link: {
+    path: pair('#c026d3', '#e879f9'),
+    circuit: pair('#65a30d', '#a3e635'),
+    control: pair('#0891b2', '#22d3ee'),
+  },
   /** Aligning floors: the floor being placed and its reference floor (the 2D underlay, 3D tint). */
   align: {
     floor: pair('#0d9488', '#2dd4bf'),

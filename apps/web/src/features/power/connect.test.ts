@@ -14,7 +14,7 @@ import { modelStore } from '@/model/store';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { editorStore } from '@/features/floorplan/editor-store';
 import { pointer, pt, testCtx } from '@/features/floorplan/walls/test-fixtures';
-import { breakerViewStore, openBreaker } from './breaker-view-store';
+import { openChild, openChildStore } from '@/features/containers/open-child-store';
 import { CONNECT_TOOL, connectStore } from './connect-store';
 import {
   connectRings,
@@ -59,7 +59,7 @@ beforeEach(() => {
   editorStore.getState().setTool('select');
   editorStore.getState().select([]);
   connectStore.setState({ source: null, refusal: null });
-  breakerViewStore.setState({ open: null });
+  openChildStore.setState({ open: null });
 });
 
 describe('connect tool', () => {
@@ -214,9 +214,9 @@ describe('connect tool', () => {
       expect(editorStore.getState().selection).toEqual([
         { collection: 'devices', id: mainPanel().id },
       ]);
-      expect(breakerViewStore.getState().open).toEqual({
-        panelId: mainPanel().id,
-        breakerId: breakerAt(2).id,
+      expect(openChildStore.getState().open).toEqual({
+        containerId: mainPanel().id,
+        childId: breakerAt(2).id,
       });
       expect(connectStore.getState().source).toBeNull();
     });
@@ -237,7 +237,7 @@ describe('connect tool', () => {
       const handled = connectTool.onKeyDown!({ key: 'Escape' } as KeyboardEvent, ctx);
       expect(handled).toBe(true);
       expect(editorStore.getState().selection).toEqual([{ collection: 'devices', id: sw.id }]);
-      expect(breakerViewStore.getState().open).toBeNull();
+      expect(openChildStore.getState().open).toBeNull();
     });
   });
 
@@ -260,11 +260,11 @@ describe('breaker view', () => {
   it('closes when its panel is no longer selected', () => {
     const panel = mainPanel().id;
     editorStore.getState().select([{ collection: 'devices', id: panel }]);
-    openBreaker(panel, breakerAt(0).id);
+    openChild(panel, breakerAt(0).id);
     editorStore.getState().select([{ collection: 'devices', id: panel }]);
-    expect(breakerViewStore.getState().open).not.toBeNull();
+    expect(openChildStore.getState().open).not.toBeNull();
     editorStore.getState().select([]);
-    expect(breakerViewStore.getState().open).toBeNull();
+    expect(openChildStore.getState().open).toBeNull();
   });
 });
 

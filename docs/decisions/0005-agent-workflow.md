@@ -42,3 +42,7 @@ M9e (seven tasks, every one reviewed, all agents on Opus) used up the 5-hour lim
 - **Review only risky tasks.** Tasks marked **Review: yes** get a reviewer; for the rest, the orchestrator checks the diff against the acceptance criteria and relies on the pre-finish checklist and the stop hook.
 - **Read only your task.** Milestone files grew to 17–28 KB with the survey and results. Agents read their own task, "Shared building blocks" and the decisions their **Read** line names; the survey goes under "Planning notes (agents skip)". README and ADR references name a section, and agents read only that section.
 - **Small output.** Agents run targeted tests with quiet reporters while working and the full suites once at the end; the stop hook runs them again.
+
+## Amendment after M5: the PR is the sign-off
+
+At the end of a milestone the orchestrator marks it done (milestone file and PLAN.md), pushes and opens the PR without asking. The person reviews and merges it; when they don't approve, or something fails while they merge or test, they say so in a later session. The orchestrator does not watch the PR or offer to.

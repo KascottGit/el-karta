@@ -1,20 +1,14 @@
-import type { Pt } from '@el-karta/core';
-import type Konva from 'konva';
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Shape } from 'react-konva';
 import { useModelStore } from '@/model/store';
 import { useCanvasColors } from '@/ui/theme/tokens';
 import { CanvasNotice } from '@/features/floorplan/canvas/canvas-notice';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { useEditorStore } from '@/features/floorplan/editor-store';
 import { MEMBER_TONE } from '@/features/devices/appearance';
-import { SELECTED_MARKER_PX } from '@/features/devices/marker-style';
+import { DeviceRings } from '@/features/devices/device-rings';
 import { CONNECT_TOOL, useConnectStore } from './connect-store';
 import { connectRings } from './connect-tool';
-
-const RING_PX = SELECTED_MARKER_PX + 5;
-const RING_WIDTH_PX = 3;
 
 /**
  * While the connect tool is active: a ring around each device connected to its source on this
@@ -36,35 +30,9 @@ export function ConnectOverlay({ ctx }: { ctx: CanvasContext }) {
   if (!active) return null;
   return (
     <>
-      {rings && <Rings at={rings.members} color={c.device[MEMBER_TONE]} />}
-      {rings?.source && <Rings at={[rings.source]} color={c.selection.stroke} />}
+      {rings && <DeviceRings at={rings.members} color={c.device[MEMBER_TONE]} />}
+      {rings?.source && <DeviceRings at={[rings.source]} color={c.selection.stroke} />}
       <CanvasNotice text={refusal && t(`power.connect.refusals.${refusal}`)} />
     </>
   );
 }
-
-/** Rings of constant screen size; the zoom is read when they are drawn. */
-const Rings = memo(function Rings({ at, color }: { at: readonly Pt[]; color: string }) {
-  const sceneFunc = useMemo(
-    () => (context: Konva.Context, node: Konva.Shape) => {
-      const r = RING_PX / node.getAbsoluteScale().x;
-      context.beginPath();
-      for (const { x, y } of at) {
-        context.moveTo(x + r, y);
-        context.arc(x, y, r, 0, Math.PI * 2);
-      }
-      context.strokeShape(node);
-    },
-    [at],
-  );
-  return (
-    <Shape
-      sceneFunc={sceneFunc}
-      stroke={color}
-      strokeWidth={RING_WIDTH_PX}
-      strokeScaleEnabled={false}
-      listening={false}
-      perfectDrawEnabled={false}
-    />
-  );
-});

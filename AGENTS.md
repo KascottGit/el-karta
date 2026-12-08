@@ -99,4 +99,5 @@ Orchestrator rules (ADR 0005):
 - After review fixes, the orchestrator checks the fix diff and runs the suites itself. A second full review only happens when a blocker touched shared infrastructure (`canvas/`, core, store, RLS).
 - Keep tool output small: targeted tests with `--reporter=dot` (Vitest) or `--reporter=line` (Playwright), long output through `tail` or `grep`.
 - One orchestrator session per milestone. The milestone file and its PR carry the handoff; start the next milestone in a fresh session.
+- Finishing a milestone: write results and follow-ups in the milestone file, mark it done there and in PLAN.md, push, and open the milestone's PR without asking. The person's review of the PR is the sign-off (including any "Done when" check they do themselves); they say so if they don't approve or hit a problem while merging or testing. Never offer to watch the PR or subscribe to its activity.
 - Keep status updates short.

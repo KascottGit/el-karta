@@ -1,7 +1,9 @@
 import { devicesExtension } from '@/features/devices/extension';
 import { furnishingExtension } from '@/features/furnishing/extension';
+import { linkedExtension } from '@/features/linked/extension';
 import { photosExtension } from '@/features/photos/extension';
 import { powerExtension } from '@/features/power/extension';
+import { searchExtension } from '@/features/search/extension';
 import { suggestionsExtension } from '@/features/suggestions/extension';
 import { aiImportExtension } from './ai-import/extension';
 import { alignExtension } from './align/extension';
@@ -23,6 +25,8 @@ export const extensions: readonly EditorExtension[] = [
   devicesExtension,
   furnishingExtension,
   powerExtension,
+  linkedExtension,
+  searchExtension,
   backgroundExtension,
   alignExtension,
   photosExtension,

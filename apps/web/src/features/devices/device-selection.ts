@@ -1,4 +1,4 @@
-import type { Device, FloorRecord } from '@el-karta/core';
+import { deviceRoomId, type Device, type FloorRecord } from '@el-karta/core';
 import type { ModelState } from '@/model/store';
 import type { EditorState } from '@/features/floorplan/editor-store';
 
@@ -9,7 +9,6 @@ export const hasDeviceSelected = (editor: EditorState, model: ModelState) => {
 
 /** The room a device belongs to, or whose ceiling it hangs from. */
 export function deviceRoomName(floor: FloorRecord, device: Device): string | undefined {
-  const { placement } = device;
-  const roomId = device.roomId ?? (placement.kind === 'ceiling' ? placement.roomId : undefined);
+  const roomId = deviceRoomId(device);
   return roomId === undefined ? undefined : floor.data.rooms[roomId]?.name;
 }

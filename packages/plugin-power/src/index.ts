@@ -1,10 +1,12 @@
-import { CONTAINS, type DomainPlugin, type PhotoHint } from '@el-karta/core';
+import type { DomainPlugin, PhotoHint } from '@el-karta/core';
+import { powerLinked } from './linked.ts';
 import { validatePower } from './validate.ts';
 import { breakerLabelTemplate, panelContainers } from './containers.ts';
 import {
   POWER_DOMAIN,
   POWER_KINDS,
   POWER_PORTS,
+  POWER_TRACE_KINDS,
   powerDeviceTypes,
   SWITCH_VARIANTS,
 } from './types.ts';
@@ -14,6 +16,8 @@ export * from './containers.ts';
 export * from './queries.ts';
 export * from './edits.ts';
 export * from './validate.ts';
+export * from './linked.ts';
+export * from './circuit-rows.ts';
 
 const photoHints: readonly PhotoHint[] = [
   {
@@ -70,9 +74,10 @@ export const powerPlugin: DomainPlugin = {
       toPortKinds: [controlIn],
     },
   ],
-  traceKinds: [POWER_KINDS.circuit, POWER_KINDS.feeder, CONTAINS],
+  traceKinds: POWER_TRACE_KINDS,
   containerTypes: panelContainers,
   labelTemplates: [breakerLabelTemplate],
   validate: validatePower,
+  linked: powerLinked,
   aiHints: { photo: photoHints },
 };

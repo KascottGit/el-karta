@@ -13,7 +13,7 @@ A device loses its `count` when it stops being an outlet, and the panel can set 
 
 ## Panels and breakers (T3)
 
-- `panel-view.tsx`: a selected panel gets a "Säkringar" section, the generic `features/containers/` `SlotContainer` with power's row text (`breakerLine`). Tapping a breaker swaps the section for `breaker-panel.tsx` in the same side panel (back button returns), so a phone's sheet needs no second panel. Breakers are not selected on the plan (container children have no marker); which one is open is `breaker-view-store.ts` (`openBreaker(panelId, breakerId)`), so the connect tool can return to it. Selecting anything without that panel closes it.
+- `panel-view.tsx`: a selected panel gets a "Säkringar" section, the generic `features/containers/` `SlotContainer` with power's row text (`breakerLine`). Tapping a breaker swaps the section for `breaker-panel.tsx` in the same side panel (back button returns), so a phone's sheet needs no second panel. Breakers are not selected on the plan (container children have no marker); which one is open is the generic `features/containers/open-child-store.ts` (`openChild(panelId, breakerId)`), so the connect tool, search and the linked focus can open it. Selecting anything without that panel closes it.
 - `breaker-panel.tsx`: designation, slot (a select listing every position; an occupied one swaps via `moveBreaker`), `rating`, `poles`, `phase` (hidden at 3 poles, which clears it), `kind`, `circuit`, and the loads with floor and room. Props come from the `PowerProps.breaker` schema values; every one can be "Okänt".
 - Adding (`addBreaker`) and renumbering (`renumberBreakers`) are one `applyEdit` each. Deleting a panel or a breaker asks first (`confirm-delete.tsx`) and is one edit (`removeDevice` takes children and connections along). The Delete key on a selected panel does not ask; it is one undo.
 
@@ -38,5 +38,5 @@ Deleting a panel from its side panel asks first and says how many breakers go wi
 
 - The Delete key and multi-selection delete do not ask (see above); one undo restores everything.
 - Power issues are not tinted in the 3D view yet; they show in the issue lists and as 2D markers.
-- Nothing is drawn between connected devices: there is no route (principle 9). Members are shown by highlighting while the connect tool runs; linked highlighting across views is M6.
+- Nothing is drawn between connected devices: there is no route (principle 9). Members are shown by highlighting: while the connect tool runs, and through the linked focus (`features/linked/`) in 2D, 3D, the panel view and the tree.
 - Breakers are not selected on the plan (they have no marker); they are opened from their panel's list.

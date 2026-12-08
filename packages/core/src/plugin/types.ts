@@ -1,5 +1,6 @@
 import type { z } from 'zod';
-import type { Device, Model, PlacementKind } from '../schemas/index.ts';
+import type { ModelGraph } from '../graph/graph.ts';
+import type { Device, Id, Model, PlacementKind } from '../schemas/index.ts';
 import type { Issue } from '../validation/issue.ts';
 
 export interface PortDef {
@@ -78,7 +79,25 @@ export interface DomainPlugin {
   /** Connection kinds followed when tracing; include `CONTAINS` if a container conducts to its children. */
   traceKinds: readonly string[];
   validate?: (model: Model) => Issue[];
+  /** What a selected device of this plugin is joined to, for highlighting it in every view. */
+  linked?: (ctx: LinkedContext, deviceId: Id) => LinkedSet;
   labelTemplates?: readonly LabelTemplate[];
   containerTypes?: readonly ContainerTypeDef[];
   aiHints?: AiHints;
+}
+
+export interface LinkedContext {
+  model: Model;
+  graph: ModelGraph;
+}
+
+/** Device ids joined to `focus`; none of the lists holds the focus, and no id is in two lists. */
+export interface LinkedSet {
+  focus: Id;
+  /** Upstream, ordered from the device feeding the focus to the root. */
+  path: Id[];
+  /** The rest of the focus's circuit or segment. */
+  circuit: Id[];
+  /** Devices joined by a link that is not traced, such as a switch and its lights. */
+  control: Id[];
 }

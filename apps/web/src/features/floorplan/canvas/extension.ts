@@ -7,6 +7,7 @@ import { DEFAULT_TOOL, type EditorState } from '../editor-store';
 import type { PointerKind } from './gestures';
 import type { Rect } from './rect';
 import type { SelectionItem } from './selection';
+import type { SearchProvider } from '@/features/search/search-provider';
 
 /** Drawing order, bottom first. Each extension's layer content goes into one of these. */
 export const CANVAS_LAYERS = [
@@ -149,6 +150,13 @@ export interface Panel {
   Component: ComponentType<{ ctx: CanvasContext }>;
 }
 
+/** Controls floating over the 2D canvas, top left (chips, small status). They never resize it. */
+export interface Float {
+  id: string;
+  order: number;
+  Component: ComponentType<{ ctx: CanvasContext }>;
+}
+
 /** Everything one feature folder adds to the editor. Registered in `features/floorplan/extensions.ts`. */
 export interface EditorExtension {
   id: string;
@@ -156,8 +164,10 @@ export interface EditorExtension {
   actions?: readonly Action[];
   layers?: readonly LayerContent[];
   panels?: readonly Panel[];
+  floats?: readonly Float[];
   // A `never` payload accepts handles of any payload type.
   handles?: readonly Handle<never>[];
+  search?: readonly SearchProvider[];
 }
 
 export interface ResolvedExtensions {
@@ -165,7 +175,9 @@ export interface ResolvedExtensions {
   actions: readonly Action[];
   layers: Readonly<Record<CanvasLayer, readonly LayerContent[]>>;
   panels: readonly Panel[];
+  floats: readonly Float[];
   handles: ReadonlyMap<string, Handle<never>>;
+  search: readonly SearchProvider[];
   /** The tool with this id, or the default tool if there is none. */
   tool(id: string): Tool;
   shortcuts: { tools: ReadonlyMap<string, string>; actions: ReadonlyMap<string, string> };
@@ -200,11 +212,15 @@ export function resolveExtensions(extensions: readonly EditorExtension[]): Resol
   const actions = byOrder(extensions.flatMap((e) => e.actions ?? []));
   const content = byOrder(extensions.flatMap((e) => e.layers ?? []));
   const panels = byOrder(extensions.flatMap((e) => e.panels ?? []));
+  const floats = byOrder(extensions.flatMap((e) => e.floats ?? []));
   const handles = extensions.flatMap((e) => e.handles ?? []);
+  const search = byOrder(extensions.flatMap((e) => e.search ?? []));
   uniqueIds('tool', tools);
   uniqueIds('action', actions);
   uniqueIds('layer content', content);
   uniqueIds('panel', panels);
+  uniqueIds('float', floats);
+  uniqueIds('search provider', search);
   uniqueIds(
     'handle',
     handles.map((h) => ({ id: h.name })),
@@ -222,7 +238,9 @@ export function resolveExtensions(extensions: readonly EditorExtension[]): Resol
       CANVAS_LAYERS.map((layer) => [layer, content.filter((c) => c.layer === layer)]),
     ) as Record<CanvasLayer, LayerContent[]>,
     panels,
+    floats,
     handles: new Map(handles.map((h) => [h.name, h])),
+    search,
     tool: (id) => toolById.get(id) ?? fallback,
     shortcuts: { tools: shortcutMap(tools, taken), actions: shortcutMap(actions, taken) },
   };

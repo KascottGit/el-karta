@@ -1,8 +1,9 @@
-import { generateProject } from '@el-karta/core';
+import { buildGraph, generateProject } from '@el-karta/core';
 import { describe, expect, it } from 'vitest';
+import { linkedOf } from '@/features/linked/use-linked';
 import { fastest } from '../fastest';
 import { floorMeshes } from './floor-meshes';
-import { highlightGeometry } from './highlight';
+import { highlightGeometry, linkHighlights } from './highlight';
 
 describe('3D mesh performance', () => {
   // Measured at about 80 ms for the ten floors (30,480 wall triangles), validation included.
@@ -42,5 +43,32 @@ describe('3D mesh performance', () => {
     );
     expect(elapsed).toBeLessThan(16);
     expect(count).toBe(selection.length + devices.length);
+  });
+
+  // Measured at about 20 ms for 7,260 devices on ten floors.
+  it('highlights the main panel’s linked set on every floor within 50 ms', () => {
+    const model = generateProject('large');
+    const main = Object.values(model.floors)
+      .flatMap((f) => Object.values(f.data.devices))
+      .find((d) => d.type === 'main_panel')!;
+    const { byFloor } = linkedOf(model, buildGraph(model), main.id)!;
+    const meshes = new Map([...byFloor.keys()].map((id) => [id, floorMeshes(model.floors[id]!)]));
+    let count = 0;
+    const elapsed = fastest(
+      3,
+      () => byFloor,
+      (floors) => {
+        count = 0;
+        for (const [floorId, links] of floors) {
+          for (const h of linkHighlights(meshes.get(floorId)!, links)) {
+            count += h.ids.length;
+            h.geometry.dispose();
+          }
+        }
+      },
+    );
+    expect(byFloor.size).toBeGreaterThan(1);
+    expect(count).toBeGreaterThan(100);
+    expect(elapsed).toBeLessThan(50);
   });
 });

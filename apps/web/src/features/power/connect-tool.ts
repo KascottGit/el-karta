@@ -21,7 +21,7 @@ import type { CanvasContext, Tool } from '@/features/floorplan/canvas/extension'
 import type { SelectionItem } from '@/features/floorplan/canvas/selection';
 import { DEFAULT_TOOL, editorStore } from '@/features/floorplan/editor-store';
 import { deviceMarks } from '@/features/devices/device-marks';
-import { openBreaker } from './breaker-view-store';
+import { openChild } from '@/features/containers/open-child-store';
 import { hasPowerPort } from './feeding';
 import {
   CONNECT_TOOL,
@@ -119,7 +119,7 @@ export function finishConnect(ctx: CanvasContext) {
   if (!model || !found) return;
   const panel = panelOf(model, found.device.id);
   const selection: SelectionItem[] = [{ collection: 'devices', id: (panel ?? found.device).id }];
-  if (panel) openBreaker(panel.id, found.device.id);
+  if (panel) openChild(panel.id, found.device.id);
   if (found.floor.id === editor.floorId) editor.select(selection);
   else ctx.openFloor(found.floor.id, selection);
 }

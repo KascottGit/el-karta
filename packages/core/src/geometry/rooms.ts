@@ -1,4 +1,4 @@
-import type { FloorData, Id, Pt, Wall } from '../schemas/index.ts';
+import type { Device, FloorData, Id, Pt, Wall } from '../schemas/index.ts';
 import { wallFacePoint, wallLength } from './placement.ts';
 import { pointInPolygon, polygonProblem, signedArea } from './polygon.ts';
 
@@ -66,3 +66,7 @@ export function roomsBesideWall(
   }
   return found;
 }
+
+/** The room a device belongs to: the one it was placed in, or the room of its ceiling. */
+export const deviceRoomId = (device: Pick<Device, 'roomId' | 'placement'>): Id | undefined =>
+  device.roomId ?? (device.placement.kind === 'ceiling' ? device.placement.roomId : undefined);

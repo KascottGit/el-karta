@@ -91,6 +91,16 @@ export function EditorWorkspace({
             style={{ background: canvasBackground }}
           >
             <FloorCanvas ctx={ctx} registry={registry} stageRef={stageRef} />
+            {registry.floats.length > 0 && (
+              <div
+                data-testid="canvas-floats"
+                className="pointer-events-none absolute top-14 left-2 z-10 flex max-w-[45%] flex-wrap gap-2 *:pointer-events-auto"
+              >
+                {registry.floats.map(({ id, Component }) => (
+                  <Component key={id} ctx={ctx} />
+                ))}
+              </div>
+            )}
           </div>
         )}
         {mode !== '2d' && (

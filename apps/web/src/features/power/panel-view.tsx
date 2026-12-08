@@ -6,8 +6,8 @@ import {
   panelContainers,
   renumberBreakers,
 } from '@el-karta/plugin-power';
-import { Zap } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { ListOrdered, Zap } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
 import { Button } from '@/ui/button';
@@ -17,7 +17,11 @@ import { useEditorStore } from '@/features/floorplan/editor-store';
 import { SlotContainer } from '@/features/containers/slot-container';
 import { breakerLine } from './breaker-label';
 import { BreakerPanel } from './breaker-panel';
-import { closeBreaker, openBreaker, useBreakerView } from './breaker-view-store';
+import { closeChild, useOpenChild } from '@/features/containers/open-child-store';
+import { CircuitListSheet } from '@/features/list/circuit-list-sheet';
+import { focusDevice } from '@/features/linked/focus-device';
+import { LinkMark } from '@/features/linked/link-mark';
+import { useLinkRoles } from '@/features/linked/use-link-roles';
 import { selectedPanel, selectedPower } from './power-edits';
 
 const newUuid = () => crypto.randomUUID();
@@ -33,23 +37,25 @@ export function PanelView({ ctx }: { ctx: CanvasContext }) {
     () => selectedPanel(data ? selectedPower(data, selection) : []),
     [data, selection],
   );
-  return panel ? <PanelBreakers key={panel.id} panel={panel} /> : null;
+  return panel ? <PanelBreakers key={panel.id} panel={panel} ctx={ctx} /> : null;
 }
 
-function PanelBreakers({ panel }: { panel: Device }) {
+function PanelBreakers({ panel, ctx }: { panel: Device; ctx: CanvasContext }) {
   const { t } = useTranslation();
+  const roles = useLinkRoles();
   const model = useModelStore((s) => s.model);
-  const open = useBreakerView((s) => (s.open?.panelId === panel.id ? s.open.breakerId : null));
+  const [listOpen, setListOpen] = useState(false);
+  const open = useOpenChild((s) => (s.open?.containerId === panel.id ? s.open.childId : null));
   const def = panelContainers.find((c) => c.deviceType === panel.type);
   const breakers = useMemo(() => (model ? breakersOf(model, panel.id) : []), [model, panel.id]);
   const shown = open !== null && breakers.some((b) => b.id === open) ? open : null;
   // Forget a breaker that went away, so it does not reopen if an undo or redo brings it back.
   useEffect(() => {
-    if (open !== null && shown === null) closeBreaker();
+    if (open !== null && shown === null) closeChild();
   }, [open, shown]);
   if (!model || !def) return null;
   if (shown !== null) {
-    return <BreakerPanel panelId={panel.id} breakerId={shown} onBack={closeBreaker} />;
+    return <BreakerPanel panelId={panel.id} breakerId={shown} onBack={closeChild} />;
   }
   const apply = modelStore.getState().apply;
   return (
@@ -62,10 +68,14 @@ function PanelBreakers({ panel }: { panel: Device }) {
         container={panel}
         def={def}
         items={breakers}
-        renderItem={(breaker) => breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
+        renderItem={(breaker) => (
+          <LinkMark role={roles.get(breaker.id)}>
+            {breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
+          </LinkMark>
+        )}
         emptyLabel={(slot) => t('power.breaker.empty', { n: slot + 1 })}
         onOpen={(breaker) => {
-          openBreaker(panel.id, breaker.id);
+          focusDevice(ctx, model, breaker.id);
         }}
         addLabel={t('power.breaker.add')}
         onAdd={() => {
@@ -84,6 +94,18 @@ function PanelBreakers({ panel }: { panel: Device }) {
           {t('power.breaker.renumber')}
         </Button>
       )}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() => {
+          setListOpen(true);
+        }}
+      >
+        <ListOrdered aria-hidden />
+        {t('list.open')}
+      </Button>
+      <CircuitListSheet panel={panel} ctx={ctx} open={listOpen} onOpenChange={setListOpen} />
     </PanelSection>
   );
 }

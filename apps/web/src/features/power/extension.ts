@@ -13,6 +13,7 @@ import { PowerPreview } from './power-preview';
 import { selectedPanel, selectedPower } from './power-edits';
 import { PowerPropsPanel, PowerToolPanel } from './power-panels';
 import { powerTool } from './power-tool';
+import { breakerSearch } from './search';
 
 const hasPowerSelected = (editor: EditorState, model: ModelState) => {
   const data = editor.floorId ? model.model?.floors[editor.floorId]?.data : undefined;
@@ -32,6 +33,7 @@ const hasPanelSelected = (editor: EditorState, model: ModelState) => {
 export const powerExtension: EditorExtension = {
   id: 'power',
   tools: [powerTool, connectTool],
+  search: [breakerSearch],
   actions: [
     {
       id: 'power-tree',

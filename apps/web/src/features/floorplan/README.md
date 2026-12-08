@@ -36,7 +36,7 @@ export const wallsExtension: EditorExtension = {
 export const extensions = [baseExtension, areasExtension, wallsExtension];
 ```
 
-Ids must be unique across extensions (tools, actions, handles, panels, layer content), and so must shortcuts. `resolveExtensions` throws on a clash.
+`floats` are small DOM controls over the top left of the 2D canvas, ordered like panels (a chip, a status pill); they never resize the canvas. Ids must be unique across extensions (tools, actions, handles, panels, floats, layer content), and so must shortcuts. `resolveExtensions` throws on a clash.
 
 ### Tools
 
