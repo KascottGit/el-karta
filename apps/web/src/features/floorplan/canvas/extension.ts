@@ -49,6 +49,8 @@ export interface CanvasPointer {
   modKey: boolean;
   /** The press started on a handle. Its drag goes to the handle; a tap still reaches the tool. */
   onHandle: boolean;
+  /** Set on `onDragStart`'s pointers when the drag follows a long press the tool took. */
+  afterLongPress?: true;
 }
 
 /**
@@ -91,6 +93,12 @@ export interface Tool {
   onTap?(p: CanvasPointer, ctx: CanvasContext): void;
   /** Replaces the second `onTap` of a double click or double tap; falls back to `onTap`. */
   onDoubleTap?(p: CanvasPointer, ctx: CanvasContext): void;
+  /**
+   * A finger held still for `LONG_PRESS_MS` (touch only). Return true to take it: the device
+   * vibrates, no tap follows, and a drag from the press calls `onDragStart` with
+   * `afterLongPress` (even from a handle). Return false to leave the press as a tap, drag or pan.
+   */
+  onLongPress?(p: CanvasPointer, ctx: CanvasContext): boolean;
   onDragStart?(start: CanvasPointer, p: CanvasPointer, ctx: CanvasContext): boolean;
   onDrag?(p: CanvasPointer, ctx: CanvasContext): void;
   onDragEnd?(p: CanvasPointer, ctx: CanvasContext): void;

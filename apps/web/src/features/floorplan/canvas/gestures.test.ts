@@ -1,17 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LONG_PRESS_MS } from '@/ui/use-long-press';
 import { createGestureController, type GestureHandlers, type PointerInput } from './gestures';
 import { pointerFixtures } from './pointer-fixtures';
 
 const { mouse, touch, wait } = pointerFixtures();
 
-function setup(options: { toolDrags?: boolean } = {}) {
+function setup(options: { toolDrags?: boolean; takesLongPress?: boolean } = {}) {
   const calls: string[] = [];
   const handlers: GestureHandlers = {
     hover: (p) => calls.push(`hover ${p.x},${p.y}`),
     tap: (p) => calls.push(`tap ${p.x},${p.y}`),
     doubleTap: (p) => calls.push(`doubleTap ${p.x},${p.y}`),
-    dragStart: vi.fn((start: PointerInput, p: PointerInput) => {
-      calls.push(`dragStart ${start.x},${start.y}→${p.x},${p.y}`);
+    longPress: (p) => {
+      calls.push(`longPress ${p.x},${p.y}`);
+      return options.takesLongPress ?? false;
+    },
+    dragStart: vi.fn((start: PointerInput, p: PointerInput, afterLongPress: boolean) => {
+      calls.push(
+        `dragStart ${start.x},${start.y}→${p.x},${p.y}${afterLongPress ? ' after long press' : ''}`,
+      );
       return options.toolDrags ?? false;
     }),
     drag: (p) => calls.push(`drag ${p.x},${p.y}`),
@@ -142,5 +149,97 @@ describe('gesture controller', () => {
     gestures.cancel(mouse(10, 0));
     expect(calls).toEqual(['dragStart 0,0→10,0', 'drag 10,0', 'dragCancel']);
     expect(gestures.mode).toBe('idle');
+  });
+
+  describe('long press', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('fires for a finger held still, and a taken press then ends without a tap', () => {
+      const { calls, gestures } = setup({ takesLongPress: true });
+      gestures.down(touch(1, 10, 10));
+      gestures.move(touch(1, 13, 12));
+      vi.advanceTimersByTime(LONG_PRESS_MS - 1);
+      expect(calls).toEqual([]);
+      vi.advanceTimersByTime(1);
+      gestures.up(touch(1, 13, 12));
+      expect(calls).toEqual(['longPress 10,10']);
+      expect(gestures.mode).toBe('idle');
+    });
+
+    it('leaves a press the handler does not take as a tap', () => {
+      const { calls, gestures } = setup();
+      gestures.down(touch(1, 10, 10));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      gestures.up(touch(1, 10, 10));
+      expect(calls).toEqual(['longPress 10,10', 'tap 10,10']);
+    });
+
+    it('gives the drag after a taken long press to dragStart, marked as such', () => {
+      const { calls, gestures } = setup({ takesLongPress: true, toolDrags: true });
+      gestures.down(touch(1, 0, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      gestures.move(touch(1, 30, 0));
+      gestures.up(touch(1, 30, 0));
+      expect(calls).toEqual([
+        'longPress 0,0',
+        'dragStart 0,0→30,0 after long press',
+        'drag 30,0',
+        'dragEnd 30,0',
+      ]);
+    });
+
+    it('pans after a taken long press when the drag is not taken', () => {
+      const { calls, gestures } = setup({ takesLongPress: true });
+      gestures.down(touch(1, 0, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      gestures.move(touch(1, 30, 0));
+      expect(calls).toEqual(['longPress 0,0', 'dragStart 0,0→30,0 after long press', 'pan 30,0']);
+    });
+
+    it('never fires once the finger moved before the delay: it pans', () => {
+      const { calls, gestures } = setup({ takesLongPress: true });
+      gestures.down(touch(1, 0, 0));
+      gestures.move(touch(1, 20, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+      gestures.move(touch(1, 25, 0));
+      gestures.up(touch(1, 25, 0));
+      expect(calls).toEqual(['dragStart 0,0→20,0', 'pan 20,0', 'pan 5,0']);
+    });
+
+    it('is cancelled by a second finger, which pinches', () => {
+      const { calls, gestures } = setup({ takesLongPress: true });
+      gestures.down(touch(1, 0, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS / 2);
+      gestures.down(touch(2, 100, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS * 2);
+      gestures.move(touch(2, 120, 0));
+      expect(calls).toEqual(['pinch 0,100→0,120 0,0']);
+      expect(gestures.mode).toBe('pinch');
+    });
+
+    it('turns into a pinch when a second finger lands after it', () => {
+      const { calls, gestures } = setup({ takesLongPress: true, toolDrags: true });
+      gestures.down(touch(1, 0, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      gestures.down(touch(2, 100, 0));
+      gestures.move(touch(2, 120, 0));
+      expect(calls).toEqual(['longPress 0,0', 'pinch 0,100→0,120 0,0']);
+    });
+
+    it('never fires for a mouse, nor after the press ended', () => {
+      const { calls, gestures } = setup({ takesLongPress: true });
+      gestures.down(mouse(0, 0));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      gestures.up(mouse(0, 0));
+      gestures.down(touch(1, 50, 50));
+      gestures.up(touch(1, 50, 50));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      expect(calls).toEqual(['tap 0,0', 'tap 50,50']);
+    });
   });
 });

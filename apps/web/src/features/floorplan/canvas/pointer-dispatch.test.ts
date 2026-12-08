@@ -1,5 +1,6 @@
 import { Circle } from 'lucide-react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LONG_PRESS_MS } from '@/ui/use-long-press';
 import { DEFAULT_TOOL, editorStore } from '../editor-store';
 import {
   resolveExtensions,
@@ -37,8 +38,25 @@ const tool = (id: string, drags: boolean): Tool => ({
   onLeave: () => calls.push(`${id} leave`),
 });
 
+/** Takes long presses and the drags after them, and pans on any other drag. */
+const pressTool: Tool = {
+  ...tool('press', false),
+  onLongPress: (p) => {
+    calls.push(`press long ${at(p)}${p.onHandle ? ' on handle' : ''}`);
+    return true;
+  },
+  onDragStart: (start, p) => {
+    calls.push(`press start ${at(start)}→${at(p)}${p.afterLongPress ? ' after long press' : ''}`);
+    return p.afterLongPress === true;
+  },
+};
+
 const registry = resolveExtensions([
-  { id: 'test', tools: [tool(DEFAULT_TOOL, false), tool('draw', true)], handles: [vertex] },
+  {
+    id: 'test',
+    tools: [tool(DEFAULT_TOOL, false), tool('draw', true), pressTool],
+    handles: [vertex],
+  },
 ]);
 const ctx: CanvasContext = {
   floorId: crypto.randomUUID(),
@@ -54,6 +72,7 @@ function setup() {
   const dispatch = createPointerDispatch({
     registry,
     ctx,
+    haptic: () => calls.push('vibrate'),
     handleAt: (screen, kind) => {
       lookups.push(kind);
       const reach = kind === 'touch' ? 22 : 10;
@@ -187,5 +206,48 @@ describe('pointer dispatch', () => {
     dispatch.leave(mouse(-1, 50, { buttons: 0 }));
     dispatch.leave(touch(3, -1, 50));
     expect(calls).toEqual(['draw drag 60,50', 'draw cancel', 'draw leave']);
+  });
+
+  describe('long press', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('goes to the tool, vibrates when taken, and the drag after it goes to the tool even from a handle', () => {
+      const { dispatch, touch } = setup();
+      editorStore.getState().setTool('press');
+      dispatch.down(touch(1, 5, 5));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      dispatch.move(touch(1, 40, 5));
+      dispatch.up(touch(1, 40, 5));
+      expect(calls).toEqual([
+        'press long 5,5 on handle',
+        'vibrate',
+        'press start 5,5→40,5 after long press',
+        'press drag 40,5',
+        'press end 40,5',
+      ]);
+    });
+
+    it('leaves the press alone for a tool without onLongPress', () => {
+      const { dispatch, touch } = setup();
+      dispatch.down(touch(1, 100, 100));
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      dispatch.up(touch(1, 100, 100));
+      expect(calls).toEqual(['select tap 100,100']);
+    });
+
+    it('does not mark a drag without a long press', () => {
+      const { dispatch, touch } = setup();
+      editorStore.getState().setTool('press');
+      dispatch.down(touch(1, 100, 100));
+      dispatch.move(touch(1, 140, 100));
+      dispatch.up(touch(1, 140, 100));
+      expect(calls).toEqual(['press start 100,100→140,100']);
+      expect(editorStore.getState().viewport.x).toBe(40);
+    });
   });
 });

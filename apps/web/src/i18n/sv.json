@@ -908,7 +908,12 @@
     "import": {}
   },
   "bulk": {
-    "select": {},
+    "select": {
+      "count_one": "{{count}} markerad",
+      "count_other": "{{count}} markerade",
+      "hint": "Håll in för att markera flera.",
+      "keys": "Dra en ruta för att markera, med Skift lägger du till."
+    },
     "naming": {},
     "array": {},
     "clipboard": {}

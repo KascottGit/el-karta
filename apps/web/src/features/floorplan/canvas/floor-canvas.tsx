@@ -19,6 +19,7 @@ const KONVA_LAYERS: readonly (readonly CanvasLayer[])[] = [
 
 const WHEEL_ZOOM_SPEED = 0.0015;
 const PINCH_WHEEL_ZOOM_SPEED = 0.01;
+const LONG_PRESS_VIBRATE_MS = 15;
 const LINE_HEIGHT_PX = 16;
 
 /**
@@ -102,6 +103,10 @@ export const FloorCanvas = memo(function FloorCanvas({
       registry,
       ctx,
       handleAt: (screen, kind) => handleAt(stage, screen, kind, registry),
+      haptic: () => {
+        // Missing in iOS Safari and desktop browsers.
+        if ('vibrate' in navigator) navigator.vibrate(LONG_PRESS_VIBRATE_MS);
+      },
     });
 
     const updateCursor = () => {
