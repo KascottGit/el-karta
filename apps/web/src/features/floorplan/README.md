@@ -18,7 +18,7 @@ The view mode (`view-mode.ts`, `?view=2d|3d|split`) shows the Konva canvas, the 
 
 ## Adding a feature
 
-Each feature lives in its own folder (`walls/`, `areas/`, `openings/`, …) and exports one `EditorExtension` (`canvas/extension.ts`). Register it with one line in `extensions.ts`. `canvas/` holds only infrastructure and the select tool, so a feature never needs to change it. `walls/` and `areas/` are working examples.
+Each feature lives in its own folder (`walls/`, `areas/`, `openings/`, …) and exports one `EditorExtension` (`canvas/extension.ts`). Register it with one line in `extensions.ts`. `canvas/` holds only infrastructure and the select tool, so a feature never needs to change it. (The select tool's box reads devices' marks from `features/devices/device-marks.ts`; when a second feature needs box-selectable marks, this becomes an `EditorExtension` registration.) `walls/` and `areas/` are working examples.
 
 ```ts
 // walls/extension.ts

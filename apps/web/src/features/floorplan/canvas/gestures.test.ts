@@ -171,6 +171,15 @@ describe('gesture controller', () => {
       expect(gestures.mode).toBe('idle');
     });
 
+    it('never fires after the browser cancels the press', () => {
+      const { calls, gestures } = setup({ takesLongPress: true });
+      gestures.down(touch(1, 10, 10));
+      gestures.cancel(touch(1, 10, 10));
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(LONG_PRESS_MS);
+      expect(calls).toEqual([]);
+    });
+
     it('leaves a press the handler does not take as a tap', () => {
       const { calls, gestures } = setup();
       gestures.down(touch(1, 10, 10));

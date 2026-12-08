@@ -227,8 +227,10 @@ export function createGestureController(handlers: GestureHandlers) {
     cancel(p: PointerInput) {
       touches.delete(p.id);
       if (mode.kind === 'drag' && p.id === mode.owner) handlers.dragCancel();
-      if (mode.kind === 'pinch' ? touches.size === 0 : 'owner' in mode && mode.owner === p.id)
+      if (mode.kind === 'pinch' ? touches.size === 0 : 'owner' in mode && mode.owner === p.id) {
+        stopLongPress();
         mode = { kind: 'idle' };
+      }
     },
   };
 }
