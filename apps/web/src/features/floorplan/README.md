@@ -52,6 +52,8 @@ Preview state:
 
 - A polyline or polygon in progress goes in `editorStore` (`setDrawing({ points, hover })`) and is drawn from a layer on `overlays`. Tool switch, floor switch and Escape clear it. A tool may commit the points in `onDeactivate` instead of discarding them, as the wall tool does on Escape, tool switch and floor switch (it remembers the floor it started on, because a floor switch calls `onDeactivate` with the new floor's context). The room and zone tools do the same with a polygon of three or more corners that passes `polygonProblem`; any other unfinished polygon is dropped, with a notice saying why.
 - Any other preview (a snap marker, the wall and offset an opening would land on) goes in a small store in your feature folder, reset in `onDeactivate` and `onLeave`.
+- Why a tap did nothing goes over the canvas with `CanvasNotice` (`canvas/canvas-notice.tsx`), drawn from a layer on `overlays`, never in the flow around it; the areas and the power connect tool use it.
+- A tool that must outlast a floor switch (the power connect tool) keeps its state in its own store and clears it when another tool takes over (an `editorStore` subscription on `tool`), not in `onDeactivate`, which a floor switch also calls.
 
 Escape first cancels a drag in progress. If `onKeyDown` does not handle it, it then clears the drawing, then the selection, then returns to the select tool.
 
@@ -105,7 +107,7 @@ A drag that starts on a handle goes to that handle, whichever tool is active. It
 
 ### Layer content
 
-`CANVAS_LAYERS` sets the drawing order: `background`, `grid`, `areas`, `walls`, `openings`, `overlays`. A `LayerContent` component renders Konva nodes in world coordinates (metres, y down) and gets `ctx` (floor id, `itemAt`, `pxToWorld`, `zoomToFit`). The optional `bounds(floor)` adds to zoom to fit.
+`CANVAS_LAYERS` sets the drawing order: `background`, `grid`, `areas`, `walls`, `openings`, `overlays`. A `LayerContent` component renders Konva nodes in world coordinates (metres, y down) and gets `ctx` (floor id, `itemAt`, `pxToWorld`, `zoomToFit`, and `openFloor(floorId, selection)`, which opens another floor with something selected there, as the floor switcher does). The optional `bounds(floor)` adds to zoom to fit.
 
 - **Culling:** read `useRenderWindow()` and filter with `createCuller(boundsFn)` (`canvas/culling.ts`). The window is larger than the view and changes rarely, and it is deferred, so panning neither re-renders React nor stalls when new shapes come into view. The culler returns the same array while the same items are visible, so a window change that shows nothing new changes nothing downstream.
 - **Rendering many items:** memoize per-item shape components (`memo`), and build the layer's element list in one `useMemo` over the culled items, as `walls/walls-layer.tsx` does. A render window change first re-renders the layer with the old (deferred) window; the memoized list makes that render free. Keep per-pointer-move state out of the model layers: hide the dragged item there while the drag lasts and draw its preview on `overlays`, as walls (`moving`), openings (`dragged`) and areas (`ReshapedArea` in `areas/area-overlays.tsx`) do, so a drag redraws only the overlays.
