@@ -25,3 +25,19 @@ Deleting a panel from its side panel asks first and says how many breakers go wi
 - `connect-tool.ts` and `connect-store.ts`: one tool for `{ source, kind }`, started from a breaker ("Lägg till enheter", `circuit`) or a switch ("Välj lampor", `control`), or from the toolbar ("Koppla"), where the first tap on a switch or junction box picks the source. Each tap on a device is one `toggleMember` edit: it joins the source, leaves it on a second tap, or moves here from another breaker (never two sources). Devices that cannot join do not change and a `CanvasNotice` says why (`power.connect.refusals.*`: no `power-in` or `control-in`, the source itself, a main panel, a panel fed from its own breaker or from a breaker below it). The source survives floor switches and is dropped when another tool takes over. "Klar" or Escape ends it and selects the source on its floor: a switch, or a breaker's panel with the breaker open.
 - `connect-overlay.tsx`: while the tool is active, the source's members on this floor are ringed in `device.member` (`MEMBER_TONE`) and the source in the selection colour. Nothing is drawn between them: the route is unknown (principle 9).
 - `connect-panels.tsx`: the tool's panel (source, count, the members on every floor, "Klar"), and "Styr" on a switch (with "Välj lampor") and "Styrs av" on a light. `device-list.tsx` lists connected devices with floor and room, also for a breaker's "Matar".
+
+## Hierarchy tree (T5)
+
+`panel-tree.tsx`, `panel-tree-store.ts`: "Centraler" in "Mer" (shortcut `c`) lists every panel as a tree from `panelTree(model)` (`panelRows` flattens it): main panels at the root, a sub-panel under the panel whose breaker feeds it ("Matas från C-F2"), unfed sub-panels under "Utan matning", each with floor and breaker count. Tapping a row closes the tree and calls `openFloor(floorId, [panel])`. The tree closes on any selection change. It is UI state only (never saved or undone).
+
+## Validation in the editor
+
+`plugin-power`'s `validatePower` runs through `features/floorplan/validation/project-issues.ts` (once per model, memoised, filtered by floor). Codes and rules are in `packages/plugin-power/README.md`; the selected device's panel lists its issues under "Att kontrollera".
+
+## Known limits
+
+- The Delete key and multi-selection delete do not ask (see above); one undo restores everything.
+- Power issues are not tinted in the 3D view yet; they show in the issue lists and as 2D markers.
+- Nothing is drawn between connected devices: there is no route (principle 9). Members are shown by highlighting while the connect tool runs; linked highlighting across views is M6.
+- `editorStore.openFloor(floorId, selection)` ignores `selection` when `floorId` is already open, so a tree row on the open floor closes the tree but selects nothing.
+- Breakers are not selected on the plan (they have no marker); they are opened from their panel's list.
