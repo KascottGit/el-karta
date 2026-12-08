@@ -5,6 +5,9 @@ import { ConnectOverlay } from './connect-overlay';
 import { ConnectToolPanel } from './connect-panels';
 import { CONNECT_TOOL } from './connect-store';
 import { connectTool } from './connect-tool';
+import { Network } from 'lucide-react';
+import { PanelTreePanel } from './panel-tree';
+import { panelTreeStore, setPanelTreeOpen } from './panel-tree-store';
 import { PanelView } from './panel-view';
 import { PowerPreview } from './power-preview';
 import { selectedPanel, selectedPower } from './power-edits';
@@ -29,11 +32,29 @@ const hasPanelSelected = (editor: EditorState, model: ModelState) => {
 export const powerExtension: EditorExtension = {
   id: 'power',
   tools: [powerTool, connectTool],
+  actions: [
+    {
+      id: 'power-tree',
+      label: 'power.tree.action',
+      icon: Network,
+      order: 60,
+      shortcut: 'c',
+      run: () => {
+        setPanelTreeOpen(true);
+      },
+    },
+  ],
   layers: [
     { id: 'power-preview', layer: 'overlays', order: 7, Component: PowerPreview },
     { id: 'power-connect', layer: 'overlays', order: 8, Component: ConnectOverlay },
   ],
   panels: [
+    {
+      id: 'power-tree',
+      order: 30,
+      visible: () => panelTreeStore.getState().open,
+      Component: PanelTreePanel,
+    },
     {
       id: 'power-connect',
       order: 35,
