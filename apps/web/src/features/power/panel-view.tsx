@@ -17,7 +17,10 @@ import { useEditorStore } from '@/features/floorplan/editor-store';
 import { SlotContainer } from '@/features/containers/slot-container';
 import { breakerLine } from './breaker-label';
 import { BreakerPanel } from './breaker-panel';
-import { closeChild, openChild, useOpenChild } from '@/features/containers/open-child-store';
+import { closeChild, useOpenChild } from '@/features/containers/open-child-store';
+import { focusDevice } from '@/features/linked/focus-device';
+import { LinkMark } from '@/features/linked/link-mark';
+import { useLinkRoles } from '@/features/linked/use-link-roles';
 import { selectedPanel, selectedPower } from './power-edits';
 
 const newUuid = () => crypto.randomUUID();
@@ -33,11 +36,12 @@ export function PanelView({ ctx }: { ctx: CanvasContext }) {
     () => selectedPanel(data ? selectedPower(data, selection) : []),
     [data, selection],
   );
-  return panel ? <PanelBreakers key={panel.id} panel={panel} /> : null;
+  return panel ? <PanelBreakers key={panel.id} panel={panel} ctx={ctx} /> : null;
 }
 
-function PanelBreakers({ panel }: { panel: Device }) {
+function PanelBreakers({ panel, ctx }: { panel: Device; ctx: CanvasContext }) {
   const { t } = useTranslation();
+  const roles = useLinkRoles();
   const model = useModelStore((s) => s.model);
   const open = useOpenChild((s) => (s.open?.containerId === panel.id ? s.open.childId : null));
   const def = panelContainers.find((c) => c.deviceType === panel.type);
@@ -62,10 +66,14 @@ function PanelBreakers({ panel }: { panel: Device }) {
         container={panel}
         def={def}
         items={breakers}
-        renderItem={(breaker) => breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
+        renderItem={(breaker) => (
+          <LinkMark role={roles.get(breaker.id)}>
+            {breakerLine(breaker, t, loadsOf(model, breaker.id).length)}
+          </LinkMark>
+        )}
         emptyLabel={(slot) => t('power.breaker.empty', { n: slot + 1 })}
         onOpen={(breaker) => {
-          openChild(panel.id, breaker.id);
+          focusDevice(ctx, model, breaker.id);
         }}
         addLabel={t('power.breaker.add')}
         onAdd={() => {

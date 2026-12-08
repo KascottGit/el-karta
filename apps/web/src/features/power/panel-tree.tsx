@@ -10,6 +10,10 @@ import { cn } from '@/ui/utils';
 import { joinSummary } from '@/features/floorplan/fields/summary';
 import { deviceTypeName } from '@/features/devices/type-name';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
+import { focusDevice } from '@/features/linked/focus-device';
+import { LinkMark } from '@/features/linked/link-mark';
+import { useLinkRoles } from '@/features/linked/use-link-roles';
+import type { LinkRole } from '@/features/linked/use-linked';
 import { panelRows, setPanelTreeOpen, type PanelRow } from './panel-tree-store';
 
 const nameOf = (device: Device) => device.label || deviceTypeName(device);
@@ -17,11 +21,13 @@ const nameOf = (device: Device) => device.label || deviceTypeName(device);
 function Row({
   row,
   floorName,
+  role,
   t,
   onOpen,
 }: {
   row: PanelRow;
   floorName: string;
+  role: LinkRole | undefined;
   t: TFunction;
   onOpen: (row: PanelRow) => void;
 }) {
@@ -39,14 +45,18 @@ function Row({
           'hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
         )}
       >
-        <span className="truncate text-sm font-medium">{nameOf(panel)}</span>
-        <span className="truncate text-[13px] text-muted-foreground tabular-nums">
-          {joinSummary([
-            floorName,
-            t('power.breaker.count', { count: breakerCount }),
-            feeder?.label && t('power.tree.fedBy', { breaker: feeder.label }),
-          ])}
-        </span>
+        <LinkMark role={role}>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-sm font-medium">{nameOf(panel)}</span>
+            <span className="truncate text-[13px] text-muted-foreground tabular-nums">
+              {joinSummary([
+                floorName,
+                t('power.breaker.count', { count: breakerCount }),
+                feeder?.label && t('power.tree.fedBy', { breaker: feeder.label }),
+              ])}
+            </span>
+          </span>
+        </LinkMark>
       </button>
     </li>
   );
@@ -56,10 +66,11 @@ function Row({
 export function PanelTreePanel({ ctx }: { ctx: CanvasContext }) {
   const { t } = useTranslation();
   const model = useModelStore((s) => s.model);
+  const roles = useLinkRoles();
   const rows = useMemo(() => (model ? panelRows(model) : { tree: [], unfed: [] }), [model]);
   const open = (row: PanelRow) => {
     setPanelTreeOpen(false);
-    ctx.openFloor(row.floorId, [{ collection: 'devices', id: row.panel.id }]);
+    if (model) focusDevice(ctx, model, row.panel.id);
   };
   const list = (items: readonly PanelRow[]) => (
     <ul className="flex flex-col">
@@ -68,6 +79,7 @@ export function PanelTreePanel({ ctx }: { ctx: CanvasContext }) {
           key={row.panel.id}
           row={row}
           floorName={model?.floors[row.floorId]?.name ?? ''}
+          role={roles.get(row.panel.id)}
           t={t}
           onOpen={open}
         />
