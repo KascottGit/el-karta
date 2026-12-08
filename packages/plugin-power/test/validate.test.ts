@@ -155,11 +155,10 @@ describe('power validation on the synthetic projects', () => {
     return counts;
   };
 
-  it('leaves only the uneven phase split on the medium project', () => {
-    const issues = validatePower(generateProject('medium'));
-    expect(issues.filter((i) => i.severity === 'error')).toEqual([]);
-    // Round-robin phases over mixed 10 A and 16 A breakers leave one panel uneven.
-    expect(count(issues)).toEqual({ 'power.phase-imbalance': 1 });
+  it('finds nothing on the medium and large projects', () => {
+    for (const size of ['medium', 'large'] as const) {
+      expect(count(validatePower(generateProject(size)))).toEqual({});
+    }
   });
 
   it('adds a small share of the 50 ms validation budget on the large project', () => {
