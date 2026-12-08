@@ -66,7 +66,7 @@ test('panning and zooming the busiest floor of the large synthetic project fit i
   const before = await readEditor(page);
 
   await page.mouse.move(right, center.y);
-  await page.mouse.down();
+  await page.mouse.down({ button: 'middle' });
   let x = right;
   const pan = await measure(page, async () => {
     for (let sweep = 0; sweep < SWEEPS; sweep++) {
@@ -79,7 +79,7 @@ test('panning and zooming the busiest floor of the large synthetic project fit i
       }
     }
   });
-  await page.mouse.up();
+  await page.mouse.up({ button: 'middle' });
   const crossings = await windowChanges();
   expect((await readEditor(page)).viewport).not.toEqual(before.viewport);
 

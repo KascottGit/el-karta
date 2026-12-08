@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { EXTENSION, EXTENSIONS, I18N, readEditor, worldToPage } from './app-modules';
 import { signIn } from './auth';
-import { touch } from './input';
+import { fingerHold } from './input';
 
 /** Opens a synthetic project in the editor and returns the plan-to-page conversion of its first view. */
 export async function openSynthetic(page: Page, size: 'small' | 'medium' | 'large', query = '') {
@@ -86,9 +86,7 @@ export async function longPress(page: Page, target: Locator) {
   const box = (await target.boundingBox())!;
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const cdp = await page.context().newCDPSession(page);
-  await touch(cdp, 'touchStart', [at]);
-  await page.waitForTimeout(650);
-  await touch(cdp, 'touchEnd', []);
+  await fingerHold(cdp, at);
   await cdp.detach();
 }
 

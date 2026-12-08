@@ -12,22 +12,25 @@ const setView = (update: (vp: Viewport) => Viewport) => {
 
 /**
  * Routes gestures to the view (pan, pinch), to a handle when a drag starts on one, or else to the
- * active tool. DOM-free apart from the `handleAt` lookup, so it is unit-tested directly.
+ * active tool, which also gets long presses and the drags that follow them. DOM-free apart from the `handleAt` lookup, so it is unit-tested directly.
  */
 export function createPointerDispatch({
   registry,
   ctx,
   handleAt,
+  haptic,
 }: {
   registry: ResolvedExtensions;
   ctx: CanvasContext;
   handleAt: (screen: Pt, kind: PointerKind) => HandleHit | null;
+  /** A short vibration when a tool takes a long press, where the device has one. */
+  haptic?: () => void;
 }) {
   const tool = () => registry.tool(editorStore.getState().tool);
   let pressed: HandleHit | null = null;
   let dragging: HandleHit | 'tool' | null = null;
 
-  const toCanvas = (p: PointerInput): CanvasPointer => ({
+  const toCanvas = (p: PointerInput, afterLongPress = false): CanvasPointer => ({
     world: screenToWorld(editorStore.getState().viewport, p),
     screen: { x: p.x, y: p.y },
     kind: p.kind,
@@ -35,6 +38,7 @@ export function createPointerDispatch({
     altKey: p.altKey,
     modKey: p.modKey,
     onHandle: pressed !== null,
+    ...(afterLongPress ? { afterLongPress: true as const } : {}),
   });
 
   const gestures = createGestureController({
@@ -45,13 +49,19 @@ export function createPointerDispatch({
       if (t.onDoubleTap) t.onDoubleTap(toCanvas(p), ctx);
       else t.onTap?.(toCanvas(p), ctx);
     },
-    dragStart: (start, p) => {
-      if (pressed) {
+    longPress: (start) => {
+      if (!tool().onLongPress?.(toCanvas(start), ctx)) return false;
+      haptic?.();
+      return true;
+    },
+    dragStart: (start, p, afterLongPress) => {
+      // A tool that took the long press gets the drag after it, even from a handle.
+      if (pressed && !afterLongPress) {
         dragging = pressed;
         pressed.handle.onDragStart?.(pressed.payload as never, toCanvas(start), toCanvas(p), ctx);
         return true;
       }
-      if (tool().onDragStart?.(toCanvas(start), toCanvas(p), ctx)) {
+      if (tool().onDragStart?.(toCanvas(start, afterLongPress), toCanvas(p, afterLongPress), ctx)) {
         dragging = 'tool';
         return true;
       }

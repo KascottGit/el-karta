@@ -131,9 +131,9 @@ test('after a pan, a click selects a wall where it is drawn now', async ({ page 
     box,
     async (from, to) => {
       await page.mouse.move(from.x, from.y);
-      await page.mouse.down();
+      await page.mouse.down({ button: 'middle' });
       await page.mouse.move(to.x, to.y, { steps: 6 });
-      await page.mouse.up();
+      await page.mouse.up({ button: 'middle' });
     },
     (at) => page.mouse.click(at.x, at.y),
   );

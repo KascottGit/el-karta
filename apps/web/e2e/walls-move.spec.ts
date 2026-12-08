@@ -106,7 +106,7 @@ async function expectMoved(page: Page, before: Record<string, Wall>, wall: Wall)
 }
 
 /**
- * Selects a room wall and drags it, then checks undo; drags it unselected, which pans; and drags
+ * Selects a room wall and drags it, then checks undo; pans from it unselected; and drags
  * it with the move-wall tool.
  */
 async function moveRoomWall(page: Page, input: Input, area: (box: DOMRectLike) => Area) {
@@ -122,12 +122,12 @@ async function moveRoomWall(page: Page, input: Input, area: (box: DOMRectLike) =
   await input.button('Ångra');
   expect((await readFloor(page)).walls).toEqual(before);
 
-  // Unselected, a drag on the wall pans the view and leaves the wall alone.
+  // Unselected, a pan that starts on the wall moves the view and leaves the wall alone.
   await page.keyboard.press('Escape');
   await expect.poll(() => readSelection(page)).toEqual([]);
   const viewBefore = (await readEditor(page)).viewport;
   const from = toPage(at);
-  await input.drag(from, { x: from.x + 30, y: from.y + 50 });
+  await input.pan(from, { x: from.x + 30, y: from.y + 50 });
   expect((await readFloor(page)).walls).toEqual(before);
   const viewAfter = (await readEditor(page)).viewport;
   expect(viewAfter.x - viewBefore.x).toBeCloseTo(30, 0);

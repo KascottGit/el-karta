@@ -16,7 +16,7 @@ The 2D editor (`apps/web/src/features/floorplan/`) is a Konva stage that feature
   Konva advises against more than a few layers, and every canvas is redrawn and composited on each pan. With this grouping, a hover preview redraws only the overlay canvas.
 
 - **Render window.** Panning sets the stage transform directly and never re-renders React. It redraws only the scene canvases; the hit graph is redrawn when something is next hit-tested. Layers cull against a render window: the view plus half a view on every side. The window only changes when the view leaves it, when the zoom changes by more than 1.5× or on zoom to fit. Layers read it through `useDeferredValue`, so mounting the shapes that come into view happens in an interruptible background render instead of one long frame.
-- **Input.** A custom gesture controller (`canvas/gestures.ts`) turns pointer events into hover, tap, double tap, drag, pan and pinch. `canvas/pointer-dispatch.ts` sends each gesture on:
+- **Input.** A custom gesture controller (`canvas/gestures.ts`) turns pointer events into hover, tap, double tap, long press, drag, pan and pinch. `canvas/pointer-dispatch.ts` sends each gesture on:
   - a drag that starts on a registered handle goes to that handle;
   - other gestures go to the active tool;
   - a drag the tool doesn't take pans the view.
@@ -44,7 +44,7 @@ The 2D editor (`apps/web/src/features/floorplan/`) is a Konva stage that feature
 
 `apps/web/e2e/canvas-perf.spec.ts` measures the busiest floor of the large synthetic project (110 walls, 64 openings, 48 rooms) in the dev build, which includes React's development overhead:
 
-- **Pan:** a mouse drag across six render windows, zoomed in.
+- **Pan:** a middle-button drag across six render windows, zoomed in.
 - **Zoom:** 40 wheel notches from there out to the whole floor and back.
 - **Commit:** pressing Enter to finish a 20-wall polyline.
 - **Tool previews:** hovering with every drawing tool, and dragging a wall corner, a room corner and an opening.
