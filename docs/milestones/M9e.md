@@ -1,6 +1,6 @@
 # M9e – Mobile-first UI redo, dark mode and better gizmos
 
-Status: **approved**; in progress. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9e/t<k>-<slug>` merge into it).
+Status: **implemented**; results below. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9e/t<k>-<slug>` merge into it).
 
 From PLAN.md: the app is clunky on a phone, and one bug makes editing there almost impossible. No data-model changes.
 
@@ -146,3 +146,18 @@ Done (review fixes included): one look per handle action (`ui/theme/handles.ts`)
 ## Order and parallelism
 
 One agent at a time (ADR 0005). Order: **T0 → T1 → T2 → T3 → T6 → T4 → T5.** T1 first because it is the bug; T5 last so it builds on the tokens and the new layout, and after the gizmo review with you.
+
+## Results
+
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` (1264 tests) and `pnpm build` pass. No schema, database, repository or auth change, so the Supabase suites were not needed.
+- e2e on the local stack (the full `playwright.config.ts`, with the container's own Chromium): 89 of 92 pass, including every spec that signs in and was not run during the tasks (`projects`, `tracing`, `background`, `facit-export`, `pages`, and `photos` apart from the one below). The 3 that fail (`ai-import` on a phone, twice, and the photo analysis in `photos`) fail here because the local `ai-pass` function cannot start: its Deno runtime inside Docker cannot fetch `@anthropic-ai/sdk` through this environment's TLS proxy. CI runs them with the stack and the fake provider.
+- "Viewport holds still" is asserted by `expectStableViewport` in `layout.spec.ts` (unsaved → saving → saved → failed on a phone) and in the phone-layout and panel specs.
+- Still to check by hand on an iPhone (the "done when"): tracing a room, adding a door and placing an outlet one-handed, and changing a wall's thickness and a window's width with the gizmos in 2D and 3D on the first try.
+
+## Follow-ups (known, not in this milestone)
+
+- Ctrl/Cmd and Shift on the 3D move arrows still follow the 3D wall mode (the 3D gizmo has no body press).
+- Four legacy light colours (ceiling light, warning, zone outline, grid line) are below 3:1; listed as exceptions in `tokens.test.ts`.
+- Move `Field`, `inputClass` and `SelectField` to `ui/`; a shared `IconTile`.
+- "Last changed" on project cards needs `updated_at` from `listProjects`.
+- Plan dimming in dark mode is unit-tested only (no plan image in the synthetic projects).
