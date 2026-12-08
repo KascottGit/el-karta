@@ -1,9 +1,10 @@
 import type { FloorCollection, Id } from '@el-karta/core';
 import { Matrix4, Raycaster, Vector2, Vector3, type Camera, type Object3D } from 'three';
 import { sameItem, type SelectionItem } from '@/features/floorplan/canvas/selection';
-import type { View3dItem } from './dev-hook-types';
+import type { View3dItem, View3dLinkedDevice } from './dev-hook-types';
 import type { GizmoEntry } from './gizmos/controller';
 import type { FloorMeshes } from './meshes/floor-meshes';
+import type { LinkHighlight } from './meshes/highlight';
 import type { MergedMesh } from './meshes/merged';
 import { itemOfHit } from './meshes/pick';
 import { wallTintOf } from './meshes/objects';
@@ -68,6 +69,8 @@ export class SceneRegistry {
   readonly floors = new Map<Id, FloorEntry>();
   /** The selected items each floor's highlight draws. */
   readonly highlights = new Map<Id, readonly SelectionItem[]>();
+  /** The linked devices each floor's link highlights draw, by tone. */
+  readonly linkHighlights = new Map<Id, readonly LinkHighlight[]>();
   private shownGizmo: GizmoEntry | null = null;
 
   /** The gizmo of the selected wall or opening, while one is drawn. */
@@ -143,6 +146,12 @@ export class SceneRegistry {
   highlighted(): View3dItem[] {
     return [...this.highlights].flatMap(([floorId, items]) =>
       items.map((i) => ({ floorId, collection: i.collection, id: i.id })),
+    );
+  }
+
+  linked(): View3dLinkedDevice[] {
+    return [...this.linkHighlights].flatMap(([floorId, highlights]) =>
+      highlights.flatMap(({ tone, ids }) => ids.map((id) => ({ floorId, tone, id }))),
     );
   }
 }

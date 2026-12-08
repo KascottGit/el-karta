@@ -1,5 +1,6 @@
 import {
   applyEdit,
+  buildGraph,
   generateProject,
   putSpaceItem,
   setFloorElevation,
@@ -8,10 +9,11 @@ import {
 } from '@el-karta/core';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
+import { linkedOf } from '@/features/linked/use-linked';
 import { canvasColorsFor } from '@/ui/theme/tokens';
 import { buildCounts, floorMeshes } from './floor-meshes';
 import { paintInstances } from './devices';
-import { highlightGeometry } from './highlight';
+import { highlightGeometry, linkHighlights } from './highlight';
 
 const buildsOf = (model: Model) => {
   const counts = buildCounts();
@@ -72,6 +74,31 @@ describe('floorMeshes', () => {
     expect(highlight?.items).toHaveLength(4);
     expect(floorMeshes(floor)).toBe(meshes);
     expect(buildCounts()[floor.id]).toBe(built);
+  });
+
+  it('is not rebuilt, nor are its device instances, by highlighting a linked set', () => {
+    const model = generateProject('medium', 15);
+    const graph = buildGraph(model);
+    const floors = Object.values(model.floors);
+    const before = new Map(floors.map((f) => [f.id, floorMeshes(f)]));
+    const instances = new Map(floors.map((f) => [f.id, before.get(f.id)!.devices]));
+    const builds = buildsOf(model);
+    const linked = floors
+      .flatMap((f) => Object.values(f.data.devices))
+      .filter((d) => d.type === 'outlet')
+      .map((d) => linkedOf(model, graph, d.id))
+      .find((l) => l && l.byFloor.size > 1)!;
+    expect(linked).toBeTruthy();
+
+    let drawn = 0;
+    for (const [floorId, links] of linked.byFloor) {
+      const meshes = floorMeshes(model.floors[floorId]!);
+      for (const h of linkHighlights(meshes, links)) drawn += h.ids.length;
+      expect(meshes).toBe(before.get(floorId));
+      expect(meshes.devices).toBe(instances.get(floorId));
+    }
+    expect(drawn).toBeGreaterThan(1);
+    expect(buildsOf(model)).toEqual(builds);
   });
 
   it('colours a device by its worst issue, like the 2D layer', () => {
