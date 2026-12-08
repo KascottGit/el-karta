@@ -774,7 +774,14 @@
     "controls": "Styr",
     "controlledBy": "Styrs av",
     "noControls": "Styr inga lampor.",
-    "noSwitches": "Ingen brytare styr lampan."
+    "noSwitches": "Ingen brytare styr lampan.",
+    "tree": {
+      "action": "Centraler",
+      "close": "Stäng",
+      "empty": "Det finns inga centraler i projektet än.",
+      "unfed": "Utan matning",
+      "fedBy": "Matas från {{breaker}}"
+    }
   },
   "photos": {
     "name": "Foton",
