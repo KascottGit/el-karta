@@ -1,5 +1,10 @@
 import { combine, wallLength, type PlacementKind } from '@el-karta/core';
-import { POWER_DOMAIN, POWER_TYPES, SWITCH_VARIANTS, type PowerType } from '@el-karta/plugin-power';
+import {
+  PLACEABLE_POWER_TYPES,
+  POWER_DOMAIN,
+  SWITCH_VARIANTS,
+  type PowerType,
+} from '@el-karta/plugin-power';
 import { PlugZap } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -85,7 +90,7 @@ export function PowerToolPanel() {
       <DeviceTypeSelect
         label={t('power.type')}
         domain={POWER_DOMAIN}
-        types={POWER_TYPES}
+        types={PLACEABLE_POWER_TYPES}
         value={type}
         onChange={(next) => {
           powerStore.setState({ type: next, missed: false });

@@ -33,6 +33,7 @@ export const colorTokens = {
   issue: {
     error: pair('#dc2626', '#f87171'),
     warning: pair('#f59e0b', '#fbbf24'),
+    info: pair('#0284c7', '#38bdf8'),
   },
   suggestion: {
     high: pair('#7c3aed', '#a78bfa'),

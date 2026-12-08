@@ -1,4 +1,5 @@
 import type { Issue, IssueSeverity } from '@el-karta/core';
+import { moreSevere } from './severity';
 
 /** The issues of one code on the selected items, with the worst severity among them. */
 export interface IssueSummary {
@@ -19,7 +20,7 @@ export function summarizeIssues(
     if (!seen) byCode.set(code, { code, severity, count: 1, ...(params ? { params } : {}) });
     else {
       seen.count++;
-      if (severity === 'error') seen.severity = 'error';
+      seen.severity = moreSevere(seen.severity, severity);
     }
   }
   return [...byCode.values()];

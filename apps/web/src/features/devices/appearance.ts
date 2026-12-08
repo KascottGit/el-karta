@@ -10,7 +10,7 @@ export type DeviceTone = Exclude<keyof CanvasColors['device'], 'markerStroke'>;
 export type DeviceTint = DeviceTone | IssueSeverity;
 
 export const tintColor = (c: CanvasColors, tint: DeviceTint): string =>
-  tint === 'error' || tint === 'warning' ? c.issue[tint] : c.device[tint];
+  tint === 'error' || tint === 'warning' || tint === 'info' ? c.issue[tint] : c.device[tint];
 
 /** How a device is drawn in 2D and 3D until its domain brings its own icons. */
 export interface DeviceAppearance {

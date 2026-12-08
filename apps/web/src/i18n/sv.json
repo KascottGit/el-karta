@@ -364,7 +364,8 @@
       "count-not-countable": "AI:n angav ett antal för en enhet som inte räknas.",
       "count-invalid": "AI:n angav ett ogiltigt antal.",
       "unknown-prop": "AI:n angav en egenskap som inte går att se på foton."
-    }
+    },
+    "power": {}
   },
   "background": {
     "tool": "Bakgrund",
@@ -581,7 +582,11 @@
         "outlet": "Vägguttag",
         "switch": "Strömbrytare",
         "ceiling_light": "Taklampa",
-        "wall_light": "Vägglampa"
+        "wall_light": "Vägglampa",
+        "outlet_3phase": "Trefasuttag",
+        "emergency_light": "Nödbelysning",
+        "junction_box": "Kopplingsdosa",
+        "fixed_equipment": "Fast installation"
       },
       "furnishing": {
         "desk": "Skrivbord",
@@ -654,7 +659,22 @@
     "no": "Nej",
     "height": "Höjd över golv",
     "heightSummary": "{{height}} över golv",
-    "offset": "Avstånd längs väggen"
+    "offset": "Avstånd längs väggen",
+    "kinds": {
+      "circuit": "Grupp",
+      "feeder": "Matning",
+      "control": "Styrning"
+    },
+    "labelTemplates": {
+      "breaker": "Säkringsbeteckning"
+    },
+    "breaker": {
+      "slot": "F{{n}}",
+      "rating": "{{rating}} A",
+      "poles": "{{poles}}-polig",
+      "loads_one": "{{count}} enhet",
+      "loads_other": "{{count}} enheter"
+    }
   },
   "photos": {
     "name": "Foton",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTAINS, createRegistry, RegistryError } from '../src/index.ts';
+import { CONTAINS, createRegistry, fillLabel, RegistryError } from '../src/index.ts';
 import { ModelBuilder } from './builder.ts';
 import { testNetwork, testPower } from './plugins.ts';
 
@@ -33,5 +33,13 @@ describe('plugin registry', () => {
     const [front, back] = device(patch.id).ports;
     expect(registry.linkedPorts(device(patch.id), front!.id)).toEqual(new Set([back!.id]));
     expect(registry.linkedPorts(device(outlet.id), outlet.port('power-in'))).toBeNull();
+  });
+});
+
+describe('fillLabel', () => {
+  it('fills {n} and {parent} and leaves a placeholder without value', () => {
+    expect(fillLabel('{parent}-F{n}', { n: 3, parent: 'C' })).toBe('C-F3');
+    expect(fillLabel('UC2-F{n}', { n: 12 })).toBe('UC2-F12');
+    expect(fillLabel('{parent}-F{n}', { n: 1 })).toBe('{parent}-F1');
   });
 });

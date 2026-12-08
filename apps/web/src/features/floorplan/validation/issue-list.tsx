@@ -4,6 +4,12 @@ import type { MessageKey } from '../canvas/extension';
 import { cn } from '@/ui/utils';
 import type { IssueSummary } from './issue-summary';
 
+const SEVERITY_TEXT: Record<IssueSummary['severity'], string> = {
+  error: 'text-destructive',
+  warning: 'text-warning',
+  info: 'text-muted-foreground',
+};
+
 /**
  * The validator's issues on the selected items, one line per code in its severity's colour. A
  * message with plural forms says the count itself; others get it appended when there are several.
@@ -19,13 +25,7 @@ export function IssueList({ issues }: { issues: readonly IssueSummary[] }) {
         const key = `issues.${code}` as MessageKey;
         const counted = i18n.exists(`${key}_other`);
         return (
-          <li
-            key={code}
-            className={cn(
-              'flex items-start gap-2',
-              severity === 'error' ? 'text-destructive' : 'text-warning',
-            )}
-          >
+          <li key={code} className={cn('flex items-start gap-2', SEVERITY_TEXT[severity])}>
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               {t(key, { count, ...params })}

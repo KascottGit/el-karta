@@ -2,7 +2,7 @@ import { validateModel, type Device, type Pt, type Room } from '@el-karta/core';
 import {
   POWER_DEFAULT_HEIGHTS,
   POWER_PORTS,
-  POWER_TYPES,
+  PHOTO_POWER_TYPES,
   type PowerType,
 } from '@el-karta/plugin-power';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -163,11 +163,11 @@ describe('power tool', () => {
 
 describe('power markers', () => {
   it('give every power type its own marker in 2D and 3D', () => {
-    const looks = POWER_TYPES.map((type) => deviceAppearance({ domain: 'power', type }));
+    const looks = PHOTO_POWER_TYPES.map((type) => deviceAppearance({ domain: 'power', type }));
     for (const theme of ['light', 'dark'] as const) {
       const c = canvasColorsFor(theme);
       const keys = looks.map((l) => `${l.shape}|${tintColor(c, l.tone)}`);
-      expect(new Set(keys).size).toBe(POWER_TYPES.length);
+      expect(new Set(keys).size).toBe(PHOTO_POWER_TYPES.length);
     }
   });
 });
