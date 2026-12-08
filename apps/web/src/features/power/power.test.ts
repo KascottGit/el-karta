@@ -98,7 +98,9 @@ describe('power tool', () => {
     expect('count' in outlet).toBe(false);
     expect(outlet.ports.map((p) => p.kind)).toEqual([POWER_PORTS.powerIn]);
     expect(editorStore.getState().selection).toEqual([{ collection: 'devices', id: outlet.id }]);
-    expect(validateModel(modelStore.getState().model!, registry)).toEqual([]);
+    // A new outlet has no group yet, which is a warning, not an error.
+    const issues = validateModel(modelStore.getState().model!, registry);
+    expect(issues.map((i) => i.code)).toEqual(['power.unassigned']);
     modelStore.getState().undo();
     expect(items()).toEqual([]);
   });
