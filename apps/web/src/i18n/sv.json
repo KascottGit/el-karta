@@ -950,6 +950,7 @@
       "skipped_one": "{{count}} kopia hamnar utanför och hoppas över.",
       "skipped_other": "{{count}} kopior hamnar utanför och hoppas över.",
       "place": "Placera {{count}} kopior",
+      "placeNone": "Placera",
       "cancel": "Avbryt"
     },
     "clipboard": {}

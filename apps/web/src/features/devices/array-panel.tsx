@@ -1,4 +1,4 @@
-import { addCopies, type Device, type DeviceCopy } from '@el-karta/core';
+import { addCopies, type CopySite, type Device } from '@el-karta/core';
 import { Copy } from 'lucide-react';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,29 +30,26 @@ const newId = () => crypto.randomUUID();
 interface ArrayPlan {
   original: Device;
   params: ArrayParams;
-  copies: DeviceCopy[];
+  /** Empty while the panel is not set up, and while the values are invalid. */
+  sites: CopySite[];
   skipped: number;
 }
 
-/** The copies the panel's values make of the selected device; none while the values are invalid. */
+/** The copies the panel's values make of the selected device; the sites are computed only while active. */
 function useArrayPlan(floorId: string): ArrayPlan | null {
   const floor = useModelStore((s) => s.model?.floors[floorId]);
   const selection = useEditorStore((s) => s.selection);
   const stored = useArrayStore((s) => s.params);
+  const active = useArrayStore((s) => s.active);
   const original = floor ? arrayOriginal(selection, floor) : null;
   const data = floor?.data;
   return useMemo(() => {
     if (!data || !original) return null;
     const params = effectiveParams(original, stored);
-    if (arrayTotal(params) > ARRAY_MAX_COUNT) return { original, params, copies: [], skipped: 0 };
-    const { sites, skipped } = arraySites(data, original, params);
-    return {
-      original,
-      params,
-      copies: sites.map((site) => copyAt(original, site, newId)),
-      skipped,
-    };
-  }, [data, original, stored]);
+    const none = { original, params, sites: [], skipped: 0 };
+    if (!active || arrayTotal(params) > ARRAY_MAX_COUNT) return none;
+    return { ...none, ...arraySites(data, original, params) };
+  }, [data, original, stored, active]);
 }
 
 /**
@@ -60,11 +57,16 @@ function useArrayPlan(floorId: string): ArrayPlan | null {
  * not the devices layer.
  */
 export function ArrayPreview({ ctx }: { ctx: CanvasContext }) {
-  const active = useArrayStore((s) => s.active);
   const data = useModelStore((s) => s.model?.floors[ctx.floorId]?.data);
   const plan = useArrayPlan(ctx.floorId);
-  const devices = useMemo(() => plan?.copies.map((c) => c.device) ?? [], [plan]);
-  if (!active || !data || devices.length === 0) return null;
+  const devices = useMemo(() => {
+    if (!plan) return [];
+    // Ghosts only need distinct ids; real ones are made on "Placera".
+    let n = 0;
+    const previewId = () => `array-preview-${n++}`;
+    return plan.sites.map((site) => copyAt(plan.original, site, previewId).device);
+  }, [plan]);
+  if (!data || devices.length === 0) return null;
   return <CopyGhosts data={data} devices={devices} />;
 }
 
@@ -83,7 +85,7 @@ const PLAN_DIRECTIONS: readonly ArrayDirection[] = ['east', 'south', 'west', 'no
 function ArrayForm({ ctx, plan }: { ctx: CanvasContext; plan: ArrayPlan }) {
   const { t } = useTranslation();
   const active = useArrayStore((s) => s.active);
-  const { original, params, copies, skipped } = plan;
+  const { original, params, sites, skipped } = plan;
   const wall = original.placement.kind === 'wall';
   // The preview must not outlive the panel.
   useEffect(
@@ -221,8 +223,9 @@ function ArrayForm({ ctx, plan }: { ctx: CanvasContext; plan: ArrayPlan }) {
             <Button
               type="button"
               className="min-h-11 flex-1"
-              disabled={copies.length === 0}
+              disabled={sites.length === 0}
               onClick={() => {
+                const copies = sites.map((site) => copyAt(original, site, newId));
                 modelStore.getState().apply(
                   addCopies(
                     ctx.floorId,
@@ -239,7 +242,9 @@ function ArrayForm({ ctx, plan }: { ctx: CanvasContext; plan: ArrayPlan }) {
                   ]);
               }}
             >
-              {t('bulk.array.place', { count: copies.length })}
+              {sites.length === 0
+                ? t('bulk.array.placeNone')
+                : t('bulk.array.place', { count: sites.length })}
             </Button>
             <Button
               type="button"

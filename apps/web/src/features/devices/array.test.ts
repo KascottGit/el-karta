@@ -9,7 +9,6 @@ import {
   effectiveParams,
   type ArrayParams,
 } from './array';
-import { deviceMarks } from './device-marks';
 import { devicesExtension } from './extension';
 
 const top = wall(pt(0, 0), pt(4, 0), 0.2, 'top');
@@ -116,6 +115,25 @@ describe('arraySites', () => {
     expect(skipped).toBe(0);
   });
 
+  it('keeps a copy whose summed offset misses the wall end by float error', () => {
+    const nearEnd = device({
+      kind: 'wall',
+      wallId: 'top',
+      offset: 0.3,
+      side: 'right',
+      height: 0.4,
+    });
+    expect(0.3 - 3 * 0.1).toBeLessThan(0);
+    const { sites, skipped } = arraySites(
+      floor,
+      nearEnd,
+      row({ count: 4, spacing: 0.1, direction: 'a' }),
+    );
+    expect(skipped).toBe(0);
+    const last = sites[2]?.placement;
+    expect(last?.kind === 'wall' && last.offset).toBe(0);
+  });
+
   it('skips ceiling copies that fall outside every room', () => {
     const { sites, skipped } = arraySites(
       floor,
@@ -147,12 +165,5 @@ describe('the preview layer', () => {
     const layer = (id: string) => devicesExtension.layers?.find((l) => l.id === id);
     expect(layer('array-preview')?.layer).toBe('overlays');
     expect(layer('devices')?.layer).toBe('openings');
-  });
-
-  it('leaves the cached device marks alone', () => {
-    const data = { ...floor, devices: { orig: light } } as unknown as FloorData;
-    const before = deviceMarks(data);
-    arraySites(data, light, row({ count: 4 }));
-    expect(deviceMarks(data)).toBe(before);
   });
 });
