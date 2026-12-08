@@ -1,5 +1,6 @@
 import { DoubleSide, MeshBasicMaterial, MeshLambertMaterial } from 'three';
 import { canvasColorsFor, type CanvasColors } from '@/ui/theme/tokens';
+import { LINK_TONES, type LinkTone } from './meshes/highlight';
 
 /** A tint for a floor's walls: the floor being aligned and its reference floor (`align.*` tokens). */
 export type WallTint = 'floor' | 'reference';
@@ -16,7 +17,19 @@ interface Materials {
     readonly passage: MeshBasicMaterial;
   };
   highlight: MeshBasicMaterial;
+  /** The linked set's devices (`features/linked/`), one material per tone. */
+  link: Readonly<Record<LinkTone, MeshBasicMaterial>>;
 }
+
+const highlightMaterial = () =>
+  new MeshBasicMaterial({
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
 
 let shared: Materials | undefined;
 let painted: CanvasColors = canvasColorsFor('light');
@@ -31,6 +44,7 @@ function paint(m: Materials, c: CanvasColors) {
   m.opening.door.color.set(c.scene.door);
   m.opening.window.color.set(c.scene.glass);
   m.highlight.color.set(c.selection.stroke);
+  for (const tone of LINK_TONES) m.link[tone].color.set(c.link[tone]);
 }
 
 /**
@@ -57,14 +71,12 @@ export function materials(): Materials {
         // raycasting, so a tap in a passage's gap picks it.
         passage: new MeshBasicMaterial({ visible: false }),
       },
-      highlight: new MeshBasicMaterial({
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      }),
+      highlight: highlightMaterial(),
+      link: {
+        path: highlightMaterial(),
+        circuit: highlightMaterial(),
+        control: highlightMaterial(),
+      },
     };
     paint(shared, painted);
   }

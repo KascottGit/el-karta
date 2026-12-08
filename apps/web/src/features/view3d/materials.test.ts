@@ -30,6 +30,9 @@ describe('a theme change in 3D', () => {
     expect(hex(before.opening.door.color)).toBe(dark.scene.door);
     expect(hex(before.alignedWall.floor.color)).toBe(dark.align.floor);
     expect(hex(before.alignedWall.reference.color)).toBe(dark.align.reference);
+    expect(hex(before.link.path.color)).toBe(dark.link.path);
+    expect(hex(before.link.circuit.color)).toBe(dark.link.circuit);
+    expect(hex(before.link.control.color)).toBe(dark.link.control);
   });
 
   it('repaints device instances without rebuilding the floor', () => {
