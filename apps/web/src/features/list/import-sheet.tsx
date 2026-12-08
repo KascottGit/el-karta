@@ -53,6 +53,8 @@ function ImportContent({ panel, onClose }: { panel: Device; onClose: () => void 
     [model, panel.id, selected],
   );
 
+  const importable = plan.filter((p) => p.slot !== null).length;
+
   const load = async (file: File) => {
     try {
       const rows = await readCsvFile(file);
@@ -93,7 +95,7 @@ function ImportContent({ panel, onClose }: { panel: Device; onClose: () => void 
           <h1 className="truncate text-base font-medium">{t('list.import.title')}</h1>
           {table && (
             <p className="text-xs text-muted-foreground">
-              {t('list.import.count', { count: plan.length })}
+              {t('list.import.count', { count: importable })}
             </p>
           )}
         </div>
@@ -202,7 +204,7 @@ function ImportContent({ panel, onClose }: { panel: Device; onClose: () => void 
                       const warnings = warned(row.index);
                       return (
                         <tr key={row.index} data-slot={slot} className="border-b align-top">
-                          <td className="px-2 py-1.5">{slot + 1}</td>
+                          <td className="px-2 py-1.5">{slot === null ? '' : slot + 1}</td>
                           <td className="px-2 py-1.5 font-medium">{label}</td>
                           <td className="px-2 py-1.5">{row.props.rating ?? ''}</td>
                           <td className="px-2 py-1.5">
@@ -211,7 +213,17 @@ function ImportContent({ panel, onClose }: { panel: Device; onClose: () => void 
                           <td className="px-2 py-1.5">{row.props.kind ?? ''}</td>
                           <td className="px-2 py-1.5">{row.props.circuit ?? ''}</td>
                           <td className="px-2 py-1.5">
-                            {existing === null ? t('list.import.new') : t('list.import.update')}
+                            {slot === null
+                              ? t('list.import.skipped')
+                              : existing === null
+                                ? t('list.import.new')
+                                : t('list.import.update')}
+                            {slot === null && (
+                              <div className="text-xs text-warning">
+                                <strong>{t('list.import.warning')}</strong>{' '}
+                                {t('list.import.noRoom')}
+                              </div>
+                            )}
                             {warnings.length > 0 && (
                               <div className="text-xs text-warning">
                                 <strong>{t('list.import.warning')}</strong>{' '}
@@ -240,7 +252,7 @@ function ImportContent({ panel, onClose }: { panel: Device; onClose: () => void 
         <Button
           type="button"
           className="min-h-11 w-full"
-          disabled={plan.length === 0}
+          disabled={importable === 0}
           onClick={() => {
             modelStore
               .getState()

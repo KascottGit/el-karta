@@ -291,6 +291,26 @@ describe('importCircuitList', () => {
     expect(planCircuitImport(b.build(), panel.id, rows('F500'))[0]?.slot).toBe(0);
   });
 
+  it('leaves out rows that do not fit in the largest panel, without writing an invalid slot count', () => {
+    const { b, panel } = panelModel(96);
+    const model = b.build();
+    const plan = planCircuitImport(model, panel.id, rows(...Array<undefined>(100).fill(undefined)));
+    expect(plan.filter((p) => p.slot !== null)).toHaveLength(96);
+    expect(plan.slice(96).map((p) => p.slot)).toEqual([null, null, null, null]);
+    const next = applyEdit(
+      model,
+      importCircuitList(panel.id, rows(...Array<undefined>(100).fill(undefined)), newId),
+    ).model;
+    expect(breakersOf(next, panel.id)).toHaveLength(96);
+    expect(panelSlots(next, panel.id).count).toBe(96);
+    const open = panelModel();
+    const after = applyEdit(
+      open.b.build(),
+      importCircuitList(open.panel.id, rows(...Array<undefined>(100).fill(undefined)), newId),
+    ).model;
+    expect(breakersOf(after, open.panel.id)).toHaveLength(96);
+  });
+
   it('is one edit: one inverse patch set restores the model', () => {
     const { b, panel } = panelModel(4);
     const model: Model = b.build();

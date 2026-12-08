@@ -922,6 +922,8 @@
       "status": "Status",
       "new": "Ny",
       "update": "Uppdateras",
+      "skipped": "Importeras inte",
+      "noRoom": "Centralen har inte plats för fler säkringar.",
       "warning": "Varning",
       "warningText": "{{field}}: ”{{value}}” kan inte tolkas",
       "count_one": "{{count}} rad importeras",

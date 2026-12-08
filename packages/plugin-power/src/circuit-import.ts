@@ -255,7 +255,8 @@ export const rowsOfPanel = (rows: readonly ParsedCircuitRow[], panel: string | u
 
 export interface CircuitImportEntry {
   row: ParsedCircuitRow;
-  slot: number;
+  /** Null when the panel has no room left for the row: it is not imported. */
+  slot: number | null;
   /** An existing breaker in that slot is updated (and keeps its connections); otherwise one is added. */
   existing: Id | null;
   /** The label the breaker ends up with. */
@@ -288,6 +289,8 @@ export function planCircuitImport(
     let slot = slots[i];
     if (slot === undefined) {
       while (taken.has(next) || bySlot.has(next)) next++;
+      if (!fitsPanel(next + 1))
+        return { row, slot: null, existing: null, label: row.designation ?? '' };
       slot = next;
       taken.add(slot);
     }
@@ -314,6 +317,7 @@ export const importCircuitList =
     const edits: Edit[] = [];
     let highest = 0;
     for (const { row, slot, existing, label } of planCircuitImport(base, panelId, rows)) {
+      if (slot === null) continue;
       highest = Math.max(highest, slot + 1);
       if (existing !== null) {
         edits.push(
