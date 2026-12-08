@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { drawnFrame } from '../geometry/stacking';
 import {
   closestOnAxis,
   distanceToSegment,
@@ -60,8 +61,20 @@ describe('hitLevel', () => {
 
 describe('planRay', () => {
   it('swaps three.js y and z and measures z from the floor base', () => {
-    const r = planRay({ x: 1, y: 7, z: 3 }, { x: 0, y: -1, z: 0 }, 2);
+    const r = planRay({ x: 1, y: 7, z: 3 }, { x: 0, y: -1, z: 0 }, drawnFrame(undefined, 2));
     expect(r).toEqual({ origin: { x: 1, y: 3, z: 5 }, dir: { x: 0, y: 0, z: -1 } });
+  });
+
+  it('maps the ray into the plan of a placed floor', () => {
+    const frame = drawnFrame({ offset: { x: 10, y: 0 }, rotation: 90 }, 0);
+    // three.js (10, 5, 2) is scene plan (10, 2) at z 5, which is the floor's plan point (2, 0).
+    const r = planRay({ x: 10, y: 5, z: 2 }, { x: 0, y: 0, z: 1 }, frame);
+    expect(r.origin.x).toBeCloseTo(2);
+    expect(r.origin.y).toBeCloseTo(0);
+    expect(r.origin.z).toBe(5);
+    // Building +y is the floor's +x when it is turned a quarter clockwise.
+    expect(r.dir.x).toBeCloseTo(1);
+    expect(r.dir.y).toBeCloseTo(0);
   });
 });
 

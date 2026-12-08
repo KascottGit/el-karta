@@ -19,6 +19,7 @@ describe('a theme change in 3D', () => {
     const before = materials();
     const { wall, slab, highlight } = before;
     expect(hex(wall.color)).toBe(light.scene.wall);
+    expect(hex(before.alignedWall.floor.color)).toBe(light.align.floor);
 
     paintMaterials(dark);
     expect(materials()).toBe(before);
@@ -27,6 +28,8 @@ describe('a theme change in 3D', () => {
     expect(hex(slab.color)).toBe(dark.scene.slab);
     expect(hex(highlight.color)).toBe(dark.selection.stroke);
     expect(hex(before.opening.door.color)).toBe(dark.scene.door);
+    expect(hex(before.alignedWall.floor.color)).toBe(dark.align.floor);
+    expect(hex(before.alignedWall.reference.color)).toBe(dark.align.reference);
   });
 
   it('repaints device instances without rebuilding the floor', () => {

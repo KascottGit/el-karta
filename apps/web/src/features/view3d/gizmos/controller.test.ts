@@ -7,9 +7,11 @@ import { projectWith } from '@/features/floorplan/walls/test-fixtures';
 import { editorStore } from '@/features/floorplan/editor-store';
 import { wallsStore } from '@/features/floorplan/walls/walls-store';
 import { modelStore } from '@/model/store';
+import { drawnFrame, fromDrawn, toDrawn, type DrawnFrame } from '../geometry/stacking';
 import { FloorFixture, pt } from '../geometry/test-fixtures';
 import { floorMeshes } from '../meshes/floor-meshes';
 import { toThree } from '../meshes/merged';
+import { placeObject } from '../meshes/placement';
 import { SceneRegistry } from '../scene-registry';
 import { GizmoController } from './controller';
 import { HANDLE_GLYPH, type WallHandleMode } from '@/ui/theme/handles';
@@ -19,6 +21,16 @@ import { drawnAt } from './screen';
 
 const SIZE = { width: 800, height: 600 };
 const BASE = 3;
+
+/** The same drags on a floor at its plan origin and on one turned and shifted in the building. */
+const FRAMES = [
+  ['an unplaced floor', drawnFrame(undefined, BASE)],
+  ['a placed floor', drawnFrame({ offset: { x: 9, y: -4 }, rotation: 55 }, BASE)],
+] as const;
+let frame: DrawnFrame = FRAMES[0][1];
+
+/** A point of the scene, in three.js coordinates, in the floor's own plan. */
+const local = (world: Vector3): Vec3 => fromDrawn(frame, { x: world.x, y: world.z, z: world.y });
 
 const input = (at: { x: number; y: number }, extra: Partial<PointerInput> = {}): PointerInput => ({
   id: 1,
@@ -35,7 +47,7 @@ const input = (at: { x: number; y: number }, extra: Partial<PointerInput> = {}):
   ...extra,
 });
 
-/** An L of walls with a window, on a floor drawn at `BASE`, seen from the south and above. */
+/** An L of walls with a window, on a floor drawn in `frame`, seen from the south and above. */
 /** A wall's gizmo shows the handles of one mode at a time, as in the editor. */
 function setup(
   target: (ids: { top: string; window: string }) => GizmoTarget,
@@ -51,20 +63,21 @@ function setup(
 
   const registry = new SceneRegistry();
   const group = new Group();
-  group.position.y = BASE;
+  placeObject(group, frame);
   const floor = model.floors[floorId];
-  registry.floors.set(floorId, { group, base: BASE, meshes: floorMeshes(floor), pickables: [] });
+  registry.floors.set(floorId, { group, frame, meshes: floorMeshes(floor), pickables: [] });
   const gizmo = target({ top: top.id, window: window.id });
   const handles = gizmoHandles(fixture.data, gizmo, { mode, detach: false });
   registry.showGizmo({ floorId, target: gizmo, handles });
 
   const camera = new PerspectiveCamera(50, SIZE.width / SIZE.height, 0.1, 100);
-  camera.position.set(3, BASE + 8, 12);
-  camera.lookAt(3, BASE + 1, 4);
+  const world = (at: Vec3) => new Vector3(...toThree(toDrawn(frame, at)));
+  camera.position.copy(world({ x: 3, y: 12, z: 8 }));
+  camera.lookAt(world({ x: 3, y: 4, z: 1 }));
   camera.updateMatrixWorld();
   const view = { camera, size: SIZE };
   const screen = (at: Vec3) => {
-    const ndc = new Vector3(...toThree(at)).add(new Vector3(0, BASE, 0)).project(camera);
+    const ndc = world(at).project(camera);
     return { x: ((ndc.x + 1) / 2) * SIZE.width, y: ((1 - ndc.y) / 2) * SIZE.height };
   };
   editorStore.getState().openFloor(floorId, [gizmo]);
@@ -75,8 +88,8 @@ function setup(
     const gizmo = registry.gizmo!;
     const handle = gizmo.handles.find((h) => h.name === name)!;
     group.updateMatrixWorld();
-    const { centre } = drawnAt(camera, SIZE, group, handle);
-    return { x: centre.x + by.x, y: centre.z + by.y, z: centre.y - BASE + by.z };
+    const at = local(drawnAt(camera, SIZE, group, handle).centre);
+    return { x: at.x + by.x, y: at.y + by.y, z: at.z + by.z };
   };
   /** Presses a handle, starts dragging it and moves the pointer `by` from where it is drawn. */
   const dragBy = (name: Parameters<GizmoController['handlePosition']>[1], by: Vec3) => {
@@ -95,7 +108,11 @@ beforeEach(() => {
   setSnapping(true);
 });
 
-describe('GizmoController', () => {
+describe.each(FRAMES)('GizmoController on %s', (_label, drawn) => {
+  beforeEach(() => {
+    frame = drawn;
+  });
+
   it('grabs a handle only within reach, farther for a finger', () => {
     const { controller, view } = setup(({ window }) => ({ collection: 'openings', id: window }));
     const at = controller.handlePosition(view, 'top')!;
@@ -220,10 +237,11 @@ describe('GizmoController', () => {
       registry.floors.get(gizmo.floorId)!.group,
       handle,
     );
-    expect(centre.z).toBeGreaterThan(4.1);
+    const at = local(centre);
+    expect(at.y).toBeGreaterThan(4.1);
     // Pressed at the middle of the arrow, which starts at its drawn point.
-    const pressed = centre.z + (HANDLE_GLYPH.arrow.length / 2) * metres;
-    const to = input(screen({ x: centre.x, y: pressed + 0.5, z: 1.25 }), { altKey: true });
+    const pressed = at.y + (HANDLE_GLYPH.arrow.length / 2) * metres;
+    const to = input(screen({ x: at.x, y: pressed + 0.5, z: 1.25 }), { altKey: true });
     controller.end(view, to);
     const walls = Object.values(data().walls);
     expect(data().walls[top.id]?.a.y).toBeCloseTo(4.5, 6);
@@ -250,8 +268,8 @@ describe('GizmoController', () => {
     const gizmo = registry.gizmo!;
     const handle = gizmo.handles.find((h) => h.name === 'face-right')!;
     const group = registry.floors.get(gizmo.floorId)!.group;
-    const { centre } = drawnAt(view.camera, SIZE, group, handle);
-    const to = input(screen({ x: centre.x, y: centre.z + 0.2, z: 1.25 }), { altKey: true });
+    const at = local(drawnAt(view.camera, SIZE, group, handle).centre);
+    const to = input(screen({ x: at.x, y: at.y + 0.2, z: 1.25 }), { altKey: true });
     controller.end(view, to);
     const after = data().walls[top.id]!;
     const both = label !== 'one face';

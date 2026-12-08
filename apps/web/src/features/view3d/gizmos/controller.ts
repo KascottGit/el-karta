@@ -186,7 +186,7 @@ export class GizmoController {
       symmetric: start.shiftKey || wallsStore.getState().symmetric,
     });
     if (!session) return false;
-    const ray = pointerRay(view.camera, view.size, start.x, start.y, floor.base);
+    const ray = pointerRay(view.camera, view.size, start.x, start.y, floor.frame);
     const grab =
       handle.constraint.kind === 'axis'
         ? (closestOnAxis(ray, handle.at, handle.constraint.dir) ?? 0)
@@ -199,8 +199,9 @@ export class GizmoController {
   }
 
   private amount(view: View, p: PointerInput, drag: Drag): DragAmount | null {
-    const base = this.registry.floors.get(drag.floorId)?.base ?? 0;
-    const ray = pointerRay(view.camera, view.size, p.x, p.y, base);
+    const floor = this.registry.floors.get(drag.floorId);
+    if (!floor) return null;
+    const ray = pointerRay(view.camera, view.size, p.x, p.y, floor.frame);
     const { handle, grab } = drag;
     if (handle.constraint.kind === 'axis') {
       const at = closestOnAxis(ray, handle.at, handle.constraint.dir);
@@ -269,10 +270,11 @@ export class GizmoController {
     const floor = gizmo && this.registry.floors.get(gizmo.floorId);
     const handle = gizmo?.handles.find((h) => h.name === name);
     if (!floor || handle?.constraint.kind !== 'axis') return null;
+    floor.group.updateWorldMatrix(true, false);
     const centre = worldOf(floor.group, handle.at);
-    const step = new Vector3(...toThree(handle.constraint.dir)).multiplyScalar(
-      pixelSize(view.camera, view.size, centre),
-    );
+    const step = new Vector3(...toThree(handle.constraint.dir))
+      .transformDirection(floor.group.matrixWorld)
+      .multiplyScalar(pixelSize(view.camera, view.size, centre));
     const a = toScreen(view.camera, view.size, centre);
     const b = toScreen(view.camera, view.size, centre.add(step));
     const length = a && b && Math.hypot(b.x - a.x, b.y - a.y);

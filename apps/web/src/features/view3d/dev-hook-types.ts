@@ -19,6 +19,11 @@ export interface View3dDevHook {
   /** The selected items the 3D view currently highlights. */
   highlighted: () => View3dItem[];
   /**
+   * The floors drawn now, each with the tint of its walls: the floor being aligned (`floor`), its
+   * reference floor (`reference`), or null when plain.
+   */
+  drawnFloors: () => Readonly<Record<Id, 'floor' | 'reference' | null>>;
+  /**
    * A handle of the gizmo shown for the selected wall or opening: its centre in CSS pixels relative
    * to the 3D canvas, and for a handle dragged along an axis the unit direction on screen that
    * drags it the positive way (along the wall from `a`, along its left normal, or up). Null when

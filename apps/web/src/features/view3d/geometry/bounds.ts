@@ -1,3 +1,4 @@
+import { toDrawn, type DrawnFrame } from './stacking';
 import type { Bounds3, Box, DeviceTransform, RoomSlab, WallPiece } from './types';
 
 class BoundsBuilder {
@@ -45,15 +46,20 @@ export function floorBounds(
   return b.result();
 }
 
-/** The bounds of the visible floors, each raised to its base from `floorBases`. */
+/** The bounds of the visible floors where they are drawn: placed, and raised to their bases. */
 export function stackedBounds(
-  floors: readonly { bounds: Bounds3 | null; base: number }[],
+  floors: readonly { bounds: Bounds3 | null; frame: DrawnFrame }[],
 ): Bounds3 | null {
   const b = new BoundsBuilder();
-  for (const { bounds, base } of floors) {
+  for (const { bounds, frame } of floors) {
     if (!bounds) continue;
-    b.point(bounds.min.x, bounds.min.y, bounds.min.z + base);
-    b.point(bounds.max.x, bounds.max.y, bounds.max.z + base);
+    const { min, max } = bounds;
+    for (const x of [min.x, max.x])
+      for (const y of [min.y, max.y])
+        for (const z of [min.z, max.z]) {
+          const p = toDrawn(frame, { x, y, z });
+          b.point(p.x, p.y, p.z);
+        }
   }
   return b.result();
 }

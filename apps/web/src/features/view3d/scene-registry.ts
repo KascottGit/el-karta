@@ -6,11 +6,15 @@ import type { GizmoEntry } from './gizmos/controller';
 import type { FloorMeshes } from './meshes/floor-meshes';
 import type { MergedMesh } from './meshes/merged';
 import { itemOfHit } from './meshes/pick';
+import { wallTintOf } from './meshes/objects';
+import type { DrawnFrame } from './geometry/stacking';
+import type { WallTint } from './materials';
 
 export interface FloorEntry {
-  /** The floor's group, raised to its base. */
+  /** The floor's group, drawing the floor's local geometry in `frame`. */
   group: Object3D;
-  base: number;
+  /** Where the floor is drawn: every path between the scene and the floor's plan goes through it. */
+  frame: DrawnFrame;
   meshes: FloorMeshes;
   /** The meshes a tap can hit; each carries a `PickTarget` in `userData.pick`. */
   pickables: readonly Object3D[];
@@ -128,6 +132,12 @@ export class SceneRegistry {
       if (hit && hit.floorId === item.floorId && sameItem(hit, item)) return { x, y };
     }
     return null;
+  }
+
+  drawnFloors(): Record<Id, WallTint | null> {
+    return Object.fromEntries(
+      [...this.floors].map(([floorId, entry]) => [floorId, wallTintOf(entry.pickables)]),
+    );
   }
 
   highlighted(): View3dItem[] {

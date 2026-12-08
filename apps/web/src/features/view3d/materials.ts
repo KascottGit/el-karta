@@ -1,8 +1,13 @@
 import { DoubleSide, MeshBasicMaterial, MeshLambertMaterial } from 'three';
 import { canvasColorsFor, type CanvasColors } from '@/ui/theme/tokens';
 
+/** A tint for a floor's walls: the floor being aligned and its reference floor (`align.*` tokens). */
+export type WallTint = 'floor' | 'reference';
+
 interface Materials {
   wall: MeshLambertMaterial;
+  /** Walls of the floors the align tool works on. */
+  alignedWall: Readonly<Record<WallTint, MeshLambertMaterial>>;
   slab: MeshLambertMaterial;
   device: MeshLambertMaterial;
   opening: {
@@ -18,6 +23,8 @@ let painted: CanvasColors = canvasColorsFor('light');
 
 function paint(m: Materials, c: CanvasColors) {
   m.wall.color.set(c.scene.wall);
+  m.alignedWall.floor.color.set(c.align.floor);
+  m.alignedWall.reference.color.set(c.align.reference);
   m.slab.color.set(c.scene.slab);
   // Multiplied by each instance's own colour.
   m.device.color.set(c.scene.device);
@@ -34,6 +41,7 @@ export function materials(): Materials {
   if (!shared) {
     shared = {
       wall: new MeshLambertMaterial(),
+      alignedWall: { floor: new MeshLambertMaterial(), reference: new MeshLambertMaterial() },
       // Pushed back, so the bottoms of walls standing on the slab win the depth test.
       slab: new MeshLambertMaterial({
         side: DoubleSide,
