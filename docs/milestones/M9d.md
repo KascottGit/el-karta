@@ -1,6 +1,6 @@
 # M9d – Align floors
 
-Status: **implemented**; results below. Waits for the person's check on their own house (Done when). Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9d/t<k>-<slug>` merge into it).
+Status: **done**; results below. Checked by the person on their own house. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9d/t<k>-<slug>` merge into it).
 
 From PLAN.md: each floor is drawn on its own plan image, so its plan coordinates have their own origin and rotation, and floors that are stacked in 3D don't line up. Add a per-floor placement in the building and a tool to set it.
 
