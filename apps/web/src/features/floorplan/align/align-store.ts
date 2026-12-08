@@ -28,9 +28,38 @@ export interface AlignState {
   picks: AlignPicks;
   /** Where the next pick, or the marker being dragged, snaps to. */
   snap: Snap | null;
+  /** While the underlay is dragged: this floor's placement it previews, an edit on release. */
+  fineTune: FineTune | null;
 }
 
-const EMPTY = { floorId: null, referenceFloorId: null, picks: [], snap: null };
+/** A segment in this floor's plan. */
+export type Segment = readonly [Pt, Pt];
+
+export type FineTune =
+  | {
+      kind: 'move';
+      placement: FloorFrame;
+      /** How far the underlay has moved, in metres. */
+      shift: number;
+      /** This floor's wall end an underlay wall end snapped to. */
+      snap: Snap | null;
+    }
+  | {
+      kind: 'rotate';
+      placement: FloorFrame;
+      /** How far the underlay has turned, in degrees, clockwise on screen. */
+      angle: number;
+      /** The underlay wall and this floor's wall the turn made parallel. */
+      parallel: readonly [Segment, Segment] | null;
+    };
+
+const EMPTY: AlignState = {
+  floorId: null,
+  referenceFloorId: null,
+  picks: [],
+  snap: null,
+  fineTune: null,
+};
 
 export const alignStore = createStore<AlignState>()(() => EMPTY);
 
