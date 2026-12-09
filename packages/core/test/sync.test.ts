@@ -88,7 +88,7 @@ describe('InMemoryRepository and saveWithReplay', () => {
     const repo = new InMemoryRepository();
     await repo.createProject(model);
     expect(await repo.listProjects()).toEqual([
-      { id: model.project.id, name: 'Test', kind: 'home' },
+      { id: model.project.id, name: 'Test', kind: 'home', role: 'owner', memberCount: 1 },
     ]);
     expect(await repo.loadProject(model.project.id)).toEqual(model);
     await expect(repo.loadProject('nope')).rejects.toThrow('not found');
