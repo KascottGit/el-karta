@@ -4,6 +4,8 @@ import {
   generateProject,
   linkedSet,
   type Id,
+  type LinkedMode,
+  type LinkedSet,
   type Model,
 } from '@el-karta/core';
 import { performance } from 'node:perf_hooks';
@@ -54,8 +56,31 @@ function house() {
   return { model, main, f1, f2, outlet, box, boxLight, sub, subF1, light, sw, stray };
 }
 
-const linked = (model: Model, id: Id) =>
-  linkedSet(registry, { model, graph: buildGraph(model) }, id);
+const linked = (model: Model, id: Id, mode: LinkedMode = 'downstream') =>
+  linkedSet(registry, { model, graph: buildGraph(model) }, id, mode);
+const MODES = ['downstream', 'both'] as const;
+
+/** Panel P → breaker F → junction box J → outlet A → outlet B, and outlet C beside J on F. */
+function chain() {
+  const b = new ModelBuilder(1);
+  const panel = b.device(0, 'main_panel', wall, ['power-in']);
+  const breaker = b.device(0, 'breaker', slot(panel.id, 0), ['power-out']);
+  const box = b.device(0, 'junction_box', wall, ['power-in', 'power-out']);
+  const a = b.device(0, 'outlet', wall, ['power-in', 'power-out']);
+  const bOut = b.device(0, 'outlet', wall, ['power-in']);
+  const c = b.device(0, 'outlet', wall, ['power-in']);
+  b.connect('circuit', breaker, 'power-out', box, 'power-in');
+  b.connect('circuit', box, 'power-out', a, 'power-in');
+  b.connect('circuit', a, 'power-out', bOut, 'power-in');
+  b.connect('circuit', breaker, 'power-out', c, 'power-in');
+  return { model: b.build(), panel, breaker, box, a, b: bOut, c };
+}
+
+const expectDisjoint = (set: LinkedSet | null) => {
+  const all = [...(set?.path ?? []), ...(set?.circuit ?? []), ...(set?.control ?? [])];
+  expect(new Set(all).size).toBe(all.length);
+  expect(all).not.toContain(set?.focus);
+};
 const sorted = (ids: readonly Id[]) => [...ids].sort();
 
 describe('powerLinked', () => {
@@ -86,19 +111,64 @@ describe('powerLinked', () => {
     expect(sw?.control).toEqual([h.boxLight.id]);
   });
 
-  it('gives a breaker its panel upward and everything it feeds', () => {
-    const set = linked(h.model, h.f2.id);
-    expect(set?.path).toEqual([h.main.id]);
-    expect(sorted(set?.circuit ?? [])).toEqual(sorted([h.sub.id, h.subF1.id, h.light.id, h.sw.id]));
+  it('gives a breaker everything it feeds, and its panel upward only in both', () => {
+    const fed = sorted([h.sub.id, h.subF1.id, h.light.id, h.sw.id]);
+    const down = linked(h.model, h.f2.id);
+    expect(down?.path).toEqual([]);
+    expect(sorted(down?.circuit ?? [])).toEqual(fed);
+    expect(down?.toggles).toBe(true);
+    const both = linked(h.model, h.f2.id, 'both');
+    expect(both?.path).toEqual([h.main.id]);
+    expect(sorted(both?.circuit ?? [])).toEqual(fed);
+    expect(both?.toggles).toBe(true);
   });
 
-  it('gives a panel its feeder upward and everything below it', () => {
-    const sub = linked(h.model, h.sub.id);
-    expect(sub?.path).toEqual([h.f2.id, h.main.id]);
-    expect(sorted(sub?.circuit ?? [])).toEqual(sorted([h.subF1.id, h.light.id, h.sw.id]));
-    const main = linked(h.model, h.main.id);
-    expect(main?.path).toEqual([]);
-    expect(main?.circuit).toHaveLength(9);
+  it('gives a sub-panel everything below it through its breakers, and its feeder in both', () => {
+    const below = sorted([h.subF1.id, h.light.id, h.sw.id]);
+    const down = linked(h.model, h.sub.id);
+    expect(down?.path).toEqual([]);
+    expect(sorted(down?.circuit ?? [])).toEqual(below);
+    const both = linked(h.model, h.sub.id, 'both');
+    expect(both?.path).toEqual([h.f2.id, h.main.id]);
+    expect(sorted(both?.circuit ?? [])).toEqual(below);
+  });
+
+  it('gives a main panel everything below it, without a toggle', () => {
+    for (const mode of MODES) {
+      const main = linked(h.model, h.main.id, mode);
+      expect(main?.path).toEqual([]);
+      expect(main?.circuit).toHaveLength(9);
+      expect(main?.toggles).toBe(false);
+    }
+  });
+
+  it('shows a switch’s lights in both modes', () => {
+    for (const mode of MODES) {
+      const sw = linked(h.model, h.sw.id, mode);
+      expect(sw?.path).toEqual([h.subF1.id, h.sub.id, h.f2.id, h.main.id]);
+      expect(sw?.circuit).toEqual([h.light.id]);
+      expect(sw?.control).toEqual([h.boxLight.id]);
+      expect(sw?.toggles).toBe(false);
+    }
+  });
+
+  it('keeps control links when the focus feeds something', () => {
+    const b = new ModelBuilder(1);
+    const panel = b.device(0, 'main_panel', wall, ['power-in']);
+    const breaker = b.device(0, 'breaker', slot(panel.id, 0), ['power-out']);
+    const sw = b.device(0, 'switch', wall, ['power-in', 'power-out', 'control-out']);
+    const outlet = b.device(0, 'outlet', wall, ['power-in']);
+    const lamp = b.device(0, 'ceiling_light', wall, ['control-in']);
+    b.connect('circuit', breaker, 'power-out', sw, 'power-in');
+    b.connect('circuit', sw, 'power-out', outlet, 'power-in');
+    b.connect('control', sw, 'control-out', lamp, 'control-in');
+    const model = b.build();
+    for (const mode of MODES) {
+      const set = linked(model, sw.id, mode);
+      expect(set?.circuit).toEqual([outlet.id]);
+      expect(set?.control).toEqual([lamp.id]);
+      expect(set?.path).toEqual(mode === 'both' ? [breaker.id, panel.id] : []);
+    }
   });
 
   it('leaves an unfed device alone, and gives unknown devices no set', () => {
@@ -107,6 +177,7 @@ describe('powerLinked', () => {
       path: [],
       circuit: [],
       control: [],
+      toggles: false,
     });
     expect(linked(h.model, 'gone')).toBeNull();
   });
@@ -119,12 +190,9 @@ describe('powerLinked', () => {
       .flatMap((f) => Object.values(f.data.devices))
       .find((d) => d.type === 'outlet' && sourceOf(model, d.id))!;
     for (const id of [outlet.id, panel.id]) {
-      const set = powerLinked({ model, graph }, id);
-      const all = [...set.path, ...set.circuit, ...set.control];
-      expect(new Set(all).size).toBe(all.length);
-      expect(all).not.toContain(id);
+      for (const mode of MODES) expectDisjoint(powerLinked({ model, graph }, id, mode));
     }
-    expect(powerLinked({ model, graph }, outlet.id).path.at(-1)).toBe(
+    expect(powerLinked({ model, graph }, outlet.id, 'both').path.at(-1)).toBe(
       panelTree(model).roots[0]!.panel.id,
     );
   });
@@ -138,10 +206,61 @@ describe('powerLinked', () => {
     const main = devices.find((d) => d.type === 'main_panel')!;
     const slack = process.env['PERF_BUDGET'] === '1' ? 1 : 5;
     for (const id of [outlet.id, sub.id, main.id]) {
-      const start = performance.now();
-      linkedSet(registry, { model, graph }, id);
-      expect(performance.now() - start).toBeLessThan(20 * slack);
+      for (const mode of MODES) {
+        const start = performance.now();
+        linkedSet(registry, { model, graph }, id, mode);
+        expect(performance.now() - start).toBeLessThan(20 * slack);
+      }
     }
+  });
+});
+
+describe('powerLinked in a chain', () => {
+  const ch = chain();
+
+  it('shows what a junction box feeds, adds its parents in both, and never its sibling', () => {
+    const down = linked(ch.model, ch.box.id);
+    expect(down?.path).toEqual([]);
+    expect(down?.circuit).toEqual([ch.a.id, ch.b.id]);
+    expect(down?.toggles).toBe(true);
+    const both = linked(ch.model, ch.box.id, 'both');
+    expect(both?.path).toEqual([ch.breaker.id, ch.panel.id]);
+    expect(both?.circuit).toEqual([ch.a.id, ch.b.id]);
+    expect(both?.toggles).toBe(true);
+    for (const set of [down, both]) {
+      expect([...(set?.path ?? []), ...(set?.circuit ?? [])]).not.toContain(ch.c.id);
+      expectDisjoint(set);
+    }
+  });
+
+  it('shows an outlet feeding the next one what it feeds', () => {
+    expect(linked(ch.model, ch.a.id)?.circuit).toEqual([ch.b.id]);
+    expect(linked(ch.model, ch.a.id, 'both')?.path).toEqual([
+      ch.box.id,
+      ch.breaker.id,
+      ch.panel.id,
+    ]);
+  });
+
+  it('gives the end outlet its path and the rest of its circuit in either mode', () => {
+    for (const mode of MODES) {
+      const set = linked(ch.model, ch.b.id, mode);
+      expect(set?.path).toEqual([ch.a.id, ch.box.id, ch.breaker.id, ch.panel.id]);
+      expect(set?.circuit).toEqual([ch.c.id]);
+      expect(set?.toggles).toBe(false);
+      expectDisjoint(set);
+    }
+  });
+
+  it('gives an empty breaker only its panel', () => {
+    const b = new ModelBuilder(1);
+    const panel = b.device(0, 'main_panel', wall, ['power-in']);
+    const used = b.device(0, 'breaker', slot(panel.id, 0), ['power-out']);
+    const empty = b.device(0, 'breaker', slot(panel.id, 1), ['power-out']);
+    const outlet = b.device(0, 'outlet', wall, ['power-in']);
+    b.connect('circuit', used, 'power-out', outlet, 'power-in');
+    const set = linked(b.build(), empty.id);
+    expect(set).toMatchObject({ path: [panel.id], circuit: [], toggles: false });
   });
 });
 

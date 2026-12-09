@@ -71,8 +71,11 @@ export interface DomainPlugin {
   /** Connection kinds followed when tracing; include `CONTAINS` if a container conducts to its children. */
   traceKinds: readonly string[];
   validate?: (model: Model) => Issue[];
-  /** What a selected device of this plugin is joined to, for highlighting it in every view. */
-  linked?: (ctx: LinkedContext, deviceId: Id) => LinkedSet;
+  /**
+   * What a selected device of this plugin is joined to, for highlighting it in every view. A plugin
+   * without a direction rule ignores `mode` and returns `toggles: false`.
+   */
+  linked?: (ctx: LinkedContext, deviceId: Id, mode: LinkedMode) => LinkedSet;
   labelTemplates?: readonly LabelTemplate[];
   containerTypes?: readonly ContainerTypeDef[];
   aiHints?: AiHints;
@@ -83,6 +86,12 @@ export interface LinkedContext {
   graph: ModelGraph;
 }
 
+/**
+ * Which way a device that feeds something is shown: `downstream` is only what it feeds, `both` adds
+ * its upstream path. A device that feeds nothing is shown the same in both modes.
+ */
+export type LinkedMode = 'downstream' | 'both';
+
 /** Device ids joined to `focus`; none of the lists holds the focus, and no id is in two lists. */
 export interface LinkedSet {
   focus: Id;
@@ -92,4 +101,6 @@ export interface LinkedSet {
   circuit: Id[];
   /** Devices joined by a link that is not traced, such as a switch and its lights. */
   control: Id[];
+  /** True when the other mode gives a different set (the focus feeds something and is fed). */
+  toggles: boolean;
 }
