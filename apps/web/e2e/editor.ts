@@ -53,11 +53,11 @@ export interface RegisteredTool {
   bar: boolean;
 }
 
-/** Every tool the editor registers, in toolbar order, read from the app itself. */
+/** Every tool the editor shows in its toolbar, in toolbar order, read from the app itself. */
 export const registeredTools = (page: Page): Promise<RegisteredTool[]> =>
   page.evaluate(
     async ([extensionsUrl, extensionUrl, i18nUrl]) => {
-      type Tool = { id: string; label: string; group: string };
+      type Tool = { id: string; label: string; group: string; hidden?: true };
       const { extensions } = (await import(/* @vite-ignore */ extensionsUrl)) as {
         extensions: unknown[];
       };
@@ -70,13 +70,15 @@ export const registeredTools = (page: Page): Promise<RegisteredTool[]> =>
       const { default: i18n } = (await import(/* @vite-ignore */ i18nUrl)) as {
         default: { t(key: string): string };
       };
-      return resolveExtensions(extensions).tools.map((tool) => ({
-        id: tool.id,
-        name: i18n.t(tool.label),
-        group: tool.group,
-        groupName: i18n.t(`canvas.toolGroups.${tool.group}`),
-        bar: TOOL_GROUPS.find((g) => g.id === tool.group)?.bar ?? false,
-      }));
+      return resolveExtensions(extensions)
+        .tools.filter((tool) => !tool.hidden)
+        .map((tool) => ({
+          id: tool.id,
+          name: i18n.t(tool.label),
+          group: tool.group,
+          groupName: i18n.t(`canvas.toolGroups.${tool.group}`),
+          bar: TOOL_GROUPS.find((g) => g.id === tool.group)?.bar ?? false,
+        }));
     },
     [EXTENSIONS, EXTENSION, I18N] as const,
   );

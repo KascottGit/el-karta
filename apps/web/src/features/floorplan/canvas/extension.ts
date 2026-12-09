@@ -87,6 +87,8 @@ export interface Tool {
   order: number;
   /** A single lower-case key that activates the tool. */
   shortcut?: string;
+  /** Not listed in the toolbar or "Mer": the tool is started by an action. */
+  hidden?: true;
   cursor?: string;
   onHover?(p: CanvasPointer, ctx: CanvasContext): void;
   /** A click or tap. */
@@ -135,6 +137,8 @@ export interface Action {
   icon: LucideIcon;
   order: number;
   shortcut?: string;
+  /** A single lower-case key that runs the action with Ctrl or Cmd held (not z or y). */
+  modShortcut?: string;
   enabled?(editor: EditorState, model: ModelState): boolean;
   run(ctx: CanvasContext): void;
 }
@@ -188,7 +192,11 @@ export interface ResolvedExtensions {
   search: readonly SearchProvider[];
   /** The tool with this id, or the default tool if there is none. */
   tool(id: string): Tool;
-  shortcuts: { tools: ReadonlyMap<string, string>; actions: ReadonlyMap<string, string> };
+  shortcuts: {
+    tools: ReadonlyMap<string, string>;
+    actions: ReadonlyMap<string, string>;
+    modActions: ReadonlyMap<string, string>;
+  };
 }
 
 const byOrder = <T extends { order: number }>(items: T[]) =>
@@ -250,6 +258,13 @@ export function resolveExtensions(extensions: readonly EditorExtension[]): Resol
     handles: new Map(handles.map((h) => [h.name, h])),
     search,
     tool: (id) => toolById.get(id) ?? fallback,
-    shortcuts: { tools: shortcutMap(tools, taken), actions: shortcutMap(actions, taken) },
+    shortcuts: {
+      tools: shortcutMap(tools, taken),
+      actions: shortcutMap(actions, taken),
+      modActions: shortcutMap(
+        actions.map((a) => ({ id: a.id, ...(a.modShortcut ? { shortcut: a.modShortcut } : {}) })),
+        new Set(['z', 'y']),
+      ),
+    },
   };
 }

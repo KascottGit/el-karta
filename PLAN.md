@@ -397,7 +397,7 @@ Every run: select context → call the model with structured output → parse wi
 
 ## Milestones
 
-Done: M0–M6, M9, M9b, M9c, M9d, M9e, M9f, provider review, M11. **Order from here:** M7 (T1–T3 merged; T4–T6 left) → M9g → M8 → M10 → M9h → M12 → M13 → M14 → M15 → M16. M4b is on hold until the person has exported full facits; it then goes in at the next milestone boundary (its draft plan is `docs/milestones/M4b.md`). M9 and M11 came first, so each says what it pulls forward from the milestones it skipped.
+Done: M0–M7, M9, M9b, M9c, M9d, M9e, M9f, provider review, M11. **Order from here:** M9g → M8 → M10 → M9h → M12 → M13 → M14 → M15 → M16. M4b is on hold until the person has exported full facits; it then goes in at the next milestone boundary (its draft plan is `docs/milestones/M4b.md`). M9 and M11 came first, so each says what it pulls forward from the milestones it skipped.
 
 ### M0 – Scaffold
 pnpm monorepo with the structure above; Node and pnpm versions pinned (`.nvmrc`, `packageManager`). Vite + React + TS strict, Tailwind + shadcn/ui, React Router, i18next, ESLint with import-boundary rules + Prettier, Vitest, PWA. `AGENTS.md` (conventions, commands, boundaries, "minimal comments" rule), `CLAUDE.md` pointing to it, `docs/decisions/` with ADR 0001 recording this stack. GitHub Actions: CI (typecheck, lint, test, build) on every push, and deploy to GitHub Pages from `main` as described under Hosting. Dependabot configured. Supabase CLI initialised, local stack runs, `.env.example` committed, `.env.local` git-ignored.
@@ -428,6 +428,9 @@ Selecting a device, breaker, panel or list row highlights the full circuit in th
 **Done when:** clicking an outlet in the large synthetic project shows its full upstream path and every device on that circuit, in 2D and 3D, within the performance budget.
 
 ### M7 – Bulk tools
+
+Status: **done** (`docs/milestones/M7.md`).
+
 Multi-select (box select, shift/long-press). Copy/paste. Array placement (row or grid with spacing). Naming templates with auto-increment (e.g. `UC2-F{n}`). Bulk assign to a breaker. CSV import of an existing circuit list (panel, breaker, rating, description) to create the panel view. Build these as generic operations on devices, not power-specific code.
 **Done when:** 40 lights in a row can be placed, named and assigned in under a minute, and an existing circuit list in CSV becomes a panel view.
 

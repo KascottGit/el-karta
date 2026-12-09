@@ -6,7 +6,7 @@ import {
   panelContainers,
   renumberBreakers,
 } from '@el-karta/plugin-power';
-import { ListOrdered, Zap } from 'lucide-react';
+import { ListOrdered, Upload, Zap } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { modelStore, useModelStore } from '@/model/store';
@@ -19,6 +19,7 @@ import { breakerLine } from './breaker-label';
 import { BreakerPanel } from './breaker-panel';
 import { closeChild, useOpenChild } from '@/features/containers/open-child-store';
 import { CircuitListSheet } from '@/features/list/circuit-list-sheet';
+import { ImportSheet } from '@/features/list/import-sheet';
 import { focusDevice } from '@/features/linked/focus-device';
 import { LinkMark } from '@/features/linked/link-mark';
 import { useLinkRoles } from '@/features/linked/use-link-roles';
@@ -45,6 +46,7 @@ function PanelBreakers({ panel, ctx }: { panel: Device; ctx: CanvasContext }) {
   const roles = useLinkRoles();
   const model = useModelStore((s) => s.model);
   const [listOpen, setListOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const open = useOpenChild((s) => (s.open?.containerId === panel.id ? s.open.childId : null));
   const def = panelContainers.find((c) => c.deviceType === panel.type);
   const breakers = useMemo(() => (model ? breakersOf(model, panel.id) : []), [model, panel.id]);
@@ -105,6 +107,18 @@ function PanelBreakers({ panel, ctx }: { panel: Device; ctx: CanvasContext }) {
         <ListOrdered aria-hidden />
         {t('list.open')}
       </Button>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11"
+        onClick={() => {
+          setImportOpen(true);
+        }}
+      >
+        <Upload aria-hidden />
+        {t('list.import.open')}
+      </Button>
+      <ImportSheet panel={panel} open={importOpen} onOpenChange={setImportOpen} />
       <CircuitListSheet panel={panel} ctx={ctx} open={listOpen} onOpenChange={setListOpen} />
     </PanelSection>
   );
