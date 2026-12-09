@@ -39,7 +39,21 @@
     "createFailed": "Det gick inte att skapa projektet.",
     "defaultBuilding": "Byggnad 1",
     "defaultFloor": "Plan 1",
-    "emptyHint": "Tryck på Nytt projekt för att börja. Projektet får en första våning direkt."
+    "emptyHint": "Tryck på Nytt projekt för att börja. Projektet får en första våning direkt.",
+    "actions": "Åtgärder för {{name}}",
+    "delete": "Ta bort projekt",
+    "deleteTitle": "Ta bort {{name}}?",
+    "deleteBody": "Alla våningar, enheter, kopplingar, foton och planbilder i projektet tas bort. Det går inte att ångra.",
+    "deleteOthers_one": "{{count}} person till har tillgång och förlorar den.",
+    "deleteOthers_other": "{{count}} personer till har tillgång och förlorar den.",
+    "deleteConfirm": "Ta bort projektet",
+    "deleteFailed": "Det gick inte att ta bort projektet. Inget har tagits bort.",
+    "deleteFilesRemoved": "Filerna togs bort, men inte projektet. Försök igen.",
+    "leave": "Lämna projekt",
+    "leaveTitle": "Lämna {{name}}?",
+    "leaveBody": "Du förlorar tillgången till projektet. För att komma tillbaka behöver ägaren bjuda in dig igen.",
+    "leaveConfirm": "Lämna projektet",
+    "leaveFailed": "Det gick inte att lämna projektet."
   },
   "project": {
     "floors": "Våningar",
@@ -854,7 +868,12 @@
   },
   "linked": {
     "otherFloors": "På andra våningar",
-    "onFloor": "{{count}} på {{floor}}"
+    "onFloor": "{{count}} på {{floor}}",
+    "mode": {
+      "downstream": "Matar",
+      "both": "Matar + matas från",
+      "toggle": "Visa även det som matar enheten"
+    }
   },
   "search": {
     "open": "Sök",

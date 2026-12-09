@@ -1,6 +1,6 @@
 # M9f – Fixes from use: delete a project, downstream highlighting
 
-Status: **draft, awaiting approval**. Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9f/t<k>-<slug>` merge into it).
+Status: **approved 2026-12-09** (an owner can delete a project with other members, who are warned about; the mode pill toggles too). Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9f/t<k>-<slug>` merge into it).
 
 From PLAN.md: Two small gaps found while using the app. No new concepts; both extend what exists.
 
@@ -33,7 +33,7 @@ Questions for the person at approval:
 
 ## Design decisions for this milestone (approve with the plan)
 
-1. **Roles in the client.** `ProjectSummary` gets `role: MemberRole` (the caller's own `project_members` row). The project page reads it from the same projects-list query (`useProjects`), so there is one source. The in-memory repository records the creator as owner.
+1. **Roles in the client.** `ProjectSummary` gets `role: MemberRole` (the caller's own `project_members` row) and `memberCount: number` (for the delete warning). The project page reads it from the same projects-list query (`useProjects`), so there is one source. The in-memory repository records the creator as owner.
 2. **`deleteProject(projectId)`** on `Repository`:
    - Supabase: (a) read the caller's role; not the owner → `NotFoundError`, nothing touched; (b) `list` the project's folder in `project-files` (paged until empty) and `remove` every object; any error → `RepositoryError`, the row is not deleted; (c) delete the `projects` row; the cascade does the rest. If (c) fails after (b), the project stays and its files are gone; the error says so (`RepositoryError` with code `files-removed`), and a retry finishes the job.
    - In-memory: removes the project and its floors; non-owner → `NotFoundError`.
