@@ -3,11 +3,14 @@ import { breakersOf, sourceOf } from '@el-karta/plugin-power';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { modelStore } from '@/model/store';
 import { closeChild, openChild, openChildStore } from '@/features/containers/open-child-store';
+import { selectTool } from '@/features/floorplan/canvas/base-extension';
 import type { CanvasContext } from '@/features/floorplan/canvas/extension';
 import { editorStore } from '@/features/floorplan/editor-store';
+import { pointer, pt, testCtx } from '@/features/floorplan/walls/test-fixtures';
+import { selectPicked } from '@/features/view3d/select';
 import { focusDevice } from './focus-device';
-import { clearFocus, linkedStore } from './linked-store';
-import { linkedOf } from './use-linked';
+import { clearFocus, linkedStore, toggleLinkedMode } from './linked-store';
+import { currentLinked, linkedOf, tapLinked } from './use-linked';
 
 const model = (): Model => modelStore.getState().model!;
 const floorIds = () => Object.keys(model().floors);
@@ -17,6 +20,7 @@ const floorOf = (device: Device) =>
   Object.values(model().floors).find((f) => f.data.devices[device.id])!.id;
 const asItem = (device: Device) => ({ collection: 'devices' as const, id: device.id });
 const focus = () => linkedStore.getState().focus;
+const mode = () => linkedStore.getState().mode;
 const editor = () => editorStore.getState();
 
 const ctx: Pick<CanvasContext, 'openFloor'> = {
@@ -86,6 +90,102 @@ describe('focusDevice', () => {
     expect(editor().selection).toEqual([asItem(sub)]);
     expect(openChildStore.getState().open).toEqual({ containerId: sub.id, childId: breaker.id });
     expect(focus()).toBe(breaker.id);
+  });
+});
+
+describe('linked mode', () => {
+  const sub = () => first((d) => d.type === 'sub_panel');
+  const leaf = () =>
+    first(
+      (d) =>
+        d.type === 'outlet' &&
+        sourceOf(model(), d.id) !== null &&
+        linkedOf(model(), modelStore.getState().graph!.graph, d.id)?.set.toggles === false,
+    );
+
+  it('flips only for the current focus when its set toggles', () => {
+    expect(tapLinked(sub().id)).toBe(false);
+    focusDevice(ctx, model(), sub().id);
+    expect(currentLinked()?.set.path).toEqual([]);
+    expect(tapLinked(leaf().id)).toBe(false);
+    expect(mode()).toBe('downstream');
+    expect(tapLinked(sub().id)).toBe(true);
+    expect(mode()).toBe('both');
+    expect(currentLinked()?.set.path.length).toBeGreaterThan(0);
+    expect(tapLinked(sub().id)).toBe(true);
+    expect(mode()).toBe('downstream');
+    focusDevice(ctx, model(), leaf().id);
+    expect(tapLinked(leaf().id)).toBe(false);
+    expect(mode()).toBe('downstream');
+  });
+
+  it('starts over at downstream when the focus changes or clears', () => {
+    focusDevice(ctx, model(), sub().id);
+    toggleLinkedMode();
+    expect(mode()).toBe('both');
+    editor().select([asItem(sub())]);
+    expect(mode()).toBe('both');
+    editor().select([asItem(leaf())]);
+    expect(mode()).toBe('downstream');
+    focusDevice(ctx, model(), sub().id);
+    toggleLinkedMode();
+    editor().select([]);
+    expect(focus()).toBeNull();
+    expect(mode()).toBe('downstream');
+  });
+
+  it('navigates to a focus kept on another floor instead of flipping', () => {
+    const panel = sub();
+    const other = floorIds().find((id) => id !== floorOf(panel))!;
+    focusDevice(ctx, model(), panel.id);
+    editor().openFloor(other);
+    expect(focus()).toBe(panel.id);
+    focusDevice(ctx, model(), panel.id);
+    expect(mode()).toBe('downstream');
+    expect(editor().floorId).toBe(floorOf(panel));
+    expect(editor().selection).toEqual([asItem(panel)]);
+
+    editor().openFloor(other);
+    const item = { floorId: floorOf(panel), collection: 'devices' as const, id: panel.id };
+    selectPicked(item, false, () => undefined);
+    expect(mode()).toBe('downstream');
+    expect(editor().floorId).toBe(floorOf(panel));
+    expect(editor().selection).toEqual([asItem(panel)]);
+  });
+
+  it('opens a focused breaker whose panel is closed instead of flipping', () => {
+    const main = first((d) => d.type === 'main_panel');
+    const breaker = breakersOf(model(), main.id).find(
+      (b) => linkedOf(model(), modelStore.getState().graph!.graph, b.id)?.set.toggles,
+    )!;
+    linkedStore.setState({ focus: breaker.id, mode: 'downstream' });
+    expect(openChildStore.getState().open).toBeNull();
+    focusDevice(ctx, model(), breaker.id);
+    expect(mode()).toBe('downstream');
+    expect(editor().selection).toEqual([asItem(main)]);
+    expect(openChildStore.getState().open).toEqual({ containerId: main.id, childId: breaker.id });
+    focusDevice(ctx, model(), breaker.id);
+    expect(mode()).toBe('both');
+  });
+
+  it('is flipped by a second pick in a list, a plain 3D tap or a plain 2D tap, keeping the selection', () => {
+    const panel = sub();
+    focusDevice(ctx, model(), panel.id);
+    focusDevice(ctx, model(), panel.id);
+    expect(mode()).toBe('both');
+    const item = { floorId: floorOf(panel), collection: 'devices' as const, id: panel.id };
+    selectPicked(item, false, () => undefined);
+    expect(mode()).toBe('downstream');
+    selectPicked(item, true, () => undefined);
+    expect(mode()).toBe('downstream');
+    expect(editor().selection).toEqual([]);
+    selectPicked(item, true, () => undefined);
+    expect(editor().selection).toEqual([asItem(panel)]);
+    expect(focus()).toBe(panel.id);
+    const tapCtx = { ...testCtx(floorOf(panel)), itemAt: () => asItem(panel) };
+    selectTool.onTap!(pointer(pt(0, 0), { kind: 'touch' }), tapCtx);
+    expect(mode()).toBe('both');
+    expect(editor().selection).toEqual([asItem(panel)]);
   });
 });
 

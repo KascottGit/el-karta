@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ProjectKind } from '@el-karta/core';
-import { ChevronRight, FolderPlus, Plus } from 'lucide-react';
+import { FolderPlus, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { Input } from '@/ui/input';
 import { PageHeader } from './page-header';
 import { useReturnFocus } from './use-return-focus';
 import { ProjectKindIcon } from './project-kind';
+import { ProjectMenu } from './project-menu';
 import { useCreateProject, useProjects } from './queries';
 
 const NewProjectForm = z.object({ name: z.string().trim().min(1), kind: ProjectKind });
@@ -67,10 +68,13 @@ export function ProjectListPage() {
       {!empty && projects.data && (
         <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {projects.data.map((project) => (
-            <li key={project.id}>
+            <li
+              key={project.id}
+              className="flex items-center gap-1 rounded-xl bg-card pr-1 ring-1 ring-foreground/10"
+            >
               <Link
                 to={`/projects/${project.id}`}
-                className="flex min-h-16 items-center gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-xl p-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
               >
                 <ProjectKindIcon kind={project.kind} />
                 <span className="min-w-0 flex-1">
@@ -79,8 +83,8 @@ export function ProjectListPage() {
                     {t(`projectKind.${project.kind}`)}
                   </span>
                 </span>
-                <ChevronRight aria-hidden className="size-5 shrink-0 text-muted-foreground" />
               </Link>
+              <ProjectMenu project={project} />
             </li>
           ))}
         </ul>

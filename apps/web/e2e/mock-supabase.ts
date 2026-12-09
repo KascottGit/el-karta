@@ -84,10 +84,21 @@ function ordered(rows: Row[], order: string | null) {
   });
 }
 
-function picked(rows: Row[], select: string | null) {
+/** Columns, and embedded tables as `table(columns)` whose rows point back with `project_id`. */
+function picked(rows: Row[], select: string | null, tables: Record<string, Row[]>): Row[] {
   if (!select || select === '*') return rows;
-  const columns = select.split(',');
-  return rows.map((row) => Object.fromEntries(columns.map((c) => [c, row[c]])));
+  const columns = select.match(/\w+\([^)]*\)|[^,]+/g) ?? [];
+  return rows.map((row) =>
+    Object.fromEntries(
+      columns.map((column) => {
+        const embed = /^(\w+)\(([^)]*)\)$/.exec(column);
+        if (!embed) return [column, row[column]];
+        const [, table = '', inner = ''] = embed;
+        const related = (tables[table] ?? []).filter((r) => r['project_id'] === row['id']);
+        return [table, picked(related, inner, tables)];
+      }),
+    ),
+  );
 }
 
 const CORS = {
@@ -110,7 +121,10 @@ export async function mockSupabase(
   { signedIn = true, email = 'test@example.se' } = {},
 ): Promise<MockSupabase> {
   const { user, session } = sessionFor(email);
-  const mock: MockSupabase = { tables: { projects: [], floors: [], attachments: [] }, email };
+  const mock: MockSupabase = {
+    tables: { projects: [], floors: [], attachments: [], project_members: [] },
+    email,
+  };
   const now = () => new Date().toISOString();
 
   if (signedIn) {
@@ -154,6 +168,11 @@ export async function mockSupabase(
         created_at: now(),
         updated_at: now(),
       });
+      mock.tables['project_members']!.push({
+        project_id: project.id,
+        user_id: user.id,
+        role: 'owner',
+      });
       for (const floor of floors) {
         mock.tables['floors']!.push({
           id: floor.id,
@@ -179,7 +198,9 @@ export async function mockSupabase(
     switch (request.method()) {
       case 'GET':
       case 'HEAD':
-        return answer(picked(ordered(hits, params.get('order')), params.get('select')));
+        return answer(
+          picked(ordered(hits, params.get('order')), params.get('select'), mock.tables),
+        );
       case 'POST': {
         const body = request.postDataJSON() as Row | Row[];
         const rows = (Array.isArray(body) ? body : [body]).map((row) => ({
@@ -188,16 +209,16 @@ export async function mockSupabase(
           ...row,
         }));
         table.push(...rows);
-        return answer(picked(rows, params.get('select')));
+        return answer(picked(rows, params.get('select'), mock.tables));
       }
       case 'PATCH': {
         const body = request.postDataJSON() as Row;
         for (const row of hits) Object.assign(row, body, { updated_at: now() });
-        return answer(picked(hits, params.get('select')));
+        return answer(picked(hits, params.get('select'), mock.tables));
       }
       case 'DELETE':
         mock.tables[name] = table.filter((row) => !hits.includes(row));
-        return answer(picked(hits, params.get('select')));
+        return answer(picked(hits, params.get('select'), mock.tables));
       default:
         throw new NotMocked(`${request.method()} ${name}`);
     }

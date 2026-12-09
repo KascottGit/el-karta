@@ -54,5 +54,7 @@ export function createSyntheticRepository(): Repository {
     },
     createFloor: (record) => stored.createFloor(record),
     deleteFloor: (projectId, floorId) => stored.deleteFloor(projectId, floorId),
+    deleteProject: (projectId) => stored.deleteProject(projectId),
+    leaveProject: (projectId) => stored.leaveProject(projectId),
   };
 }

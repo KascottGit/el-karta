@@ -1,6 +1,7 @@
 import { Maximize, MousePointer2, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { modelStore } from '@/model/store';
 import { deviceMarks } from '@/features/devices/device-marks';
+import { tapLinked } from '@/features/linked/use-linked';
 import { DEFAULT_TOOL, editorStore } from '../editor-store';
 import { boxBetween, boxMode, itemsInBox } from './box-select';
 import { BoxSelectOverlay } from './box-select-overlay';
@@ -41,7 +42,7 @@ export const selectTool: Tool = {
       // A tap on a bare handle (say a wall end) keeps the selection it belongs to.
       if (!p.onHandle && !p.shiftKey && !p.modKey) select([]);
     } else if (p.shiftKey || p.modKey) select(toggleItem(selection, hit));
-    else select([hit]);
+    else if (!(hit.collection === 'devices' && tapLinked(hit.id))) select([hit]);
   },
   // A long press toggles the item under the finger, or on empty canvas lets the next drag draw a box.
   onLongPress: (p, ctx) => {

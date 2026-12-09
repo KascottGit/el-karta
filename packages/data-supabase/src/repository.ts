@@ -1,5 +1,6 @@
 import {
   AttachmentRegion,
+  MemberRole,
   NotFoundError,
   parseFloorRecord,
   parseProjectRecord,
@@ -16,7 +17,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json, Tables } from './database.types.ts';
 
 export type ElKartaClient = SupabaseClient<Database>;
-export type MemberRole = 'editor' | 'viewer';
+/** The roles a project can be shared with; there is one owner, its creator. */
+export type ShareRole = Exclude<MemberRole, 'owner'>;
 export type AttachmentKind = 'floorplan' | 'photo' | 'panel_photo' | 'breaker_list';
 type FileBody = Parameters<ReturnType<ElKartaClient['storage']['from']>['upload']>[1];
 
@@ -56,6 +58,11 @@ export interface SignedUrl {
   expiresAt: number;
 }
 
+/** `RepositoryError.code` when a project's files were removed but its row could not be deleted. */
+export const FILES_REMOVED = 'files-removed';
+
+const STORAGE_PAGE = 1000;
+
 export class RepositoryError extends Error {
   override name = 'RepositoryError';
   constructor(
@@ -66,7 +73,7 @@ export class RepositoryError extends Error {
   }
 }
 
-const fail = (error: { message: string; code?: string }): never => {
+const fail = (error: { message: string; code?: string | undefined }): never => {
   throw new RepositoryError(error.message, error.code);
 };
 
@@ -119,16 +126,23 @@ export class SupabaseRepository implements Repository {
   constructor(private readonly client: ElKartaClient) {}
 
   async listProjects(): Promise<ProjectSummary[]> {
+    const userId = await this.#userId();
     const { data, error } = await this.client
       .from('projects')
-      .select('id, name, kind')
+      .select('id, name, kind, project_members(user_id, role)')
       .order('updated_at', { ascending: false });
     if (error) fail(error);
-    return (data ?? []).map((row) => ({
-      id: row.id,
-      name: row.name,
-      kind: ProjectKind.parse(row.kind),
-    }));
+    return (data ?? []).map((row) => {
+      const own = row.project_members.find((member) => member.user_id === userId);
+      return {
+        id: row.id,
+        name: row.name,
+        kind: ProjectKind.parse(row.kind),
+        // A project is only listed to its members; the least role is the safe reading otherwise.
+        role: own ? MemberRole.parse(own.role) : 'viewer',
+        memberCount: row.project_members.length,
+      };
+    });
   }
 
   async loadProject(projectId: Id): Promise<Model> {
@@ -243,6 +257,45 @@ export class SupabaseRepository implements Repository {
   }
 
   /**
+   * Deletes the project. Its files go first, since the database cascade does not reach Storage: if
+   * any cannot be removed, the row is kept. If the row then cannot be deleted, the error has the
+   * code `FILES_REMOVED`, and calling this again finishes the job.
+   */
+  async deleteProject(projectId: Id): Promise<void> {
+    if ((await this.#role(projectId)) !== 'owner')
+      throw new NotFoundError(`Project ${projectId} not found`);
+    const files = this.client.storage.from(PROJECT_FILES_BUCKET);
+    const paths = await this.#listFiles(projectId);
+    for (let start = 0; start < paths.length; start += STORAGE_PAGE) {
+      const batch = paths.slice(start, start + STORAGE_PAGE);
+      const removed = await files.remove(batch);
+      if (removed.error) throw new RepositoryError(removed.error.message);
+      if (removed.data.length < batch.length)
+        throw new RepositoryError(`Could not remove the files of project ${projectId}`);
+    }
+    const { data, error } = await this.client
+      .from('projects')
+      .delete()
+      .eq('id', projectId)
+      .select('id');
+    const notDeleted = error?.message ?? (data?.length ? null : `Project ${projectId} not deleted`);
+    if (notDeleted !== null) throw new RepositoryError(notDeleted, FILES_REMOVED);
+  }
+
+  /** Removes the caller's own membership. The owner cannot leave (`NotFoundError`). */
+  async leaveProject(projectId: Id): Promise<void> {
+    const userId = await this.#userId();
+    const { data, error } = await this.client
+      .from('project_members')
+      .delete()
+      .eq('project_id', projectId)
+      .eq('user_id', userId)
+      .select('user_id');
+    if (error) fail(error);
+    if (!data?.length) throw new NotFoundError(`No membership in ${projectId} to leave`);
+  }
+
+  /**
    * Stores a file in the project's storage folder and records it as an attachment, both as the
    * signed-in user: only owners and editors can. If the row cannot be added, the file is removed.
    */
@@ -321,12 +374,54 @@ export class SupabaseRepository implements Repository {
   }
 
   /** Adds an existing user (by the email they signed in with) to the project. Owners only. */
-  async shareProject(projectId: Id, email: string, role: MemberRole = 'editor'): Promise<void> {
+  async shareProject(projectId: Id, email: string, role: ShareRole = 'editor'): Promise<void> {
     const { error } = await this.client.rpc('share_project', {
       p_project_id: projectId,
       p_email: email,
       p_role: role,
     });
     if (error) fail(error);
+  }
+
+  async #userId(): Promise<string> {
+    const { data, error } = await this.client.auth.getSession();
+    if (error) fail(error);
+    const id = data.session?.user.id;
+    if (!id) throw new RepositoryError('Not signed in');
+    return id;
+  }
+
+  /** The caller's role in the project, or null when they are not a member. */
+  async #role(projectId: Id): Promise<MemberRole | null> {
+    const userId = await this.#userId();
+    const { data, error } = await this.client
+      .from('project_members')
+      .select('role')
+      .eq('project_id', projectId)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) fail(error);
+    return data ? MemberRole.parse(data.role) : null;
+  }
+
+  /** Every object under `prefix` in the project bucket, subfolders included. */
+  async #listFiles(prefix: string): Promise<string[]> {
+    const files = this.client.storage.from(PROJECT_FILES_BUCKET);
+    const paths: string[] = [];
+    for (let offset = 0; ; offset += STORAGE_PAGE) {
+      const { data, error } = await files.list(prefix, {
+        limit: STORAGE_PAGE,
+        offset,
+        sortBy: { column: 'name', order: 'asc' },
+      });
+      if (error) throw new RepositoryError(error.message);
+      for (const entry of data) {
+        const path = `${prefix}/${entry.name}`;
+        // Storage lists a folder as an entry without an id.
+        if (entry.id === null) paths.push(...(await this.#listFiles(path)));
+        else paths.push(path);
+      }
+      if (data.length < STORAGE_PAGE) return paths;
+    }
   }
 }

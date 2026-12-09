@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { UserPlus } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { Field, inputClass } from '@/features/floorplan/fields/field';
 import { SaveStatus } from '@/features/floorplan/save/save-status';
@@ -15,7 +15,8 @@ import { FloorManager } from './floor-manager';
 import { PageHeader } from './page-header';
 import { PageNotice } from './page-notice';
 import { ProjectKindIcon } from './project-kind';
-import { useShareProject } from './queries';
+import { ProjectMenu } from './project-menu';
+import { useProjects, useShareProject } from './queries';
 import { useLoadedProject } from './use-loaded-project';
 import { UnsavedProjectNotice } from './unsaved-project-notice';
 
@@ -24,6 +25,8 @@ export function ProjectPage() {
   const { projectId = '' } = useParams();
   const project = useLoadedProject(projectId);
   const { model, failed } = project;
+  const navigate = useNavigate();
+  const summary = useProjects().data?.find((p) => p.id === projectId);
 
   if (failed) {
     return (
@@ -47,6 +50,7 @@ export function ProjectPage() {
           <>
             <SaveStatus />
             <ShareProject projectId={projectId} />
+            {summary && <ProjectMenu project={summary} onRemoved={() => navigate('/')} />}
           </>
         }
       />

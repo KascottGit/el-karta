@@ -106,7 +106,7 @@ select results_eq(
   'editor deletes a floor'
 );
 select is_empty($$ delete from public.projects returning id $$, 'editor cannot delete the project');
-select is_empty($$ delete from public.project_members returning user_id $$, 'editor cannot remove members');
+select is_empty($$ delete from public.project_members where user_id <> 'b0000000-0000-4000-8000-000000000002' returning user_id $$, 'editor cannot remove members');
 select lives_ok(
   $$ insert into storage.objects (bucket_id, name) values ('project-files', 'e0000000-0000-4000-8000-000000000010/photo.jpg') $$,
   'editor uploads project files'
