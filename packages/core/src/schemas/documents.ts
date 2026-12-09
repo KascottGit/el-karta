@@ -57,6 +57,10 @@ export type FloorData = z.infer<typeof FloorData>;
 export const ProjectKind = z.enum(['home', 'office', 'warehouse', 'other']);
 export type ProjectKind = z.infer<typeof ProjectKind>;
 
+/** A person's role in a project: the owner (one, its creator) deletes it and shares it; editors write; viewers read. */
+export const MemberRole = z.enum(['owner', 'editor', 'viewer']);
+export type MemberRole = z.infer<typeof MemberRole>;
+
 export const ProjectRecord = z.object({
   id: Id,
   name: z.string(),

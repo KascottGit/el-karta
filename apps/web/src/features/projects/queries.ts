@@ -1,5 +1,5 @@
 import { createEmptyProject, type FloorRecord, type Id, type ProjectKind } from '@el-karta/core';
-import { SupabaseRepository, type MemberRole } from '@el-karta/data-supabase';
+import { SupabaseRepository, type ShareRole } from '@el-karta/data-supabase';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/app/supabase';
 import { modelStore } from '@/model/store';
@@ -36,9 +36,24 @@ export function useCreateProject() {
   });
 }
 
+/** Deletes the project (owners) or leaves it (everyone else). Call `forget` once the page has moved on. */
+export function useRemoveProject(action: 'delete' | 'leave') {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (id: Id) =>
+      action === 'delete' ? repository.deleteProject(id) : repository.leaveProject(id),
+  });
+  const forget = (id: Id) => {
+    queryClient.removeQueries({ queryKey: keys.project(id) });
+    if (modelStore.getState().model?.project.id === id) modelStore.getState().clear();
+    void queryClient.invalidateQueries({ queryKey: keys.projects });
+  };
+  return { mutation, forget };
+}
+
 export const useShareProject = (projectId: Id) =>
   useMutation({
-    mutationFn: ({ email, role }: { email: string; role: MemberRole }) =>
+    mutationFn: ({ email, role }: { email: string; role: ShareRole }) =>
       repository.shareProject(projectId, email, role),
   });
 

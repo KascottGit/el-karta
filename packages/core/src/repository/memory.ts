@@ -1,5 +1,5 @@
 import { parseFloorRecord, parseProjectRecord } from '../migrations/index.ts';
-import type { FloorRecord, Id, Model, ProjectRecord } from '../schemas/index.ts';
+import type { FloorRecord, Id, MemberRole, Model, ProjectRecord } from '../schemas/index.ts';
 import {
   NotFoundError,
   type ProjectSummary,
@@ -10,6 +10,8 @@ import {
 interface StoredProject {
   project: string;
   floors: Map<Id, string>;
+  role: MemberRole;
+  memberCount: number;
 }
 
 /** Runs synchronously but reports errors as rejected promises, like a remote repository would. */
@@ -21,15 +23,19 @@ const settle = <T>(fn: () => T | Promise<T>): Promise<T> => {
   }
 };
 
-/** Stores serialized documents and parses them on load, like a database would. For tests, demos and offline tooling. */
+/**
+ * Stores serialized documents and parses them on load, like a database would. For tests, demos and
+ * offline tooling. Seen by one signed-in person: the owner of what they create, and a member of what
+ * `addSharedProject` adds.
+ */
 export class InMemoryRepository implements Repository {
   readonly #projects = new Map<Id, StoredProject>();
 
   listProjects(): Promise<ProjectSummary[]> {
     return settle(() =>
-      [...this.#projects.values()].map(({ project }) => {
+      [...this.#projects.values()].map(({ project, role, memberCount }) => {
         const { id, name, kind } = parseProjectRecord(JSON.parse(project));
-        return { id, name, kind };
+        return { id, name, kind, role, memberCount };
       }),
     );
   }
@@ -47,17 +53,16 @@ export class InMemoryRepository implements Repository {
   }
 
   createProject(model: Model): Promise<Model> {
-    return settle(() => {
-      if (this.#projects.has(model.project.id))
-        throw new Error(`Project ${model.project.id} already exists`);
-      this.#projects.set(model.project.id, {
-        project: JSON.stringify(model.project),
-        floors: new Map(
-          Object.values(model.floors).map((floor) => [floor.id, JSON.stringify(floor)]),
-        ),
-      });
-      return this.loadProject(model.project.id);
-    });
+    return this.#store(model, 'owner', 1);
+  }
+
+  /** Adds a project someone else owns and has shared with this person as `role`. */
+  addSharedProject(
+    model: Model,
+    role: Exclude<MemberRole, 'owner'>,
+    memberCount = 2,
+  ): Promise<Model> {
+    return this.#store(model, role, memberCount);
   }
 
   saveProject(record: ProjectRecord, expectedVersion: number): Promise<SaveResult<ProjectRecord>> {
@@ -98,6 +103,38 @@ export class InMemoryRepository implements Repository {
     return settle(() => {
       if (!this.#get(projectId).floors.delete(floorId))
         throw new NotFoundError(`Floor ${floorId} not found`);
+    });
+  }
+
+  deleteProject(projectId: Id): Promise<void> {
+    return settle(() => {
+      if (this.#get(projectId).role !== 'owner')
+        throw new NotFoundError(`Project ${projectId} not found`);
+      this.#projects.delete(projectId);
+    });
+  }
+
+  leaveProject(projectId: Id): Promise<void> {
+    return settle(() => {
+      if (this.#get(projectId).role === 'owner')
+        throw new NotFoundError(`No membership in ${projectId} to leave`);
+      this.#projects.delete(projectId);
+    });
+  }
+
+  #store(model: Model, role: MemberRole, memberCount: number): Promise<Model> {
+    return settle(() => {
+      if (this.#projects.has(model.project.id))
+        throw new Error(`Project ${model.project.id} already exists`);
+      this.#projects.set(model.project.id, {
+        project: JSON.stringify(model.project),
+        floors: new Map(
+          Object.values(model.floors).map((floor) => [floor.id, JSON.stringify(floor)]),
+        ),
+        role,
+        memberCount,
+      });
+      return this.loadProject(model.project.id);
     });
   }
 

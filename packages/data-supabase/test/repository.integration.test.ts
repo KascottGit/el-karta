@@ -302,4 +302,94 @@ describe('SupabaseRepository (local Supabase)', () => {
       'only the project owner',
     );
   });
+
+  it("lists each project with the caller's role and the number of members", async () => {
+    const { ownerRepo, editorRepo, created } = await sharedProject();
+    const summary = async (repo: SupabaseRepository) =>
+      (await repo.listProjects()).find((p) => p.id === created.project.id);
+    expect(await summary(ownerRepo)).toMatchObject({ role: 'owner', memberCount: 2 });
+    expect(await summary(editorRepo)).toMatchObject({ role: 'editor', memberCount: 2 });
+  });
+
+  describe('deleting and leaving a project', () => {
+    async function withFiles() {
+      const shared = await sharedProject();
+      const { created, ownerRepo, owner } = shared;
+      const floorId = Object.keys(created.floors)[0]!;
+      const attachment: NewAttachment = {
+        id: crypto.randomUUID(),
+        projectId: created.project.id,
+        floorId,
+        kind: 'floorplan',
+        extension: 'png',
+        contentType: 'image/png',
+        body: new Uint8Array([1, 2, 3]),
+      };
+      await ownerRepo.uploadAttachment(attachment);
+      const files = owner.client.storage.from(PROJECT_FILES_BUCKET);
+      const json = await files.upload(
+        `${created.project.id}/ai-import/${floorId}.json`,
+        new Blob(['{}'], { type: 'application/json' }),
+        { contentType: 'application/json' },
+      );
+      expect(json.error).toBeNull();
+      const listFiles = async () => {
+        const top = await files.list(created.project.id);
+        const nested = await files.list(`${created.project.id}/ai-import`);
+        return [...(top.data ?? []), ...(nested.data ?? [])]
+          .filter((entry) => entry.id !== null)
+          .map((entry) => entry.name)
+          .sort();
+      };
+      return { ...shared, attachment, floorId, listFiles };
+    }
+
+    it('lets the owner delete the project with every file under its folder', async () => {
+      const { ownerRepo, editorRepo, created, attachment, floorId, listFiles } = await withFiles();
+      expect(await listFiles()).toEqual([`${attachment.id}.png`, `${floorId}.json`].sort());
+
+      await ownerRepo.deleteProject(created.project.id);
+      await expect(ownerRepo.loadProject(created.project.id)).rejects.toThrow(NotFoundError);
+      await expect(editorRepo.loadProject(created.project.id)).rejects.toThrow(NotFoundError);
+      expect((await ownerRepo.listProjects()).map((p) => p.id)).not.toContain(created.project.id);
+      expect((await editorRepo.listProjects()).map((p) => p.id)).not.toContain(created.project.id);
+
+      // Files are only visible to members, so a new project with the same id shows what was left.
+      await ownerRepo.createProject(created);
+      expect(await listFiles()).toEqual([]);
+    });
+
+    it('does not let an editor delete the project, and removes nothing', async () => {
+      const { ownerRepo, editorRepo, created, listFiles } = await withFiles();
+      const before = await listFiles();
+      await expect(editorRepo.deleteProject(created.project.id)).rejects.toThrow(NotFoundError);
+      expect(await ownerRepo.loadProject(created.project.id)).toEqual(created);
+      expect(await listFiles()).toEqual(before);
+      expect(before).toHaveLength(2);
+    });
+
+    it('lets an editor leave, removing only their own membership', async () => {
+      const { ownerRepo, editorRepo, created } = await sharedProject();
+      const viewer = await signedInUser('viewer');
+      const viewerRepo = new SupabaseRepository(viewer.client);
+      await ownerRepo.shareProject(created.project.id, viewer.email, 'viewer');
+
+      await editorRepo.leaveProject(created.project.id);
+      expect((await editorRepo.listProjects()).map((p) => p.id)).not.toContain(created.project.id);
+      await expect(editorRepo.loadProject(created.project.id)).rejects.toThrow(NotFoundError);
+      await expect(editorRepo.leaveProject(created.project.id)).rejects.toThrow(NotFoundError);
+      expect(
+        (await ownerRepo.listProjects()).find((p) => p.id === created.project.id),
+      ).toMatchObject({ role: 'owner', memberCount: 2 });
+      expect(await viewerRepo.loadProject(created.project.id)).toEqual(created);
+    });
+
+    it('does not let the owner leave', async () => {
+      const { ownerRepo, created } = await sharedProject();
+      await expect(ownerRepo.leaveProject(created.project.id)).rejects.toThrow(NotFoundError);
+      expect(
+        (await ownerRepo.listProjects()).find((p) => p.id === created.project.id),
+      ).toMatchObject({ role: 'owner', memberCount: 2 });
+    });
+  });
 });
