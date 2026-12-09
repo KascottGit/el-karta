@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSynthetic, selectTool } from './editor';
+import { fixture } from './background';
 import { expectStableViewport } from './layout';
 import { placeOnWall, readFloor } from './power';
 
@@ -34,7 +35,7 @@ test('a gruppförteckning from Excel becomes the breakers of a new main panel', 
     await expect(sheet.getByRole('button', { name: 'Importera' })).toBeDisabled();
     await check('import sheet open');
 
-    await sheet.getByLabel('Fil (CSV)').setInputFiles('e2e/fixtures/gruppforteckning-excel.csv');
+    await sheet.getByLabel('Fil (CSV)').setInputFiles(fixture('gruppforteckning-excel.csv'));
     await expect(sheet.getByLabel('Rader för central')).toHaveValue('A1');
     await expect(sheet.getByText('16 rader importeras')).toBeVisible();
     const preview = sheet.getByRole('table', { name: 'Rader som importeras' });
