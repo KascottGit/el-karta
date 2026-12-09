@@ -1,6 +1,6 @@
 # M9f – Fixes from use: delete a project, downstream highlighting
 
-Status: **approved 2026-12-09** (an owner can delete a project with other members, who are warned about; the mode pill toggles too). Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9f/t<k>-<slug>` merge into it).
+Status: **done 2026-12-09**, approved 2026-12-09 (an owner can delete a project with other members, who are warned about; the mode pill toggles too). Milestone branch: `claude/amazing-cannon-fru3y9` (this session's branch; task branches `m9f/t<k>-<slug>` merge into it).
 
 From PLAN.md: Two small gaps found while using the app. No new concepts; both extend what exists.
 
@@ -108,3 +108,16 @@ Common acceptance for every task:
 ## Order and parallelism
 
 One agent at a time (ADR 0005): T0 → T1 → T2 → T3. T1 and T2 have disjoint Touches apart from their own i18n sections, so the order between them does not matter.
+
+## Results
+
+- **T1 – Delete and leave a project** (reviewed, approved). `Repository.deleteProject` and `leaveProject` (in-memory and Supabase); `ProjectSummary` has `role` and `memberCount`; `MemberRole` is a Zod enum in core (data-supabase's sharing role is now `ShareRole`). Supabase delete: owner check, then every object under `<projectId>/` in `project-files` (recursive, paged), then the row; a short removal stops before the row, and a failed row delete after the files reports `files-removed` (own text; a retry finishes). New migration `20261209120000_leave_project.sql` (policy "members leave projects"). `ProjectMenu` with a confirmation sheet on the project list cards and the project page header; the delete warning counts the other members. pgTAP `delete-project.test.sql` (16), 5 integration tests, unit tests, e2e `delete-project.spec.ts`. Also touched: `synthetic-save.ts`, `e2e/mock-supabase.ts` (embedded selects), ADR 0004 (one paragraph), `rls.test.sql` (its "editor cannot remove members" check now targets another member's row).
+- **T2 – Downstream highlighting** (reviewed; one fix). `LinkedMode` and `LinkedSet.toggles` in core; `powerLinked(ctx, id, mode)`: a device that feeds something shows what it feeds, plus its upstream path in `both`; a leaf keeps path and the rest of its circuit; `toggles` only when it feeds something and has something upstream (so not a main panel). `linkedStore` holds `{ focus, mode }`, mode reset on a focus change. `tapLinked` (in `use-linked.ts`, to avoid an import cycle) is called by the select tool's plain tap, `selectPicked` and `focusDevice`; it flips only when the pick would otherwise change nothing (review fix: a focus kept across a floor switch, or a breaker with its panel closed, navigates instead). `ModePill` in 2D and 3D toggles too; the floor pill's look became the shared `FloatPill`. Unit tests (chain with a sibling, sub-panel, leaf, main panel, switch, invariant), perf for both modes, e2e `linked-mode.spec.ts` in 2D and 3D under `expectStableViewport`.
+- Suites on the merged branch: typecheck and lint pass; `pnpm test` 1525/1527 on the full run, with the two perf timings (search index, 3D main-panel highlight) failing under the parallel load and passing twice when run alone; `pnpm test:db` 82/82; repository integration 13/13 (the suggestions file needs the `ai-pass` function, which cannot be served here, as in M9e); e2e 123/126 on the local stack; the 3 that fail are the `ai-import` and photo-analysis specs that need the `ai-pass` function served (the same 3 as in M9e).
+
+## Follow-ups
+
+- The `files-removed` path has no integration test (the local stack cannot make the row delete fail as a signed-in user).
+- A file uploaded by an editor while an owner deletes the project can be left in Storage.
+- The search-index and 3D-highlight perf tests are close to their budgets when every Vitest project runs at once in this container.
+- The synthetic projects have no junction boxes or chained loads; the e2e rewires one circuit. A chain in `generateProject('medium')` would make the downstream view easier to try by hand.

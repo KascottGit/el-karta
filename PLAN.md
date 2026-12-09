@@ -397,7 +397,7 @@ Every run: select context → call the model with structured output → parse wi
 
 ## Milestones
 
-Done: M0–M6, M9, M9b, M9c, M9d, M9e, provider review, M11. **Order from here:** M9f → M7 → M9g → M8 → M10 → M9h → M12 → M13 → M14 → M15 → M16. M4b is on hold until the person has exported full facits; it then goes in at the next milestone boundary (its draft plan is `docs/milestones/M4b.md`). M9 and M11 came first, so each says what it pulls forward from the milestones it skipped.
+Done: M0–M6, M9, M9b, M9c, M9d, M9e, M9f, provider review, M11. **Order from here:** M7 (T1–T3 merged; T4–T6 left) → M9g → M8 → M10 → M9h → M12 → M13 → M14 → M15 → M16. M4b is on hold until the person has exported full facits; it then goes in at the next milestone boundary (its draft plan is `docs/milestones/M4b.md`). M9 and M11 came first, so each says what it pulls forward from the milestones it skipped.
 
 ### M0 – Scaffold
 pnpm monorepo with the structure above; Node and pnpm versions pinned (`.nvmrc`, `packageManager`). Vite + React + TS strict, Tailwind + shadcn/ui, React Router, i18next, ESLint with import-boundary rules + Prettier, Vitest, PWA. `AGENTS.md` (conventions, commands, boundaries, "minimal comments" rule), `CLAUDE.md` pointing to it, `docs/decisions/` with ADR 0001 recording this stack. GitHub Actions: CI (typecheck, lint, test, build) on every push, and deploy to GitHub Pages from `main` as described under Hosting. Dependabot configured. Supabase CLI initialised, local stack runs, `.env.example` committed, `.env.local` git-ignored.
@@ -482,6 +482,9 @@ Each floor is drawn on its own plan image, so its plan coordinates have their ow
 **Done when:** the two floors of our own house, traced from two separately scaled and rotated images, line up in 3D so the outer walls and the stairwell match within about 5 cm; the alignment survives a reload, is undone in one step, and works on a laptop and a phone.
 
 ### M9f – Fixes from use: delete a project, downstream highlighting
+
+Status: **done** (`docs/milestones/M9f.md`).
+
 Two small gaps found while using the app. No new concepts; both extend what exists.
 - **Delete a project.** There is no way to delete a project today, although RLS already lets an owner delete one (`owners delete projects`) and every table cascades from `projects`. Add `deleteProject` to the `Repository` interface (in-memory and Supabase). The cascade does not reach Storage, so the files under the project's prefix in `project-files` (plan images, photos) are removed too, before the row; if that fails, nothing is deleted and the person is told. In the UI: "Ta bort projekt" in the project's menu on the project list and project page, owners only, with a confirmation that names the project and says what goes (floors, devices, photos) and that it cannot be undone. A member who is not the owner gets "Lämna projekt" instead (removes their own `project_members` row; needs an RLS policy for that). pgTAP: an editor cannot delete the project, the owner can, and a member can leave but not remove others.
 - **Highlight downstream, unless a leaf is selected.** Today `powerLinked` lights the whole circuit from its breaker for any device that is not a breaker or panel, so selecting a junction box or the first outlet in a chain lights the rest of the circuit too, and you can't see what that device actually feeds. New rule, by whether the focus feeds anything:
