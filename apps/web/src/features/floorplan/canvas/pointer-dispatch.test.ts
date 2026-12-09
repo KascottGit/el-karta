@@ -10,6 +10,7 @@ import {
   type Tool,
 } from './extension';
 import type { PointerKind } from './gestures';
+import { mouseWorld } from './mouse-position';
 import { createPointerDispatch } from './pointer-dispatch';
 import { pointerFixtures } from './pointer-fixtures';
 
@@ -206,6 +207,20 @@ describe('pointer dispatch', () => {
     dispatch.leave(mouse(-1, 50, { buttons: 0 }));
     dispatch.leave(touch(3, -1, 50));
     expect(calls).toEqual(['draw drag 60,50', 'draw cancel', 'draw leave']);
+  });
+
+  it('keeps the mouse position over the canvas for shortcuts, and drops it on leave and touch', () => {
+    const { dispatch, mouse, touch } = setup();
+    dispatch.move(mouse(40, 30, { buttons: 0 }));
+    expect(mouseWorld()).toEqual({ x: 40, y: 30 });
+    editorStore.getState().setViewport({ x: 10, y: -20, scale: 2 });
+    expect(mouseWorld()).toEqual({ x: 15, y: 25 });
+    editorStore.getState().setViewport({ x: 0, y: 0, scale: 1 });
+    dispatch.leave(mouse(-1, 50, { buttons: 0 }));
+    expect(mouseWorld()).toBeNull();
+    dispatch.move(mouse(40, 30, { buttons: 0 }));
+    dispatch.down(touch(1, 50, 50));
+    expect(mouseWorld()).toBeNull();
   });
 
   describe('long press', () => {

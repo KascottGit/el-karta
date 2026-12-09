@@ -7,6 +7,7 @@ const shortcuts = {
     ['w', 'wall'],
   ]),
   actions: new Map([['f', 'zoom-to-fit']]),
+  modActions: new Map([['c', 'copy']]),
 };
 
 const key = (k: string, mods: Partial<KeyInput> = {}): KeyInput => ({
@@ -23,6 +24,19 @@ describe('resolveKey', () => {
     expect(resolveKey(key('Escape'), shortcuts)).toEqual({ kind: 'cancel' });
     expect(resolveKey(key('Delete'), shortcuts)).toEqual({ kind: 'delete' });
     expect(resolveKey(key('Backspace'), shortcuts)).toEqual({ kind: 'delete' });
+  });
+
+  it('maps Ctrl/Cmd + a modShortcut to its action, and not without the modifier', () => {
+    expect(resolveKey(key('c', { ctrlKey: true }), shortcuts)).toEqual({
+      kind: 'action',
+      id: 'copy',
+    });
+    expect(resolveKey(key('C', { metaKey: true }), shortcuts)).toEqual({
+      kind: 'action',
+      id: 'copy',
+    });
+    expect(resolveKey(key('c'), shortcuts)).toBeNull();
+    expect(resolveKey(key('c', { ctrlKey: true, shiftKey: true }), shortcuts)).toBeNull();
   });
 
   it('maps Ctrl/Cmd+Z to undo and Ctrl/Cmd+Shift+Z or Ctrl+Y to redo', () => {

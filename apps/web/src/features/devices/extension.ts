@@ -1,6 +1,11 @@
 import type { EditorExtension } from '@/features/floorplan/canvas/extension';
 import { union } from '@/features/floorplan/canvas/rect';
+import { ClipboardPaste, Copy } from 'lucide-react';
 import { ArrayPanel, ArrayPreview } from './array-panel';
+import { copySelection, hasCopyable, pasteAtPointerOrStart } from './clipboard-actions';
+import { clipboardStore } from './clipboard-store';
+import { ClipboardOverlay } from './paste-preview';
+import { pasteTool } from './paste-tool';
 import { NamingPanel } from './naming-panel';
 import { DevicePanel } from './device-panel';
 import { hasArrayable, hasDeviceSelected, hasDevicesSelected } from './device-selection';
@@ -17,6 +22,29 @@ import { DraggedDevice } from './dragged-device';
  */
 export const devicesExtension: EditorExtension = {
   id: 'devices',
+  tools: [pasteTool],
+  actions: [
+    {
+      id: 'copy',
+      label: 'bulk.clipboard.copy',
+      icon: Copy,
+      order: 30,
+      modShortcut: 'c',
+      enabled: hasCopyable,
+      run: (ctx) => {
+        copySelection(ctx.floorId);
+      },
+    },
+    {
+      id: 'paste',
+      label: 'bulk.clipboard.paste',
+      icon: ClipboardPaste,
+      order: 31,
+      modShortcut: 'v',
+      enabled: () => clipboardStore.getState().clipboard !== null,
+      run: pasteAtPointerOrStart,
+    },
+  ],
   layers: [
     {
       id: 'devices',
@@ -28,6 +56,7 @@ export const devicesExtension: EditorExtension = {
     },
     { id: 'dragged-device', layer: 'overlays', order: 5, Component: DraggedDevice },
     { id: 'array-preview', layer: 'overlays', order: 6, Component: ArrayPreview },
+    { id: 'clipboard', layer: 'overlays', order: 7, Component: ClipboardOverlay },
     { id: 'device-move-handles', layer: 'overlays', order: 24, Component: DeviceMoveHandles },
   ],
   handles: [deviceMove],
