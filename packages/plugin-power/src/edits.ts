@@ -94,10 +94,29 @@ export const toggleMember =
   };
 
 /** `C-F3`, or just `F3` while the panel has no name. */
-const breakerLabel = (panel: Device, slot: number) =>
+export const breakerLabel = (panel: Device, slot: number) =>
   panel.label.trim() === ''
     ? `F${String(slot + 1)}`
     : fillLabel(breakerLabelTemplate.pattern, { n: slot + 1, parent: panel.label });
+
+/** A breaker for `slot` of `panel`, named after the panel and slot (`C-F3`) unless `label` is given. */
+export const newBreaker = (
+  panel: Device,
+  slot: number,
+  breakerId: Id,
+  newId: NewId,
+  props: BreakerProps = {},
+  label?: string,
+): Device => ({
+  id: breakerId,
+  domain: POWER_DOMAIN,
+  type: 'breaker',
+  label: label ?? breakerLabel(panel, slot),
+  placement: { kind: 'container', parentId: panel.id, slot },
+  props,
+  ports: [{ id: newId(), domain: POWER_DOMAIN, kind: POWER_PORTS.powerOut }],
+  provenance: MANUAL,
+});
 
 /** A new breaker in the panel's first free slot, named after the panel and slot (`C-F3`). */
 export const addBreaker =
@@ -106,17 +125,7 @@ export const addBreaker =
     const found = findDevice(base, panelId);
     if (!found || !isPanel(found.device)) throw new EditError(`Unknown panel ${panelId}`);
     const slot = firstFreeSlot(base, panelId);
-    const breaker: Device = {
-      id: breakerId,
-      domain: POWER_DOMAIN,
-      type: 'breaker',
-      label: breakerLabel(found.device, slot),
-      placement: { kind: 'container', parentId: panelId, slot },
-      props,
-      ports: [{ id: newId(), domain: POWER_DOMAIN, kind: POWER_PORTS.powerOut }],
-      provenance: MANUAL,
-    };
-    addDevice(found.floor.id, breaker)(draft, base);
+    addDevice(found.floor.id, newBreaker(found.device, slot, breakerId, newId, props))(draft, base);
   };
 
 /** Moves a breaker to another slot of its panel; a breaker already there takes the old slot. */
