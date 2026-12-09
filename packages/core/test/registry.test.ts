@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CONTAINS, createRegistry, fillLabel, RegistryError } from '../src/index.ts';
+import {
+  buildGraph,
+  CONTAINS,
+  createRegistry,
+  fillLabel,
+  linkedSet,
+  RegistryError,
+  type LinkedMode,
+} from '../src/index.ts';
 import { ModelBuilder } from './builder.ts';
 import { testNetwork, testPower } from './plugins.ts';
 
@@ -33,6 +41,31 @@ describe('plugin registry', () => {
     const [front, back] = device(patch.id).ports;
     expect(registry.linkedPorts(device(patch.id), front!.id)).toEqual(new Set([back!.id]));
     expect(registry.linkedPorts(device(outlet.id), outlet.port('power-in'))).toBeNull();
+  });
+});
+
+describe('linkedSet', () => {
+  it('asks the device’s plugin in the given mode, and is null for unknown devices', () => {
+    const modes: LinkedMode[] = [];
+    const registry = createRegistry([
+      {
+        ...testPower,
+        linked: (_ctx, focus, mode) => {
+          modes.push(mode);
+          return { focus, path: [], circuit: [], control: [], toggles: false };
+        },
+      },
+      testNetwork,
+    ]);
+    const b = new ModelBuilder();
+    const outlet = b.floorDevice(0, 'outlet', ['power-in']);
+    const patch = b.floorDevice(0, 'patch_panel', ['front'], { domain: 'network' });
+    const model = b.build();
+    const ctx = { model, graph: buildGraph(model) };
+    expect(linkedSet(registry, ctx, outlet.id, 'both')?.focus).toBe(outlet.id);
+    expect(modes).toEqual(['both']);
+    expect(linkedSet(registry, ctx, patch.id, 'both')).toBeNull();
+    expect(linkedSet(registry, ctx, 'gone', 'downstream')).toBeNull();
   });
 });
 

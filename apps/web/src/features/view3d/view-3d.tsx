@@ -1,6 +1,7 @@
 import type { Id } from '@el-karta/core';
 import { Canvas } from '@react-three/fiber';
 import { useTranslation } from 'react-i18next';
+import { ModePill } from '@/features/linked/mode-pill';
 import { useCanvasColors } from '@/ui/theme/tokens';
 import { CAMERA_FOV } from './camera';
 import { View3dControls } from './view3d-controls';
@@ -39,6 +40,10 @@ export function View3d({
         <Scene floorId={floorId} onOpenFloor={onOpenFloor} />
       </Canvas>
       <View3dControls floorId={floorId} />
+      {/* Where the 2D view's floats sit, so the pill does not jump when the view mode changes. */}
+      <div className="pointer-events-none absolute top-14 left-2 z-10 flex gap-2 *:pointer-events-auto">
+        <ModePill />
+      </div>
     </div>
   );
 }

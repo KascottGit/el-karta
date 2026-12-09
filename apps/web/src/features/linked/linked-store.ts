@@ -1,20 +1,37 @@
-import type { Id } from '@el-karta/core';
+import type { Id, LinkedMode } from '@el-karta/core';
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import { openChildStore } from '@/features/containers/open-child-store';
 import { editorStore } from '@/features/floorplan/editor-store';
 
-/** The device whose links every view highlights. UI state, never saved or undone. */
+/**
+ * The device whose links every view highlights, and which way they are shown. `mode` starts over at
+ * `downstream` whenever the focus changes. UI state, never saved or undone.
+ */
 export interface LinkedState {
   focus: Id | null;
+  mode: LinkedMode;
 }
 
-export const linkedStore = createStore<LinkedState>()(() => ({ focus: null }));
+export const linkedStore = createStore<LinkedState>()(() => ({
+  focus: null,
+  mode: 'downstream',
+}));
 
 export const useLinkedFocus = (): Id | null => useStore(linkedStore, (s) => s.focus);
+export const useLinkedMode = (): LinkedMode => useStore(linkedStore, (s) => s.mode);
+
+export function setFocus(focus: Id | null) {
+  if (linkedStore.getState().focus !== focus) linkedStore.setState({ focus, mode: 'downstream' });
+}
 
 export function clearFocus() {
-  linkedStore.setState({ focus: null });
+  setFocus(null);
+}
+
+export function toggleLinkedMode() {
+  const { mode } = linkedStore.getState();
+  linkedStore.setState({ mode: mode === 'downstream' ? 'both' : 'downstream' });
 }
 
 // A single selected device is the focus, and an open breaker takes over from its panel. Another
@@ -25,7 +42,7 @@ editorStore.subscribe((state, prev) => {
   const [only, ...rest] = state.selection;
   if (only?.collection === 'devices' && rest.length === 0) {
     const open = openChildStore.getState().open;
-    linkedStore.setState({ focus: open?.containerId === only.id ? open.childId : only.id });
+    setFocus(open?.containerId === only.id ? open.childId : only.id);
   } else if (state.selection.length > 0 || state.floorId === prev.floorId) {
     clearFocus();
   }
@@ -33,12 +50,12 @@ editorStore.subscribe((state, prev) => {
 
 openChildStore.subscribe((state, prev) => {
   if (state.open === prev.open) return;
-  if (state.open) linkedStore.setState({ focus: state.open.childId });
+  if (state.open) setFocus(state.open.childId);
   else if (prev.open && linkedStore.getState().focus === prev.open.childId) {
     const container = prev.open.containerId;
     const kept = editorStore
       .getState()
       .selection.some((s) => s.collection === 'devices' && s.id === container);
-    linkedStore.setState({ focus: kept ? container : null });
+    setFocus(kept ? container : null);
   }
 });
