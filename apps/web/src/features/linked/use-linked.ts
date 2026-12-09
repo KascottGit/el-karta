@@ -9,6 +9,8 @@ import {
 } from '@el-karta/core';
 import { useMemo } from 'react';
 import { registry } from '@/plugins';
+import { openChildStore } from '@/features/containers/open-child-store';
+import { editorStore } from '@/features/floorplan/editor-store';
 import { modelStore, useModelStore } from '@/model/store';
 import { linkedStore, toggleLinkedMode, useLinkedFocus, useLinkedMode } from './linked-store';
 
@@ -94,12 +96,21 @@ export function useLinked(): Linked | null {
   return useMemo(() => currentLinked(), [focus, mode, model, graph]);
 }
 
+/** Whether picking the device again would change nothing: it is the sole selection or the open child. */
+function isShown(deviceId: Id): boolean {
+  const [only, ...rest] = editorStore.getState().selection;
+  if (rest.length === 0 && only?.collection === 'devices' && only.id === deviceId) return true;
+  return openChildStore.getState().open?.childId === deviceId;
+}
+
 /**
- * A tap on a device: when it is already the focus and its set has another mode, flips the mode
- * and returns true, and the caller leaves the selection as it is.
+ * A tap on a device: when it is already the focus, already shown (so the tap would re-select it)
+ * and its set has another mode, flips the mode and returns true, and the caller leaves the
+ * selection as it is. A focus kept across a floor switch is not shown, so it navigates instead.
  */
 export function tapLinked(deviceId: Id): boolean {
-  if (linkedStore.getState().focus !== deviceId || !currentLinked()?.set.toggles) return false;
+  if (linkedStore.getState().focus !== deviceId || !isShown(deviceId)) return false;
+  if (!currentLinked()?.set.toggles) return false;
   toggleLinkedMode();
   return true;
 }
