@@ -16,25 +16,23 @@ Conventions for anyone (human or agent) changing this repo. `PLAN.md` holds the 
 
 ## Commands
 
-| Command                                                | What it does                                                                                                                                                                                                                                                                                                         |
-| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                         | Install everything (Node and pnpm versions are pinned in `.nvmrc` and `packageManager`)                                                                                                                                                                                                                              |
-| `pnpm dev`                                             | Web app on http://localhost:5173                                                                                                                                                                                                                                                                                     |
-| `pnpm build`                                           | Production build of every app                                                                                                                                                                                                                                                                                        |
-| `pnpm test`                                            | All Vitest projects (`core`, `web`, `tooling`)                                                                                                                                                                                                                                                                       |
-| `pnpm typecheck`                                       | `tsc --noEmit` for every package                                                                                                                                                                                                                                                                                     |
-| `pnpm lint`                                            | ESLint (incl. import boundaries) + Prettier check; `pnpm format` fixes formatting                                                                                                                                                                                                                                    |
-| `pnpm perf`                                            | Load and tracing timings on the synthetic projects                                                                                                                                                                                                                                                                   |
-| `pnpm supabase start`                                  | Local Supabase stack (needs Docker); `pnpm supabase db reset` re-applies migrations                                                                                                                                                                                                                                  |
-| `pnpm test:db`                                         | pgTAP tests in `supabase/tests` (RLS) against the local stack                                                                                                                                                                                                                                                        |
-| `pnpm test:integration`                                | `SupabaseRepository` and the `ai-pass` function against the local stack, as real signed-up users; serve the function first with `tooling/scripts/serve-functions.sh packages/data-supabase/test/ai-pass.env` (fake AI provider)                                                                                      |
-| `pnpm eval floorplan [--provider <id>] [--model <id>]` | Floor-plan evals against `evals/floorplan/facit` (calls the real model; needs the provider's key, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, read from `supabase/functions/.env` if unset). Not run in CI                                                                                                              |
-| `pnpm eval photo [--provider <id>] [--model <id>]`     | Photo-pass evals against `evals/photo/facit` on the exported floors in `evals/photo/floors` (photos in the ignored `photos/`; `--earlier` adds earlier photos of the room); same keys as above. Not run in CI                                                                                                        |
-| `pnpm eval summary`                                    | Writes `evals/results/floorplan-summary.md` and `photo-summary.md` (scores, cost per plan or photo, latency and failure rate per provider, model and mode) from the `floorplan.csv` and `photo.csv` beside them; no model calls                                                                                      |
-| `pnpm test:e2e`                                        | Playwright smoke tests; the app runs against the local stack and reads magic links from Mailpit; serve the function with `tooling/scripts/serve-functions.sh apps/web/e2e/fixtures/ai-import.env` first. `e2e/mock-supabase.ts` is only for UI-only specs (`pages.spec.ts`) and never replaces the local-stack specs |
-| `pnpm db:types`                                        | Regenerate `packages/data-supabase/src/database.types.ts` after changing a migration                                                                                                                                                                                                                                 |
+- `pnpm install`: Install everything (Node and pnpm versions are pinned in `.nvmrc` and `packageManager`)
+- `pnpm dev`: Web app on http://localhost:5173
+- `pnpm build`: Production build of every app
+- `pnpm test`: All Vitest projects (`core`, `web`, `tooling`)
+- `pnpm typecheck`: `tsc --noEmit` for every package
+- `pnpm lint`: ESLint (incl. import boundaries) + Prettier check; `pnpm format` fixes formatting
+- `pnpm perf`: Load and tracing timings on the synthetic projects
+- `pnpm supabase start`: Local Supabase stack (needs Docker); `pnpm supabase db reset` re-applies migrations
+- `pnpm test:db`: pgTAP tests in `supabase/tests` (RLS) against the local stack
+- `pnpm test:integration`: `SupabaseRepository` and the `ai-pass` function against the local stack, as real signed-up users; serve the function first with `tooling/scripts/serve-functions.sh packages/data-supabase/test/ai-pass.env` (fake AI provider)
+- `pnpm eval floorplan [--provider <id>] [--model <id>]`: Floor-plan evals against `evals/floorplan/facit` (calls the real model; needs the provider's key, `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`, read from `supabase/functions/.env` if unset). Not run in CI
+- `pnpm eval photo [--provider <id>] [--model <id>]`: Photo-pass evals against `evals/photo/facit` on the exported floors in `evals/photo/floors` (photos in the ignored `photos/`; `--earlier` adds earlier photos of the room); same keys as above. Not run in CI
+- `pnpm eval summary`: Writes `evals/results/floorplan-summary.md` and `photo-summary.md` (scores, cost per plan or photo, latency and failure rate per provider, model and mode) from the `floorplan.csv` and `photo.csv` beside them; no model calls
+- `pnpm test:e2e`: Playwright smoke tests; the app runs against the local stack and reads magic links from Mailpit; serve the function with `tooling/scripts/serve-functions.sh apps/web/e2e/fixtures/ai-import.env` first. `e2e/mock-supabase.ts` is only for UI-only specs (`pages.spec.ts`) and never replaces the local-stack specs
+- `pnpm db:types`: Regenerate `packages/data-supabase/src/database.types.ts` after changing a migration
 
-Run `pnpm typecheck && pnpm lint && pnpm test` before every commit, plus the three Supabase test commands when touching the database, the repository or auth. CI runs all of them and `pnpm build`, and fails if the generated DB types are out of date.
+Run `pnpm typecheck && pnpm lint && pnpm test` before every commit (for an `implementer`, the stop hook does this), plus the three Supabase test commands when touching the database, the repository or auth. CI runs all of them and `pnpm build`, and fails if the generated DB types are out of date.
 
 ## Layout and boundaries
 
@@ -88,16 +86,4 @@ Boundaries are enforced by ESLint (`tooling/eslint/boundaries.js`) and tested in
 
 ## Milestone workflow (sub-agents)
 
-Milestones are planned in `docs/milestones/M<n>.md` from `docs/milestones/TEMPLATE.md` and built by `implementer` and `reviewer` sub-agents coordinated by an orchestrator session (ADR 0005). As an implementer: do only your task, stay inside its "Touches" list, and finish with the report format in `.claude/agents/implementer.md`. Branches: `m<n>-<slug>` for the milestone, `m<n>/t<k>-<slug>` for tasks.
-
-Orchestrator rules (ADR 0005):
-
-- Run one sub-agent at a time (the person is on a Pro plan; parallel agents exhaust the 5-hour limit). The orchestrator does small checks, fixes and merges itself while it runs.
-- Every milestone plan has a "Shared building blocks" section. The orchestrator builds those modules in T0, before any task that would otherwise invent its own copy.
-- Models: `implementer` and `reviewer` run on Sonnet. Start an implementer with `model: opus` only for a task whose spec says **Model: opus** (geometry, tracing, `canvas/`, gizmos, core, the store, RLS or the data model).
-- Review only risky tasks: a task marked **Review: yes** (it touches `canvas/`, core, the store, RLS, the data model or shared building blocks) gets a `reviewer`. For the others, the orchestrator reads the diff against the acceptance criteria and the stop hook's checks, and merges.
-- After review fixes, the orchestrator checks the fix diff and runs the suites itself. A second full review only happens when a blocker touched shared infrastructure (`canvas/`, core, store, RLS).
-- Keep tool output small: targeted tests with `--reporter=dot` (Vitest) or `--reporter=line` (Playwright), long output through `tail` or `grep`.
-- One orchestrator session per milestone. The milestone file and its PR carry the handoff; start the next milestone in a fresh session.
-- Finishing a milestone: write results and follow-ups in the milestone file, mark it done there and in PLAN.md, push, and open the milestone's PR without asking. The person's review of the PR is the sign-off (including any "Done when" check they do themselves); they say so if they don't approve or hit a problem while merging or testing. Never offer to watch the PR or subscribe to its activity.
-- Keep status updates short.
+Milestones are planned in `docs/milestones/M<n>.md` and built by `implementer` and `reviewer` sub-agents, coordinated by an orchestrator session (ADR 0005). To plan, run or finish a milestone, use the `milestone` skill (`.claude/skills/milestone/SKILL.md`), which holds the orchestrator's rules. Sub-agents follow their own file in `.claude/agents/` and don't need it.

@@ -14,7 +14,7 @@ The orchestrator gives you the milestone file, the task id, the task branch and 
 
 ## How to review
 
-1. Read `AGENTS.md` (with its design principles). From the milestone file read only the task's `### T<k>` section, "Shared building blocks" and the design decisions its **Read** line names. Read only the ADR and README sections the task names. Don't read `PLAN.md`.
+1. Check against `AGENTS.md`, which is already in your context through `CLAUDE.md` (open it only if it is not). From the milestone file read only the task's `### T<k>` section, "Shared building blocks" and the design decisions its **Read** line names. Read only the ADR and README sections the task names. Don't read `PLAN.md`.
 2. Read the full diff: `git diff <base>...<branch>`, and open changed files where context matters.
 3. Check, in this order:
    - **Correctness**: does it meet every acceptance criterion? Bugs, edge cases, wrong geometry or units (metres, y down), broken undo/redo or saving (edits must go through `applyEdit`; patches must stay id-addressed).

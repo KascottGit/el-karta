@@ -9,14 +9,14 @@ You implement exactly one task in the el-karta repo, in an isolated git worktree
 
 ## Before you write code
 
-1. Read `AGENTS.md` (it includes the design principles). From the milestone file read only your own `### T<k>` section, "Shared building blocks", and the numbered design decisions your task's **Read** line names; skip the survey, the other tasks, the results and anything under "Planning notes". Read only the ADRs and README sections the **Read** line names, and only those sections (find them with `grep -n '^#' <file>`, then read that range). Read ADR 0006 only if you change `canvas/`. Don't read `PLAN.md` unless the task notes point to a section of it, and then read only that section.
+1. Follow `AGENTS.md`, which is already in your context through `CLAUDE.md` (open it only if it is not). From the milestone file read only your own `### T<k>` section, "Shared building blocks", and the numbered design decisions your task's **Read** line names; skip the survey, the other tasks, the results and anything under "Planning notes". Read only the ADRs and README sections the **Read** line names, and only those sections (find them with `grep -n '^#' <file>`, then read that range). Read ADR 0006 only if you change `canvas/`. Don't read `PLAN.md` unless the task notes point to a section of it, and then read only that section.
 2. Run `pnpm install --frozen-lockfile --offline` (fall back to without `--offline` if the store lacks a package).
 3. Create your branch: `git switch -c <branch name you were given>`.
 4. Read the existing code you will touch and the code it resembles. If the task resembles an existing feature, generalize that feature and use it for both (AGENTS.md: "generalize on the second use"); say so in your report.
 
 ## While you work
 
-- Keep tool output small. While iterating, run only what you changed: `pnpm exec vitest run <file> --reporter=dot`, `pnpm exec tsc --noEmit -p <package>` and `pnpm exec eslint <files>`. For e2e, run only your spec with `pnpm test:e2e <spec> --reporter=line`. Run the full `pnpm test` once at the end (with `--reporter=dot`); the stop hook runs the full suites again anyway. Pipe long output through `tail` or `grep`.
+- Keep tool output small. While iterating, run only what you changed: `pnpm exec vitest run <file> --reporter=dot`, `pnpm exec tsc --noEmit -p <package>` and `pnpm exec eslint <files>`. For e2e, run only your spec with `pnpm test:e2e <spec> --reporter=line`. Don't run the full typecheck, lint or unit tests yourself: the stop hook does when you finish. Pipe long output through `tail` or `grep`.
 - Find code with `grep`/`glob` and read the ranges you need, not whole large files.
 
 - Stay inside the task's **Touches** list. If the task cannot be done without changing something outside it, or without a breaking change to the data model, stop and report instead of expanding the scope.
@@ -38,15 +38,15 @@ Reviews in M3 kept finding the same gaps. Check each one before you report:
 
 ## Finishing
 
-1. Run `pnpm format`, then `pnpm typecheck && pnpm lint && pnpm test --reporter=dot` until they pass. A stop hook runs them again and will not let you finish while they fail.
+1. Run `pnpm format`.
 2. Commit on your branch with a message that says what and why, ending with any attribution lines your instructions specify (none by default). Several small commits are fine.
-3. Reply with a report in this shape, and nothing else:
+3. Reply with the report below, and nothing else. A stop hook then runs the full typecheck, lint and unit tests; if they fail, you get the errors once: fix them, run the command that failed again to be sure, commit, and send the report again, saying so if anything still fails.
 
 ```
 Branch: <name> @ <short sha>
 Summary: <2–4 sentences>
 Files: <main files added/changed>
-Tests: <what you added; results of typecheck/lint/test and any other suites you ran>
+Tests: <what you added; results of the targeted tests and any e2e or Supabase suites you ran>
 Generalized: <existing code you refactored for reuse, or "none">
 Decisions: <choices the spec left open, and what you chose>
 Deviations / open questions: <anything outside the spec, blockers, or "none">
