@@ -12,7 +12,7 @@ Terminology: "panel" in code = distribution board (elcentral); "sub-panel" = und
 4. **Maintainable.** Strict types, small modules, one way of doing each thing, consistent naming. The schema is the single source of truth: types are derived from Zod schemas, DB types are generated.
 5. **Agents first.** This codebase is developed mainly by AI agents:
    - Keep code comments to a minimum. Only comment a non-obvious *why*; never restate what the code does.
-   - Put conventions in `AGENTS.md` (with `CLAUDE.md` pointing to it) and decisions in short ADRs in `docs/decisions/`, not in comments.
+   - Put conventions in `AGENTS.md` (which `CLAUDE.md` imports) and decisions in short ADRs in `docs/decisions/`, not in comments.
    - Enforce rules with tooling (lint rules, import boundaries, type checks, CI), not with prose.
    - Prefer self-explanatory names and types over explanations.
 6. **AI suggests, people confirm.** AI never writes to the model. Every AI result is validated, shown as a suggestion (ghosted), and only becomes data when a person accepts it. Every item records where it came from.
@@ -162,7 +162,7 @@ evals/                  # AI eval sets: input images + hand-traced ground truth 
 docs/
   decisions/            # short ADRs
 AGENTS.md
-CLAUDE.md               # points to AGENTS.md
+CLAUDE.md               # imports AGENTS.md
 ```
 
 A plugin is split in two: domain logic in `packages/plugin-*` (usable by agents and server code) and UI in `apps/web/src/plugins/*`.

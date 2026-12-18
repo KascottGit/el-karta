@@ -14,7 +14,7 @@ Survey of where we start, options considered, answers at approval. Implementers 
 
 ## Shared building blocks
 
-Modules several tasks will need: UI fields, snapping or geometry helpers, validation access, i18n sections, e2e helpers, store additions. For each, say where it lives and whether it already exists. Anything new here is built by the orchestrator in T0, before parallel tasks start.
+Modules several tasks will need: UI fields, snapping or geometry helpers, validation access, i18n sections, e2e helpers, store additions. For each, say where it lives and whether it already exists. Anything new here is built by the orchestrator in T0, before the tasks that use it start.
 
 | Building block | Location | Exists? | Used by |
 | -------------- | -------- | ------- | ------- |
@@ -23,7 +23,7 @@ Modules several tasks will need: UI fields, snapping or geometry helpers, valida
 
 Common acceptance for every task:
 
-- `pnpm typecheck && pnpm lint && pnpm test` pass.
+- The stop hook passes (typecheck, lint, unit tests).
 - New logic has unit tests.
 - UI text is Swedish via i18n keys.
 - UI works with touch on a 390×844 viewport, with an e2e test.
@@ -44,6 +44,6 @@ Common acceptance for every task:
 - **Acceptance:**
 - **Out of scope:**
 
-## Order and parallelism
+## Order
 
-At most two agents run at a time (ADR 0005). List the order, dependencies first, and which tasks can pair (disjoint Touches).
+One agent at a time (ADR 0005). List the order, dependencies first.
